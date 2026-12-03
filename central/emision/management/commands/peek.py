@@ -7,6 +7,7 @@ from emision.models import Instalacion, Negocio
 from ._negocio import ULTIMO, ultimo_negocio
 
 QUE = ("todo", "id", "llave", "licencia", "pago", "huella")
+TODOS = "todos"
 
 
 def _por_id(texto):
@@ -76,13 +77,55 @@ def equipos(negocio):
     ]
 
 
+def partes_de(negocio, publica):
+    return {
+        "id": [str(negocio.pk)],
+        "llave": [publica],
+        "licencia": [estado_del_codigo(negocio)],
+        "pago": [pago(negocio)],
+        "huella": equipos(negocio) or ["Ningún equipo se ha activado todavía."],
+    }
+
+
+def ficha(negocio, partes):
+    return [
+        negocio.nombre,
+        f"ID: {partes['id'][0]}",
+        f"llave_pública: {partes['llave'][0]}",
+        f"licencia: {partes['licencia'][0]}",
+        f"pago: {partes['pago'][0]}",
+        "Equipos:",
+        *partes["huella"],
+    ]
+
+
+def de_uno(negocio, publica, que):
+    partes = partes_de(negocio, publica)
+    return ficha(negocio, partes) if que == "todo" else partes[que]
+
+
+def de_todos(publica, que):
+    negocios = list(Negocio.objects.order_by("nombre"))
+    if not negocios:
+        return ["Todavía no hay negocios dados de alta."]
+    if que == "llave":
+        return [publica]
+    if que == "huella":
+        lineas = [linea for negocio in negocios for linea in equipos(negocio)]
+        return lineas or ["Ningún equipo se ha activado todavía."]
+    if que == "todo":
+        bloques = [ficha(n, partes_de(n, publica)) for n in negocios]
+        return [linea for bloque in bloques for linea in [*bloque, ""]][:-1]
+    return [f"{n.nombre}: {partes_de(n, publica)[que][0]}" for n in negocios]
+
+
 class Command(BaseCommand):
     help = "Muestra los datos de un negocio: identificador, llave pública, último código, pago y equipos"
 
     def add_arguments(self, parser):
         parser.add_argument(
             "negocio",
-            help=f"Nombre del negocio (o parte de él), su identificador o {ULTIMO}",
+            help=f"Nombre del negocio (o parte de él), su identificador, {ULTIMO}, o {TODOS} para todos los negocios",
         )
         parser.add_argument(
             "que",
@@ -93,30 +136,10 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **opciones):
-        negocio = buscar(opciones["negocio"])
         publica = control.publica()
-        lineas = equipos(negocio)
-        partes = {
-            "id": [str(negocio.pk)],
-            "llave": [publica],
-            "licencia": [estado_del_codigo(negocio)],
-            "pago": [pago(negocio)],
-            "huella": lineas or ["Ningún equipo se ha activado todavía."],
-        }
         que = opciones["que"]
-        if que != "todo":
-            self.stdout.write("\n".join(partes[que]))
-            return
-        self.stdout.write(
-            "\n".join(
-                [
-                    negocio.nombre,
-                    f"ID: {partes['id'][0]}",
-                    f"llave_pública: {publica}",
-                    f"licencia: {partes['licencia'][0]}",
-                    f"pago: {partes['pago'][0]}",
-                    "Equipos:",
-                    *partes["huella"],
-                ]
-            )
-        )
+        if opciones["negocio"] == TODOS:
+            lineas = de_todos(publica, que)
+        else:
+            lineas = de_uno(buscar(opciones["negocio"]), publica, que)
+        self.stdout.write("\n".join(lineas))

@@ -43,7 +43,7 @@ python manage.py peek "Infinite College"
 python manage.py peek "Infinite College" huella
 ```
 
-Busca el negocio por su nombre (sin importar mayúsculas, o solo una parte si no hay otro parecido), por su identificador o con `last_id`. Sin el segundo dato muestra todo: identificador, llave pública, último código (sacado de la base de Central) y si ya se usó o venció, pago, cupo y un renglón por equipo (`Nombre | huella | activada | en uso | renovó …`). Con `id`, `llave`, `licencia`, `pago` o `huella` muestra solo eso, listo para copiar. Si el nombre coincide con varios negocios, los lista y te pide el nombre completo.
+Busca el negocio por su nombre (sin importar mayúsculas, o solo una parte si no hay otro parecido), por su identificador o con `last_id`. Sin el segundo dato muestra todo: identificador, llave pública, último código (sacado de la base de Central) y si ya se usó o venció, pago, cupo y un renglón por equipo (`Nombre | huella | activada | en uso | renovó …`). Con `id`, `llave`, `licencia`, `pago` o `huella` muestra solo eso, listo para copiar. Si el nombre coincide con varios negocios, los lista y te pide el nombre completo. Con `todos` en lugar del nombre muestra lo mismo de todos los negocios: `peek todos huella` lista todos los equipos, uno por renglón; `peek todos pago` el pago de cada uno.
 
 ## Sacar un código de activación
 

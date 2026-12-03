@@ -197,3 +197,38 @@ def test_codigo_de_antes_del_cambio_dice_que_no_se_guardo_su_texto():
     assert salida.startswith(
         "sacado antes del 03/12/2026; Central no guardó su texto (usado el "
     )
+
+
+def test_peek_todos_con_cada_dato():
+    from emision.models import Instalacion
+
+    escuela = alta("Infinite College")
+    gimnasio = alta("Gimnasio")
+    Instalacion.objects.create(
+        negocio=escuela, huella="e" * 64, llave_publica="x", activada=True
+    )
+    Instalacion.objects.create(
+        negocio=gimnasio, huella="9" * 64, llave_publica="y", revocada=True
+    )
+    assert correr("peek", "todos", "huella").splitlines() == [
+        f"Gimnasio | {'9' * 64} | sin activar | CANCELADA | renovó nunca",
+        f"Infinite College | {'e' * 64} | activada | en uso | renovó nunca",
+    ]
+    assert correr("peek", "todos", "id").splitlines() == [
+        f"Gimnasio: {gimnasio.pk}",
+        f"Infinite College: {escuela.pk}",
+    ]
+    assert correr("peek", "todos", "pago").splitlines() == [
+        "Gimnasio: sin pago registrado | equipos 0 de 1",
+        "Infinite College: sin pago registrado | equipos 1 de 1",
+    ]
+    todo = correr("peek", "todos").splitlines()
+    assert (
+        todo[0] == "Gimnasio"
+        and "" in todo
+        and todo[todo.index("") + 1] == "Infinite College"
+    )
+
+
+def test_peek_todos_sin_negocios():
+    assert correr("peek", "todos").strip() == "Todavía no hay negocios dados de alta."
