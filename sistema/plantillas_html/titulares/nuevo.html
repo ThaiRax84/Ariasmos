@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block cabeza %}{% if formulario.campos_fiscales %}{% include "facturas/_script.html" %}{% endif %}{% endblock %}
 {% block contenido %}
 <div class="encabezado">
   <div class="encabezado-texto">

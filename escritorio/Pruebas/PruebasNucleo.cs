@@ -257,6 +257,10 @@ namespace Ariasmos.Pruebas
         [InlineData("https://servidor/facturas/abrir/", true, "javascript:alert(1)", false)]
         [InlineData("https://servidor/facturas/abrir/", true, "https://servidor/inicio/", false)]
         [InlineData("https://servidor/facturas/abrir/", true, "", false)]
+        [InlineData("https://servidor/Facturas/Abrir/", true, "https://programa.example/", false)]
+        [InlineData("https://servidor/FACTURAS/ABRIR/", true, "https://programa.example/", false)]
+        [InlineData("https://programa.example/inicio", true, "https://otro.example/", false)]
+        [InlineData("https://programa.example/", true, "https://servidor/facturas/abrir/", false)]
         [InlineData(null, true, "https://programa.example/", false)]
         public void SoloLaSalidaRedirigidaDeAbrirFacturas(string origen, bool redirigida, string destino, bool esperado)
         {
@@ -454,6 +458,26 @@ namespace Ariasmos.Pruebas
             Assert.Null(Puente.Validar(Copiar(datos), Origen, Servidor, true, false));
             Assert.Null(Puente.Validar(Copiar(datos), Origen, Servidor, false, true));
             Assert.Null(Puente.Validar("{\"tipo\":\"copiar_imagen\",\"id\":\"a1\",\"datos\":\"" + datos + "\",\"extra\":\"x\"}", Origen, Servidor, true, true));
+        }
+
+        [Fact]
+        public void ElRechazoSoloSeContestaAlDocumentoVerificadoConUnIdValido()
+        {
+            string url = "whatsapp://call?phone=5215512345678&text=Hola";
+            Assert.Equal("a1", Puente.IdParaRechazar(Abrir(url), Origen, Servidor, true, true));
+            Assert.Equal("a1", Puente.IdParaRechazar(Copiar("no es base64!"), Origen, Servidor, true, true));
+            Assert.Null(Puente.IdParaRechazar(Abrir(url), Origen, Servidor, true, false));
+            Assert.Null(Puente.IdParaRechazar(Abrir(url), Origen, Servidor, false, true));
+            Assert.Null(Puente.IdParaRechazar(Abrir(url), "https://otro/mensajes/", Servidor, true, true));
+            Assert.Null(Puente.IdParaRechazar("{\"tipo\":\"abrir_whatsapp\",\"id\":\"a-1\"}", Origen, Servidor, true, true));
+            Assert.Null(Puente.IdParaRechazar("no es json", Origen, Servidor, true, true));
+            Assert.Null(Puente.IdParaRechazar(null, Origen, Servidor, true, true));
+        }
+
+        [Fact]
+        public void LaRespuestaDeRechazoLlevaElIdYElMotivo()
+        {
+            Assert.Equal("{\"id\":\"a1\",\"ok\":false,\"motivo\":\"No\"}", Puente.RespuestaRechazo("a1", "No"));
         }
 
         [Fact]

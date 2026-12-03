@@ -57,6 +57,10 @@ def ve_ingresos(usuario):
     return usuario.tiene_permiso("ver_ingresos")
 
 
+def ve_ingresos_o_propio(usuario, autor_id):
+    return ve_ingresos(usuario) or autor_id == usuario.pk
+
+
 def etiqueta(permiso, voc=None):
     from configuracion.models import con_vocabulario
 

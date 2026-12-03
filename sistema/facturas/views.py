@@ -12,7 +12,7 @@ from django.utils.cache import add_never_cache_headers
 
 from cobros.models import Pago, Recibo
 from configuracion.models import con_vocabulario, parametro, zona_negocio
-from cuentas.decoradores import requiere_ingresos, requiere_permiso
+from cuentas.decoradores import exigir_ingresos_o_propio, requiere_ingresos, requiere_permiso
 from cuentas.permisos import ve_ingresos
 from nucleo.exportar import neutralizar
 from titulares.models import Familia, Titular
@@ -45,15 +45,12 @@ def _mes(request):
 @requiere_permiso(HACE)
 @con_facturas_activas
 def pendientes(request):
-    mes = _mes(request)
-    if mes is None:
-        return HttpResponseBadRequest("El mes debe escribirse como AAAA-MM.")
-    colegiaturas = servicios.con_colegiaturas()
-    solicitudes = SolicitudFactura.objects.select_related("perfil__familia", "perfil__titular", "recibo__pago__titular__dato_escolar__nivel", "recibo__pago__reversion")
+    mes = _mes(request) or presentacion.mes_de(None)
+    solicitudes = presentacion.visibles(SolicitudFactura.objects.select_related("perfil__familia", "perfil__titular", "recibo__pago__titular__dato_escolar__nivel", "recibo__pago__reversion"), request.user)
     pagina = Paginator(solicitudes, presentacion.POR_PAGINA).get_page(request.GET.get("pagina"))
     contexto = {
         "pagina": pagina,
-        "filas": [presentacion.fila_de(solicitud, colegiaturas) for solicitud in pagina.object_list],
+        "filas": presentacion.filas_de(pagina.object_list, servicios.con_colegiaturas()),
         "mes": mes,
         "cifras": presentacion.cifras_del_mes(mes) if ve_ingresos(request.user) else None,
     }
@@ -103,7 +100,7 @@ def _formulario_de_perfil(datos, perfil, dato, colegiaturas):
 def _pantalla_del_recibo(request, recibo, formulario=None, folio=None):
     titular = recibo.pago.titular
     solicitud = _solicitud_de(recibo)
-    perfil = solicitud.perfil if solicitud else perfiles.de(titular)
+    perfil = perfiles.de(titular)
     colegiaturas = servicios.con_colegiaturas()
     faltas = perfiles.faltantes(perfil, recibo, colegiaturas)
     if formulario is None and faltas:
@@ -111,10 +108,14 @@ def _pantalla_del_recibo(request, recibo, formulario=None, folio=None):
     filas = presentacion.filas_para_copiar(perfil, recibo, colegiaturas) if perfil else []
     contexto = {
         "recibo": recibo,
+        "titular": titular,
         "solicitud": solicitud,
         "perfil": perfil,
         "dueno": servicios.dueno_de(titular),
         "revertido": perfiles.revertido(recibo),
+        "motivo": perfiles.motivo_sin_factura(recibo),
+        "propio": perfiles.propio_sin_uso(titular) if perfil is None else None,
+        "hay_programa": bool(parametro("facturas_programa")),
         "faltas": faltas,
         "formulario": formulario,
         "folio": folio or formularios.FormularioFolio(),
@@ -158,10 +159,24 @@ def _guardar_datos(request, recibo):
     return redirect("facturas:del_recibo", pk=recibo.pk)
 
 
+def _usar_propios(request, recibo):
+    titular = recibo.pago.titular
+    if perfiles.de(titular) is not None:
+        return redirect("facturas:del_recibo", pk=recibo.pk)
+    try:
+        servicios.revisar_recibo(recibo)
+        perfil = servicios.usar_datos_propios(titular, request.user, request)
+    except servicios.ErrorFactura as error:
+        messages.error(request, str(error))
+        return redirect("facturas:del_recibo", pk=recibo.pk)
+    _solicitar(request, recibo, perfil)
+    messages.success(request, "Datos fiscales guardados.")
+    return redirect("facturas:del_recibo", pk=recibo.pk)
+
+
 def _marcar(request, recibo):
     folio = formularios.FormularioFolio(request.POST)
-    solicitud = _solicitud_de(recibo)
-    perfil = solicitud.perfil if solicitud else perfiles.de(recibo.pago.titular)
+    perfil = perfiles.de(recibo.pago.titular)
     if not folio.is_valid():
         return _pantalla_del_recibo(request, recibo, folio=folio)
     try:
@@ -184,13 +199,14 @@ def _deshacer(request, recibo):
     return redirect("facturas:del_recibo", pk=recibo.pk)
 
 
-ACCIONES = {"pedir": _pedir, "guardar_datos": _guardar_datos, "marcar": _marcar, "deshacer": _deshacer}
+ACCIONES = {"pedir": _pedir, "guardar_datos": _guardar_datos, "usar_propios": _usar_propios, "marcar": _marcar, "deshacer": _deshacer}
 
 
 @requiere_permiso(HACE)
 @con_facturas_activas
 def del_recibo(request, pk):
     recibo = _recibo(pk)
+    exigir_ingresos_o_propio(request, recibo.pago.registrado_por_id)
     if request.method != "POST":
         return _pantalla_del_recibo(request, recibo)
     accion = ACCIONES.get(request.POST.get("accion"))

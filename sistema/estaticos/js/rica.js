@@ -441,7 +441,10 @@
 
   function copiar(boton) {
     var texto = boton.getAttribute("data-copiar") || "";
-    var bien = function () { aviso(boton.getAttribute("data-copiado") || ""); };
+    var bien = function () {
+      aviso(boton.getAttribute("data-copiado") || "");
+      boton.dispatchEvent(new CustomEvent("copiado", { bubbles: true }));
+    };
     var mal = function () { aviso(boton.getAttribute("data-no-copiado") || ""); };
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(texto).then(bien, mal); } else { mal(); }
   }

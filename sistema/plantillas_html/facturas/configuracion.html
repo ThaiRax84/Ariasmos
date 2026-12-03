@@ -11,6 +11,7 @@
 </div>
 <form method="post" class="formulario" novalidate>
   {% csrf_token %}
+  <p class="ayuda">Para que otros papeles preparen facturas, dales el permiso «Preparar facturas y ver los datos fiscales» en Roles.</p>
   <h2>Programa de facturas</h2>
   {% include "facturas/_campo.html" with campo=formulario.facturas_programa %}
   <h2>Colegiaturas</h2>

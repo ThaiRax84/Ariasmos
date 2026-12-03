@@ -619,12 +619,17 @@ namespace Ariasmos
                 json = null;
             }
             var mensaje = Puente.Validar(json, evento.Source, conexion, principal, documentoVerificado);
+            var nucleo = vista.CoreWebView2;
             if (mensaje == null)
             {
                 Registro.Escribir("Mensaje de la página descartado (origen " + Recortar(evento.Source) + ").");
+                string rechazado = Puente.IdParaRechazar(json, evento.Source, conexion, principal, documentoVerificado);
+                if (rechazado != null && nucleo != null)
+                {
+                    nucleo.PostWebMessageAsJson(Puente.RespuestaRechazo(rechazado, "El programa no aceptó el mensaje."));
+                }
                 return;
             }
-            var nucleo = vista.CoreWebView2;
             if (mensaje.Tipo == TipoMensaje.AbrirWhatsapp || mensaje.Tipo == TipoMensaje.CopiarImagen)
             {
                 bool correcto = mensaje.Tipo == TipoMensaje.AbrirWhatsapp ? AbrirWhatsapp(mensaje.Direccion) : CopiarImagen(mensaje.Imagen);

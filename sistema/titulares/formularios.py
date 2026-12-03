@@ -47,6 +47,7 @@ class FormularioAlta(ConDependencias, FormularioContacto):
         self.voc = voc
         self.campos_fiscales = {}
         self.datos_fiscales = {}
+        self.fiscales_ignorados = False
         self.fields["agrupacion"].queryset = Agrupacion.objects.filter(activa=True)
         self.fields["conceptos"].queryset = ConceptoCobro.objects.filter(activo=True)
         self.fields["familia"].queryset = Familia.objects.filter(activa=True)

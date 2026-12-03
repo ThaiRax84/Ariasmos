@@ -1,11 +1,12 @@
 import re
+import unicodedata
 
 from django import forms
 
 from configuracion.models import con_vocabulario
 from proyecto.dependencias import depende
 
-from . import catalogos, identificadores
+from . import catalogos, identificadores, servicios
 from .models import NivelEscolar, PerfilFiscal
 
 AVISO_RFC = "Revisa el RFC: el último carácter no coincide."
@@ -21,6 +22,7 @@ AYUDAS = {
 AYUDA_REQUIERE = "Si hoy dice que no, se le piden los datos después, al cobrar."
 AYUDA_RVOE = "La autorización oficial de la escuela. Una por cada nivel que impartes."
 MAXIMO_PROGRAMA = 300
+LINEA_O_CONTROL = ("Cc", "Zl", "Zp")
 SIN_ESPACIOS_NI_SIMBOLOS = re.compile(r"[^\s\x00-\x20\x7f-￿<>\"\\^`{|}]+")
 
 
@@ -70,6 +72,8 @@ def _revisar_perfil(datos, revisado):
     limpios["nombre"] = (datos["nombre"] or "").strip()
     if not limpios["nombre"]:
         errores["nombre"] = "Escribe el nombre o razón social."
+    elif any(unicodedata.category(caracter) in LINEA_O_CONTROL for caracter in limpios["nombre"]):
+        errores["nombre"] = "El nombre va en una sola línea, sin saltos ni caracteres especiales."
     limpios["codigo_postal"] = (datos["codigo_postal"] or "").strip()
     if not CODIGO_POSTAL.fullmatch(limpios["codigo_postal"]):
         errores["codigo_postal"] = "El código postal tiene 5 números."
@@ -142,8 +146,11 @@ def direccion_de_programa(texto):
     if len(direccion) > MAXIMO_PROGRAMA or not SIN_ESPACIOS_NI_SIMBOLOS.fullmatch(direccion) or partes is None:
         raise forms.ValidationError("Escribe una dirección que empiece con https:// y no lleve espacios.")
     anfitrion = partes.group(1)
-    if "@" in anfitrion or not re.match(r"[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?\Z", anfitrion):
+    sitio = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9.-]*)(?::([0-9]{1,5}))?", anfitrion)
+    if sitio is None:
         raise forms.ValidationError("La dirección debe llevar el sitio, sin usuario ni contraseña.")
+    if sitio.group(2) is not None and not 1 <= int(sitio.group(2)) <= 65535:
+        raise forms.ValidationError("El puerto de la dirección debe estar entre 1 y 65535.")
     return direccion
 
 
@@ -191,6 +198,7 @@ def agregar_al_alta(formulario, colegiaturas, niveles):
     if colegiaturas:
         formulario.fields["nivel"].queryset = niveles
     formulario.colegiaturas = colegiaturas
+    formulario.ayuda_rvoe = AYUDA_RVOE
     formulario.perfil_existente = None
     formulario.datos_fiscales = {}
 
@@ -202,6 +210,7 @@ def revisar_alta(formulario):
     familia = datos.get("familia")
     formulario.perfil_existente = PerfilFiscal.objects.filter(familia=familia).first() if familia else None
     pedidos = {canonico: datos.get(nombre) for nombre, canonico in formulario.campos_fiscales.items()}
+    formulario.fiscales_ignorados = formulario.perfil_existente is not None and any(pedidos.get(campo) for campo in servicios.CAMPOS_PERFIL)
     formulario.datos_fiscales, errores = revisar(pedidos, formulario.colegiaturas, con_perfil=formulario.perfil_existente is None)
     nombres = {canonico: nombre for nombre, canonico in formulario.campos_fiscales.items()}
     for canonico, mensaje in errores.items():

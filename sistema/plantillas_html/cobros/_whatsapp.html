@@ -13,6 +13,11 @@
     <span class="ayuda">WhatsApp de {{ whatsapp.contacto.nombre }} · termina en {{ whatsapp.final }}</span>
     {% include "comun/_ayuda.html" with titulo="cómo se manda" texto="Se abre tu WhatsApp en el chat de esta persona con el recibo listo. Tú lo pegas y lo envías." %}
   </div>
+  <figure class="asi-le-llega">
+    <img class="miniatura-wa" src="{% url 'mensajes:imagen_del_recibo' recibo.pk %}" alt="Recibo, tal como le llega a {{ whatsapp.contacto.nombre }}" width="300">
+    <figcaption class="ayuda">Así le llega</figcaption>
+    {% if whatsapp.mensaje %}<p class="burbuja-wa">{{ whatsapp.mensaje }}</p>{% endif %}
+  </figure>
   {% endif %}
   {% if whatsapp.ultimo %}<p class="ayuda"><span class="estado {{ whatsapp.ultimo.estado }}">{% if whatsapp.ultimo.estado == "enviado" %}Enviado {{ whatsapp.ultimo.confirmado_en|time:"H:i" }}{% else %}Sin enviar{% endif %}</span></p>{% endif %}
 </div>

@@ -1,5 +1,6 @@
 import io
 from datetime import date, datetime, time, timedelta
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -128,15 +129,14 @@ def test_el_fragmento_no_trae_pagina_completa_y_sin_js_si(escenario):
 
 
 def _lunes_a_las_diez():
-    dia = date.today()
-    while dia.weekday() == 6:
-        dia -= timedelta(days=1)
+    dia = date(2026, 11, 30)
     return datetime.combine(dia, time(10), ZoneInfo("America/Mexico_City")), dia
 
 
-def test_recordatorios_se_calculan_al_abrir_sin_escribir_y_respetan_el_maximo(personas):
+def test_recordatorios_se_calculan_al_abrir_sin_escribir_y_respetan_el_maximo(personas, monkeypatch):
     preparar_conceptos()
     ahora, hoy = _lunes_a_las_diez()
+    monkeypatch.setattr("mensajes.views.timezone", SimpleNamespace(now=lambda: ahora))
     aviso = Aviso.objects.get(momento="atraso", dias=5)
     aviso.activo = True
     aviso.save()

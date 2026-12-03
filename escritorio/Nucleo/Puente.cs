@@ -45,7 +45,7 @@ namespace Ariasmos.Nucleo
         public const int LargoMaximoEnlace = 4400;
         public const int LargoMaximoImagen = Whatsapp.LargoMaximoDatos + 200;
 
-        public static MensajePuente Validar(string json, string origen, Conexion conexion, bool principal, bool documentoVerificado)
+        private static Dictionary<string, object> Leer(string json, string origen, Conexion conexion, bool principal, bool documentoVerificado)
         {
             if (!principal || !documentoVerificado || conexion == null)
             {
@@ -59,12 +59,27 @@ namespace Ariasmos.Nucleo
             {
                 return null;
             }
-            Dictionary<string, object> objeto;
             try
             {
-                objeto = Json.ObjetoPlano(json);
+                return Json.ObjetoPlano(json);
             }
             catch (ErrorFormato)
+            {
+                return null;
+            }
+        }
+
+        public static string IdParaRechazar(string json, string origen, Conexion conexion, bool principal, bool documentoVerificado)
+        {
+            var objeto = Leer(json, origen, conexion, principal, documentoVerificado);
+            string id = objeto != null && objeto.ContainsKey("id") ? objeto["id"] as string : null;
+            return IdValido(id) ? id : null;
+        }
+
+        public static MensajePuente Validar(string json, string origen, Conexion conexion, bool principal, bool documentoVerificado)
+        {
+            var objeto = Leer(json, origen, conexion, principal, documentoVerificado);
+            if (objeto == null)
             {
                 return null;
             }
@@ -134,6 +149,11 @@ namespace Ariasmos.Nucleo
         public static string RespuestaResultado(string id, bool correcto)
         {
             return "{\"id\":" + Json.Texto(id) + ",\"ok\":" + (correcto ? "true" : "false") + "}";
+        }
+
+        public static string RespuestaRechazo(string id, string motivo)
+        {
+            return "{\"id\":" + Json.Texto(id) + ",\"ok\":false,\"motivo\":" + Json.Texto(motivo) + "}";
         }
     }
 }

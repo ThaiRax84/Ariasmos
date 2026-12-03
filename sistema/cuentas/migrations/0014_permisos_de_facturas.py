@@ -2,23 +2,19 @@
 
 from django.db import migrations, models
 
-CORRESPONDENCIA = (
-    ("registrar_pago_efectivo", "hacer_facturas"),
-    ("administrar_configuracion", "administrar_facturas"),
-)
+NUEVOS = ("hacer_facturas", "administrar_facturas")
 
 
 def otorgar(apps, schema_editor):
     PermisoRol = apps.get_model("cuentas", "PermisoRol")
-    for base, nuevo in CORRESPONDENCIA:
-        for rol_id in set(PermisoRol.objects.filter(permiso=base).values_list("rol_id", flat=True)):
+    for rol_id in set(PermisoRol.objects.filter(permiso="administrar_configuracion").values_list("rol_id", flat=True)):
+        for nuevo in NUEVOS:
             PermisoRol.objects.get_or_create(rol_id=rol_id, permiso=nuevo)
 
 
 def quitar(apps, schema_editor):
-    nuevos = [nuevo for _, nuevo in CORRESPONDENCIA]
-    apps.get_model("cuentas", "PermisoRol").objects.filter(permiso__in=nuevos).delete()
-    apps.get_model("cuentas", "Delegacion").objects.filter(permiso__in=nuevos).delete()
+    apps.get_model("cuentas", "PermisoRol").objects.filter(permiso__in=NUEVOS).delete()
+    apps.get_model("cuentas", "Delegacion").objects.filter(permiso__in=NUEVOS).delete()
 
 
 class Migration(migrations.Migration):

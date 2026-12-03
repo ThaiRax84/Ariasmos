@@ -4,15 +4,15 @@ from datetime import date, datetime, timedelta
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
-from cobros.models import Pago, Recibo
-from configuracion.models import con_vocabulario, hoy_negocio, zona_negocio
+from cobros.models import Recibo
+from configuracion.models import con_vocabulario, hoy_negocio, vocabulario, zona_negocio
 from configuracion.moneda import formatear
+from cuentas.permisos import ve_ingresos
 
 from . import catalogos, perfiles
 from .models import SolicitudFactura
 
 MES = re.compile(r"(\d{4})-(0[1-9]|1[0-2])")
-PAGOS_FACTURABLES = (Pago.EFECTIVO, Pago.BANCO)
 POR_PAGINA = 25
 
 
@@ -33,7 +33,11 @@ def _limites(mes):
 
 def recibos_del_mes(mes):
     inicio, fin = _limites(mes)
-    return Recibo.objects.filter(pago__fecha__gte=inicio, pago__fecha__lt=fin, pago__medio__in=PAGOS_FACTURABLES, pago__reversion__isnull=True)
+    return Recibo.objects.filter(pago__fecha__gte=inicio, pago__fecha__lt=fin, pago__medio__in=perfiles.PAGOS_FACTURABLES, pago__reversion__isnull=True)
+
+
+def visibles(solicitudes, usuario):
+    return solicitudes if ve_ingresos(usuario) else solicitudes.filter(recibo__pago__registrado_por=usuario)
 
 
 def sin_factura(mes):
@@ -107,8 +111,8 @@ def folio_corto(folio):
     return f"{folio[:4]}…{folio[-4:]}" if folio else ""
 
 
-def cuando(fecha):
-    dias = (hoy_negocio() - timezone.localtime(fecha, zona_negocio()).date()).days
+def cuando(fecha, hoy, zona):
+    dias = (hoy - timezone.localtime(fecha, zona).date()).days
     if dias <= 0:
         return "hoy"
     return "ayer" if dias == 1 else f"hace {dias} días"
@@ -122,11 +126,26 @@ def estado_de(solicitud, faltas):
     return "faltan" if faltas else "pendiente"
 
 
-def fila_de(solicitud, colegiaturas):
+def fila_de(solicitud, perfil, colegiaturas, hoy, zona, voc):
     recibo = solicitud.recibo
-    perfil = solicitud.perfil
-    faltas = perfiles.faltantes(perfil, recibo, colegiaturas)
+    facturada = solicitud.estado == SolicitudFactura.FACTURADA
+    duenos = solicitud.perfil if facturada else perfil
+    faltas = [] if facturada else perfiles.faltantes(perfil, recibo, colegiaturas, voc)
     estado = estado_de(solicitud, faltas)
     detalle = {"facturada": f"Folio {folio_corto(solicitud.folio_fiscal)}", "faltan": str(faltas[0]) if faltas else "", "cancelada": "Recibo cancelado"}.get(estado, "")
-    dueno = perfil.familia.nombre if perfil.familia_id else perfil.titular.nombre_completo
-    return {"solicitud": solicitud, "dueno": dueno, "fiscal": perfil.nombre, "recibo": recibo, "cuando": cuando(recibo.pago.fecha), "importe": recibo.pago.importe, "estado": estado, "detalle": detalle}
+    if estado == "facturada" and perfiles.revertido(recibo):
+        detalle = f"Recibo cancelado · {detalle}"
+    titular = recibo.pago.titular
+    if duenos is None:
+        dueno, fiscal = titular.nombre_completo, ""
+    else:
+        dueno = duenos.familia.nombre if duenos.familia_id else duenos.titular.nombre_completo
+        fiscal = solicitud.datos["nombre"] if facturada else perfil.nombre
+    return {"solicitud": solicitud, "dueno": dueno, "fiscal": fiscal, "recibo": recibo, "cuando": cuando(recibo.pago.fecha, hoy, zona), "importe": recibo.pago.importe, "estado": estado, "detalle": detalle}
+
+
+def filas_de(solicitudes, colegiaturas):
+    solicitudes = list(solicitudes)
+    hoy, zona, voc = hoy_negocio(), zona_negocio(), vocabulario()
+    vigentes = perfiles.vigentes([s.recibo.pago.titular for s in solicitudes if s.estado == SolicitudFactura.PENDIENTE])
+    return [fila_de(s, vigentes.get(s.recibo.pago.titular_id), colegiaturas, hoy, zona, voc) for s in solicitudes]

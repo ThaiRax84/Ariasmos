@@ -47,7 +47,8 @@ def _demas(permisos, voc):
         ("Transferencias", "transferencias:lista", "registrar_transferencias" in permisos, ("/transferencias/",), ()),
         ("Facturas", "facturas:pendientes", "hacer_facturas" in permisos and bool(parametro("facturas_activas")), ("/facturas/",), ()),
         ("Configuración", "configuracion:indice", "administrar_configuracion" in permisos, ("/configuracion/", "/actualizaciones/"), ()),
-        ("Mensajes", "mensajes:panel", "administrar_mensajes" in permisos, ("/mensajes/",), ()),
+        ("Recordatorios", "mensajes:recordatorios", "enviar_whatsapp" in permisos and "ver_titulares" in permisos, ("/mensajes/recordatorios/",), ()),
+        ("Mensajes", "mensajes:panel", "administrar_mensajes" in permisos, ("/mensajes/",), ("/mensajes/recordatorios/",)),
         ("Respaldos", "respaldos:panel", "administrar_respaldos" in permisos, ("/respaldos/",), ()),
         ("Auditoría", "auditoria:lista", "ver_auditoria" in permisos, ("/auditoria/",), ()),
     ]
