@@ -2,11 +2,12 @@ import sys
 
 from django.core.exceptions import ImproperlyConfigured
 
-from . import instancia
+from . import fabrica, instancia
 from .base import *
 from .base import base_de_datos
 
 _datos = instancia.leer()
+FABRICA = fabrica.leer()
 
 if _datos is None:
     if not {"inicializar", "restaurar", "ariasmos_version"} & set(sys.argv):

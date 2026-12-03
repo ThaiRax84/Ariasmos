@@ -50,7 +50,7 @@ class ErrorActualizacion(ValueError):
 
 
 def configuracion():
-    return Configuracion.objects.get_or_create(pk=1)[0]
+    return Configuracion.objects.get_or_create(pk=1, defaults={"repositorio": settings.FABRICA.get("actualizaciones", "")})[0]
 
 
 def _clave_cifrado():

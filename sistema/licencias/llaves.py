@@ -2,6 +2,7 @@ import base64
 import binascii
 from pathlib import Path
 
+from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
 from nucleo.licencia import LicenciaInvalida, leer_json
@@ -24,7 +25,13 @@ def _llave(texto):
     return crudos
 
 
-def publicas():
+def _validadas(lista):
+    if not isinstance(lista, list) or len(lista) > MAXIMO_LLAVES:
+        raise ImproperlyConfigured("El archivo de llaves de licencias no es válido.")
+    return tuple(_llave(texto) for texto in lista)
+
+
+def _del_archivo():
     try:
         with RUTA.open("rb") as archivo:
             crudos = archivo.read(LIMITE)
@@ -40,7 +47,8 @@ def publicas():
         raise ImproperlyConfigured("El archivo de llaves de licencias no es válido.")
     if not isinstance(datos, dict) or set(datos) != {"licencias"}:
         raise ImproperlyConfigured("El archivo de llaves de licencias no es válido.")
-    lista = datos["licencias"]
-    if not isinstance(lista, list) or len(lista) > MAXIMO_LLAVES:
-        raise ImproperlyConfigured("El archivo de llaves de licencias no es válido.")
-    return tuple(_llave(texto) for texto in lista)
+    return _validadas(datos["licencias"])
+
+
+def publicas():
+    return _del_archivo() or _validadas(settings.FABRICA.get("licencias", []))

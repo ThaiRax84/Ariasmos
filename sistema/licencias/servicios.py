@@ -350,7 +350,7 @@ def activar(codigo):
 def servicios_disponibles():
     return (
         _sin_llaves() is None
-        and str(settings.CENTRAL_URL).startswith("https://")
+        and cliente.central().startswith("https://")
         and instalacion().activada
     )
 
