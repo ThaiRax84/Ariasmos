@@ -287,6 +287,8 @@ def _cuentas_con_la_clabe(cuenta_id):
 
 def cargar(cuenta_id, filas):
     filas = [_fila(f) for f in filas]
+    if not filas:
+        return Candidatos([], {}, ventana(), {cuenta_id})
     claves = {(f.sentido, f.importe) for f in filas}
     rastreos = {f.rastreo for f in filas} - {""}
     cerca = {f.fecha + timedelta(days=k) for f in filas for k in range(-MAXIMO_VENTANA, MAXIMO_VENTANA + 1)}
