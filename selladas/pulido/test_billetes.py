@@ -272,7 +272,8 @@ def _caso_deposito(n):
 
 
 def _caso_reversion_de_pago(n):
-    _, pago = _con_efectivo(n)
+    turno = _abrir(n)
+    pago = libro.registrar_pago(n["titular"], 35000, Pago.EFECTIVO, n["op"], turno=turno, piezas={"recibidas": {"20000": 1, "10000": 1, "5000": 1}, "cambio": {}})
     c = n["c_op"]
     ruta = reverse("cobros:revertir", args=[pago.pk])
     pide_piezas(c.get(ruta), "p_")

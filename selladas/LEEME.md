@@ -35,6 +35,9 @@ Las llaves de prueba se generan al vuelo; no hay secretos ni datos reales.
 - 3 dic 2026, fase 22. Lo ordenó el arquitecto; Máximo lo ve en el PR.
 - `pulido/test_dependencias.py` (`test_p7_los_formularios_que_nombra_el_contrato_…`): se quitaron de la lista `FormularioVenta` y `FormularioTransferencia`. Motivo: al leerlos, ningún campo suyo depende de otro (en la venta solo cambia el texto del botón; en el comprobante el banco y la fecha son opcionales siempre), y el contrato prohíbe declarar una dependencia que no existe.
 
+- 3 dic 2026, fase 22, vuelta 2. Lo ordenó el arquitecto; Máximo lo ve en el PR.
+- `pulido/test_billetes.py` (`_caso_reversion_de_pago`): el pago que luego se revierte ahora se cobra con billetes exactos (200 + 100 + 50) en vez de un billete de 500 con cambio. Motivo: Máximo decidió que toda salida de efectivo compruebe que la caja tiene esos billetes; el control «con las piezas correctas se registra» devolvía billetes que la caja nunca recibió. Lo que la prueba afirma no cambia.
+
 ## Fase 18b (transferencias)
 
 Pruebas de ataque escritas contra `contrato-18b-transferencias.md` (sección 6, con los ajustes de la sección 7: solo recepción, sin `transferencias_whatsapp`), en `transferencias/test_transferencias.py`, una por ataque:
