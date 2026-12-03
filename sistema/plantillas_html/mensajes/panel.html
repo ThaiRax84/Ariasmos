@@ -40,7 +40,16 @@
     </div>
     {% endfor %}
   </section>
-  <div class="acciones"><button class="boton grande" type="submit">Guardar</button>{% if con_prueba %}<button class="boton secundario" type="submit" form="prueba-wa">{% include "comun/_icono.html" with nombre="wa" %}<span>Mandarme una prueba</span></button>{% endif %}</div>
+  <div class="acciones"><button class="boton grande" type="submit">Guardar</button></div>
 </form>
-{% if con_prueba %}<form id="prueba-wa" method="post" action="{% url 'mensajes:prueba' %}" data-preparar>{% csrf_token %}</form>{% endif %}
+<form method="post" action="{% url 'mensajes:prueba' %}" class="pila" data-preparar>{% csrf_token %}
+  <section class="panel">
+    <div class="con-ayuda"><h2>Mandarme una prueba</h2>{% include "comun/_ayuda.html" with titulo="la prueba" texto="Te llega el mensaje con datos de ejemplo. El número no se guarda." %}</div>
+    <label for="{{ prueba.plantilla.id_for_label }}">{{ prueba.plantilla.label }}</label>
+    {{ prueba.plantilla }}
+    <label for="{{ prueba.telefono_prueba.id_for_label }}">{{ prueba.telefono_prueba.label }}</label>
+    {{ prueba.telefono_prueba }}
+  </section>
+  <div class="acciones"><button class="boton secundario" type="submit">{% include "comun/_icono.html" with nombre="wa" %}<span>Mandarme una prueba</span></button></div>
+</form>
 {% endblock %}

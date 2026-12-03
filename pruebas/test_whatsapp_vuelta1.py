@@ -175,18 +175,22 @@ def test_el_recibo_muestra_asi_le_llega_y_el_menu_ofrece_recordatorios(escenario
     assert cliente(personas["op2"]).get(reverse("mensajes:imagen_del_recibo", args=[recibo.pk])).status_code == 403
 
 
-def test_mandarme_una_prueba_solo_aparece_con_telefono_del_negocio(escenario):
-    from inventario.servicios import cuenta_publico
-
+def test_mandarme_una_prueba_nunca_usa_datos_reales_ni_crea_envios(escenario):
     ana, recibo, personas = escenario
     web = cliente(personas["dir"])
-    assert "Mandarme una prueba" not in web.get(reverse("mensajes:panel")).content.decode()
-    propio = cuenta_publico(personas["dir"])
-    campo = CampoContacto.objects.filter(tipo=CampoContacto.TELEFONO).first()
-    Contacto.objects.create(titular=propio, nombre="Negocio", principal=True, valores={str(campo.pk): "5598765432"})
     assert "Mandarme una prueba" in web.get(reverse("mensajes:panel")).content.decode()
-    pagina = web.post(reverse("mensajes:prueba"))
-    assert b"whatsapp://send?phone=525598765432&amp;text=" in pagina.content
-    assert web.get(reverse("mensajes:imagen_de_prueba"))["Content-Type"] == "image/png"
+    con_imagen = PlantillaMensaje.objects.exclude(clave="recibo").first()
+    PlantillaMensaje.objects.filter(pk=con_imagen.pk).update(imagen=b"\x89PNG", imagen_tipo="png")
+    pagina = web.post(reverse("mensajes:prueba"), {"plantilla": "recibo", "telefono_prueba": "5598765432"}).content.decode()
+    assert "whatsapp://send?phone=525598765432&amp;text=" in pagina
+    assert "data-imagen" not in pagina
+    for dato in ("Ana", "5,000.00", "7,777.00"):
+        assert dato not in pagina
+    assert web.get(reverse("mensajes:imagen_de_prueba", args=["recibo"])).status_code == 404
+    propia = web.post(reverse("mensajes:prueba"), {"plantilla": con_imagen.clave, "telefono_prueba": "5598765432"}).content.decode()
+    assert "data-imagen" in propia
+    assert web.get(reverse("mensajes:imagen_de_prueba", args=[con_imagen.clave])).content == b"\x89PNG"
+    malo = web.post(reverse("mensajes:prueba"), {"plantilla": "recibo", "telefono_prueba": "123"}).content.decode()
+    assert "Revisa el número" in malo and "whatsapp://send" not in malo
     assert not Envio.objects.exists()
-    assert cliente(personas["op"]).post(reverse("mensajes:prueba")).status_code == 403
+    assert cliente(personas["op"]).post(reverse("mensajes:prueba"), {"plantilla": "recibo", "telefono_prueba": "5598765432"}).status_code == 403

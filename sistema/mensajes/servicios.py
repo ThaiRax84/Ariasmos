@@ -7,13 +7,12 @@ from django.utils import timezone
 
 from auditoria.servicios import registrar
 from cobros import libro, recibo_imagen
-from cobros.models import Cargo, Recibo
+from cobros.models import Cargo
 from configuracion.models import Negocio, Parametro, parametro, zona_negocio
-from cuentas.permisos import ve_ingresos, ve_ingresos_o_propio
+from cuentas.permisos import ve_ingresos_o_propio
 from nucleo import telefono
 from rezagos.calculo import con_efectivo
 from titulares import contactos
-from titulares.models import Titular
 from titulares.views import CAPTURA
 
 from . import enlace, imagenes, texto, variables
@@ -24,7 +23,6 @@ CON_REVERSION = "Ese pago fue cancelado: no se manda su recibo por WhatsApp."
 SIN_PLANTILLA = "Falta el mensaje del recibo. Un administrador puede escribirlo en «Mensajes por WhatsApp»."
 SIN_ENVIO_DEL_AVISO = "Ese recordatorio ya no toca hoy."
 PAGO_CANCELADO = "El pago se canceló"
-SIN_TELEFONO_DEL_NEGOCIO = "Falta el teléfono del negocio para mandarte una prueba."
 FALTAS = {
     "telefono": "No hay un teléfono en el contacto principal. Agrégalo en su ficha.",
     "baja": "Esa persona pidió no recibir mensajes por WhatsApp.",
@@ -287,7 +285,9 @@ def confirmar(envio, usuario):
 
 
 def deshacer(envio, usuario):
-    cambiado = Envio.objects.filter(pk=envio.pk, estado=Envio.ENVIADO).update(
+    cambiado = Envio.objects.filter(
+        pk=envio.pk, estado__in=(Envio.ENVIADO, Envio.PREPARADO)
+    ).update(
         estado=Envio.SIN_ENVIAR, confirmado_en=None
     )
     envio.refresh_from_db()
@@ -398,35 +398,25 @@ def filas_del_panel(formulario, plantillas):
     ]
 
 
-def contacto_del_negocio():
-    propio = Titular.todos.filter(interno=True).first()
-    contacto = contactos.principal(propio) if propio else None
-    return contacto, lector_de_telefonos()(contacto) if contacto else ""
+def imagen_de_prueba(plantilla):
+    if plantilla.clave == CLAVE_DEL_RECIBO or not plantilla.imagen_tipo:
+        return None
+    return bytes(plantilla.imagen), plantilla.imagen_tipo
 
 
-def _recibo_de_prueba(usuario):
-    recibos = Recibo.objects.filter(
-        pago__reversion__isnull=True, pago__titular__interno=False
-    ).select_related("pago__titular", "pago__reversion")
-    if not ve_ingresos(usuario):
-        recibos = recibos.filter(pago__registrado_por=usuario)
-    return recibos.order_by("-emitido", "-pk").first()
-
-
-def imagen_de_prueba(usuario):
-    recibo = _recibo_de_prueba(usuario)
-    return imagen_del_recibo(recibo) if recibo else None
-
-
-def ventana_de_prueba(usuario):
-    contacto, numero = contacto_del_negocio()
-    if not numero:
-        raise NoSePuedeEnviar(SIN_TELEFONO_DEL_NEGOCIO)
-    mensaje = variables.rellenar(_plantilla_del_recibo().texto, variables.EJEMPLOS)
-    con_imagen = _recibo_de_prueba(usuario) is not None
+def ventana_de_prueba(plantilla, numero):
+    mensaje = variables.rellenar(plantilla.texto, variables.EJEMPLOS)
+    try:
+        direccion = enlace.crear(numero, mensaje, parametro("whatsapp_modo"))
+    except enlace.TelefonoNoValido as error:
+        raise NoSePuedeEnviar("Revisa el número de teléfono que escribiste.") from error
+    except ValueError as error:
+        raise NoSePuedeEnviar(str(error)) from error
+    con_imagen = imagen_de_prueba(plantilla) is not None
     return {
-        "enlace": comprobar_enlace(contacto, numero, mensaje),
+        "enlace": direccion,
+        "plantilla": plantilla,
         "con_imagen": con_imagen,
-        "titulo_listo": "Recibo de prueba listo" if con_imagen else "Mensaje de prueba listo",
-        "titulo_copiado": "Recibo de prueba copiado" if con_imagen else "",
+        "titulo_listo": "Mensaje listo",
+        "titulo_copiado": "Imagen copiada" if con_imagen else "",
     }

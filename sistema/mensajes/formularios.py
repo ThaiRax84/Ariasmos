@@ -61,6 +61,15 @@ class FormularioPanel(forms.Form):
         ]
 
 
+class FormularioPrueba(forms.Form):
+    plantilla = forms.ChoiceField(label="Mensaje")
+    telefono_prueba = forms.CharField(label="Tu número de WhatsApp", max_length=30)
+
+    def __init__(self, *args, plantillas, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["plantilla"].choices = [(p.clave, p.nombre) for p in plantillas]
+
+
 class FormularioAviso(forms.Form):
     momento = forms.ChoiceField(
         label="¿Cuándo se manda?",

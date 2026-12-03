@@ -269,6 +269,8 @@ def escenario(db):
     cargo = libro.crear_cargo(titular, ConceptoCobro.objects.filter(tipo="unico").first(), 100000, timezone.now().date(), "manual")
     turno = abrir_turno(usuarios["Operación"], Caja.objects.get_or_create(nombre="Caja 1")[0], 0)
     pago = libro.registrar_pago(titular, 50000, "efectivo", usuarios["Operación"], turno=turno)
+    con_imagen = PlantillaMensaje.objects.exclude(clave="recibo").first()
+    PlantillaMensaje.objects.filter(pk=con_imagen.pk).update(imagen=b"\x89PNG", imagen_tipo="png")
     envio = Envio.objects.create(clave_envio="recibo-matriz-1", plantilla=PlantillaMensaje.objects.get(clave="recibo"), contacto=Contacto.objects.filter(titular=titular).first() or contacto_familia, titular=titular, recibo=pago.recibo, destino_final="5678")
     entrega = Traslado.objects.create(tipo="entrega", origen=usuarios["Operación"], destino=usuarios["Supervisión"], importe=100, estado="pendiente")
     motivo_retiro = MotivoRetiro.objects.create(nombre="Insumos de prueba")
@@ -356,6 +358,7 @@ def escenario(db):
         "cobros:recibo": {"pk": pago.recibo.pk},
         "cobros:recibo_pdf": {"pk": pago.recibo.pk},
         "mensajes:imagen": {"pk": envio.pk},
+        "mensajes:imagen_de_prueba": {"clave": con_imagen.clave},
         "mensajes:imagen_del_recibo": {"pk": pago.recibo.pk},
         "mensajes:confirmar": {"pk": envio.pk},
         "mensajes:deshacer": {"pk": envio.pk},

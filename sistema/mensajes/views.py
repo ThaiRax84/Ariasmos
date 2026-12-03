@@ -19,6 +19,7 @@ from .formularios import (
     FormularioAviso,
     FormularioLimites,
     FormularioPanel,
+    FormularioPrueba,
     FormularioPreparar,
 )
 from .models import Aviso, PlantillaMensaje
@@ -197,7 +198,7 @@ def panel(request):
         {
             "formulario": formulario,
             "filas": servicios.filas_del_panel(formulario, plantillas),
-            "con_prueba": bool(servicios.contacto_del_negocio()[1]),
+            "prueba": FormularioPrueba(plantillas=plantillas),
         },
     )
 
@@ -205,22 +206,30 @@ def panel(request):
 @requiere_permiso(ADMINISTRAR, reingreso=True)
 @require_POST
 def prueba(request):
+    plantillas = list(PlantillaMensaje.objects.defer("imagen"))
+    formulario = FormularioPrueba(request.POST, plantillas=plantillas)
+    volver = reverse("mensajes:panel")
+    if not formulario.is_valid():
+        falta = servicios.NoSePuedeEnviar("Elige el mensaje y escribe tu número de WhatsApp.")
+        return _pagina(request, "sin_envio", {"falta": falta, "volver": volver})
+    plantilla = get_object_or_404(PlantillaMensaje, clave=formulario.cleaned_data["plantilla"])
     try:
-        contexto = servicios.ventana_de_prueba(request.user)
-    except servicios.NoSePuedeEnviar as falta:
-        return _pagina(
-            request, "sin_envio", {"falta": falta, "volver": reverse("mensajes:panel")}
+        contexto = servicios.ventana_de_prueba(
+            plantilla, formulario.cleaned_data["telefono_prueba"]
         )
+    except servicios.NoSePuedeEnviar as falta:
+        return _pagina(request, "sin_envio", {"falta": falta, "volver": volver})
     return _pagina(request, "ventana_de_prueba", contexto)
 
 
 @requiere_permiso(ADMINISTRAR, reingreso=True)
 @require_GET
-def imagen_de_prueba(request):
-    contenido = servicios.imagen_de_prueba(request.user)
+def imagen_de_prueba(request, clave):
+    plantilla = get_object_or_404(PlantillaMensaje, clave=clave)
+    contenido = servicios.imagen_de_prueba(plantilla)
     if contenido is None:
         raise Http404
-    return _imagen(contenido, PlantillaMensaje.PNG)
+    return _imagen(*contenido)
 
 
 def _pantalla_de_avisos(request, formulario, limites):
