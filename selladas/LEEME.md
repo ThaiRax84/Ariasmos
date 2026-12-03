@@ -29,6 +29,9 @@ Las llaves de prueba se generan al vuelo; no hay secretos ni datos reales.
 - `transferencias/test_transferencias.py`: `TAREAS_ANTES` ya no lleva `mensajes` ni `avisos` (la fase 19 las quita a propósito) y `test_8_…` abre `mensajes:panel` sin simular estados de Central.
 - `whatsapp/test_whatsapp.py` (`test_a4_…`): la última comprobación buscaba `"><img`, que aparece en el encabezado normal del programa; ahora busca la carga hostil exacta `"><img src=x`. Las otras dos comprobaciones de escape no cambiaron.
 
+- 3 dic 2026, fase 20. Lo ordenó el arquitecto; Máximo lo ve en el PR.
+- `facturas/test_facturas.py` (`test_b1_configurar_…`): el control final («con permiso y reingreso sí guarda») reenviaba el mismo formulario que ya se había mandado desde otra sesión, y el programa rechaza con razón un formulario repetido (ficha de envío). Ahora el control abre la pantalla y manda su propio formulario. Lo que la prueba exige (sin permiso o sin reingreso no se guarda) no cambió.
+
 ## Fase 18b (transferencias)
 
 Pruebas de ataque escritas contra `contrato-18b-transferencias.md` (sección 6, con los ajustes de la sección 7: solo recepción, sin `transferencias_whatsapp`), en `transferencias/test_transferencias.py`, una por ataque:
@@ -68,3 +71,12 @@ Pruebas de ataque de `contrato-19-whatsapp.md` (sección 8), escritas antes del 
 El ataque E (escritorio, C#) no se sella aquí.
 
     python -m pytest -q selladas/whatsapp
+
+## Fase 20 (facturas)
+
+- `facturas/` sella los ataques B1–B10 de `contrato-20-facturas.md` (sección 6), escritos antes del código: hoy fallan por importación.
+- Lo del programa de escritorio (sección 4) no se sella aquí.
+- Los nombres de campos se leen del HTML del formulario; si no aparecen, se usan los del modelo del contrato (`rfc`, `nombre`, `codigo_postal`, `regimen`, `uso`, `correo`, `curp`, `nivel`, `folio_fiscal`, `accion`), `requiere_factura` (`si`/`no`), `revisado` y `facturas_programa`. En el alta, el nombre fiscal se busca como campo con «fiscal» y «nombre» (supuesto: `nombre_fiscal`).
+- RFC y CURP son los ejemplos públicos de comprobación; ningún dato real. Ninguna prueba sale a Internet.
+
+    python -m pytest -q selladas/facturas
