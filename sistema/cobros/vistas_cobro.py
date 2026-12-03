@@ -517,6 +517,11 @@ def revertir(request, pk):
             datos["piezas"] = control_piezas.leer(formulario.cleaned_data, nombres)
             if control_piezas.total(datos["piezas"]) != pago.importe:
                 formulario.add_error(None, "Las piezas que devuelves deben sumar exactamente el importe del pago.")
+            else:
+                try:
+                    control_piezas.exigir_en_caja(turno_abierto(request.user), datos["piezas"])
+                except control_piezas.ErrorPiezas as error:
+                    formulario.add_error(None, str(error))
         if not formulario.errors:
             respuesta = _ejecutar(request, "revertir_pago", pago.titular, datos, "titulares:detalle")
             if respuesta is not None:

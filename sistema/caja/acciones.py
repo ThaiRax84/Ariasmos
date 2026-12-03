@@ -70,7 +70,10 @@ class RetiroSobreTope(AccionCaja):
             raise ErrorAccion("El turno del retiro ya no está abierto: hay que pedir un retiro nuevo.")
         if importe > neto_de(turno):
             raise ErrorAccion("El turno no tiene efectivo suficiente para este retiro.")
-        retiro = retiros.crear(turno, contexto.solicitante, importe, motivo, datos.get("nota", ""), piezas, contexto.request, contexto.solicitud, contexto.autorizador)
+        try:
+            retiro = retiros.crear(turno, contexto.solicitante, importe, motivo, datos.get("nota", ""), piezas, contexto.request, contexto.solicitud, contexto.autorizador)
+        except ErrorCaja as error:
+            raise ErrorAccion(str(error))
         contexto.resultado = retiro
         return {"retiro": retiro.pk, "folio": str(retiro)}
 

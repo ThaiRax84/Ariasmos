@@ -84,5 +84,18 @@ def campos_piezas(importe, prefijo="p_"):
     return {f"{prefijo}{valor}": str(cantidad) for valor, cantidad in piezas_de(importe).items()}
 
 
+def surtir_caja(turno, usuario, cantidad=20):
+    from caja import piezas as control_piezas
+    from caja.models import MovimientoPiezas
+
+    control_piezas.registrar(turno, usuario, MovimientoPiezas.RECIBIDO, {str(valor): cantidad for valor in DENOMINACIONES}, 1)
+
+
+def turno_surtido(usuario, nombre_caja="Caja 1"):
+    turno = turno_de(usuario, nombre_caja)
+    surtir_caja(turno, usuario)
+    return turno
+
+
 def cobro_en_piezas(importe):
     return {"recibidas": piezas_de(importe), "cambio": {}}

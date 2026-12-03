@@ -88,6 +88,7 @@ def test_todo_movimiento_de_efectivo_exige_billetes_en_cada_plantilla(fabrica): 
     ruta = reverse("inventario:devolver_venta", args=[venta.pk])
     renglon = venta.renglones.get()
     base = {"medio": Devolucion.EFECTIVO, "motivo": "El cliente se arrepintió", f"cantidad_{renglon.pk}": "1"}
+    control_piezas.registrar(turno, fabrica["op"], MovimientoPiezas.RECIBIDO, {"10000": 1, "2000": 1}, 1)
     sin_5xx(sin_ni_con_mal(op, ruta, base, {"p_10000": "1", "p_2000": "1"}, 12000))
     assert Solicitud.objects.filter(accion="devolucion_efectivo").count() == 1
 

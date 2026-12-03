@@ -192,7 +192,7 @@ def test_cobro_con_cambio_propuesto_y_cierre_por_denominacion(base):
 
 def test_cambio_capturado_debe_sumar_exacto_y_recibido_alcanzar(base):
     personas, ana = base
-    op, turno = _turno_con_piezas(personas, {5000: 2, 2000: 5})
+    op, turno = _turno_con_piezas(personas, {5000: 2, 2000: 5, 1000: 3})
     corto, ficha, centavos = _cobrar(op, ana, "130", {10000: 1})
     assert "no alcanzan" in corto.content.decode() and not Pago.objects.exists()
     _, ficha, centavos = _cobrar(op, ana, "130", {20000: 1})
@@ -204,15 +204,16 @@ def test_cambio_capturado_debe_sumar_exacto_y_recibido_alcanzar(base):
         libro.registrar_pago(ana, 100, Pago.EFECTIVO, personas["op"], turno=turno, piezas={"recibidas": {"7": 1}, "cambio": {}})
 
 
-def test_sin_combinacion_exacta_lo_dice_y_no_bloquea(base):
+def test_sin_combinacion_exacta_lo_dice_y_no_deja_dar_cambio_que_no_hay(base):
     personas, ana = base
     op, turno = _turno_con_piezas(personas, {5000: 1})
     respuesta, ficha, centavos = _cobrar(op, ana, "130", {20000: 1})
     texto = respuesta.content.decode()
     assert "no tiene las piezas" in texto and _propuesta(texto) == {}
     datos = {"paso": "confirmar", "ficha": ficha, "importe": centavos, "r_20000": 1, "c_5000": 1, "c_2000": 1}
-    assert op.post(reverse("cobros:cobrar", args=[ana.pk]), datos).status_code == 302
-    assert control_piezas.existencias(turno)["2000"] == -1
+    rechazado = op.post(reverse("cobros:cobrar", args=[ana.pk]), datos, follow=True)
+    assert "La caja no tiene esos billetes: de $20.00" in rechazado.content.decode() and not Pago.objects.exists()
+    assert "2000" not in control_piezas.existencias(turno)
 
 
 def test_propuestas_de_cambio_sin_cobro_se_limitan(base):

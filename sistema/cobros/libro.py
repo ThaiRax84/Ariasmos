@@ -279,6 +279,11 @@ def registrar_pago(titular, importe, medio, usuario, turno=None, ficha=None, req
                 raise ErrorLibro("Se necesita un turno de caja abierto.")
             if not recibe_movimientos(turno):
                 raise ErrorLibro("El turno ya está en arqueo: no recibe cobros nuevos.")
+            if piezas:
+                try:
+                    control_piezas.exigir_en_caja(turno, piezas["cambio"], extra=piezas["recibidas"])
+                except control_piezas.ErrorPiezas as error:
+                    raise ErrorLibro(str(error))
         fecha, fecha_banco = fecha_contable(fecha)
         partes, resto = proponer_reparto(titular, importe, primero)
         pago = Pago.objects.create(
@@ -351,6 +356,11 @@ def revertir_pago(pago, motivo, ejecutor, turno=None, autorizador=None, solicitu
                 raise ErrorLibro("Para devolver efectivo se necesita un turno de caja abierto de quien lo devuelve.")
             if not recibe_movimientos(turno):
                 raise ErrorLibro("El turno de quien devuelve ya está en arqueo: no admite devoluciones.")
+            if piezas:
+                try:
+                    control_piezas.exigir_en_caja(turno, piezas)
+                except control_piezas.ErrorPiezas as error:
+                    raise ErrorLibro(str(error))
             if efectivo_devolvible(turno) < pago.importe:
                 raise ErrorLibro(
                     f"El turno de {turno.usuario} no tiene suficiente efectivo cobrado para devolver {formatear(pago.importe)}. "
