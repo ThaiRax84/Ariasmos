@@ -9,23 +9,15 @@ MAXIMO_DIAS_ATRASO = 365
 
 
 class PlantillaMensaje(models.Model):
-    BORRADOR = "borrador"
-    EN_REVISION = "en_revision"
-    APROBADA = "aprobada"
-    RECHAZADA = "rechazada"
-    ESTADOS = [
-        (BORRADOR, "Borrador"),
-        (EN_REVISION, "Meta lo está revisando"),
-        (APROBADA, "Listo para usar"),
-        (RECHAZADA, "Meta lo rechazó"),
-    ]
+    PNG = "png"
+    JPEG = "jpeg"
+    TIPOS_DE_IMAGEN = [(PNG, "PNG"), (JPEG, "JPEG")]
 
     clave = models.CharField(max_length=40, unique=True)
     nombre = models.CharField(max_length=80)
-    texto = models.CharField(max_length=900)
-    con_documento = models.BooleanField(default=False)
-    estado = models.CharField(max_length=12, choices=ESTADOS, default=BORRADOR)
-    motivo = models.CharField(max_length=300, blank=True)
+    texto = models.CharField(max_length=900, blank=True)
+    imagen = models.BinaryField(null=True, blank=True, editable=False)
+    imagen_tipo = models.CharField(max_length=4, blank=True, choices=TIPOS_DE_IMAGEN)
 
     class Meta:
         ordering = ["id"]
@@ -80,27 +72,14 @@ class Aviso(models.Model):
 
 
 class Envio(models.Model):
-    PENDIENTE = "pendiente"
-    ACEPTADO = "aceptado"
+    PREPARADO = "preparado"
     ENVIADO = "enviado"
-    ENTREGADO = "entregado"
-    LEIDO = "leido"
-    FALLIDO = "fallido"
-    NO_ENVIADO = "no_enviado"
-    INCIERTO = "incierto"
+    SIN_ENVIAR = "sin_enviar"
     ESTADOS = [
-        (PENDIENTE, "Pendiente"),
-        (ACEPTADO, "Enviado, esperando entrega"),
-        (ENVIADO, "Enviado, esperando entrega"),
-        (ENTREGADO, "Entregado"),
-        (LEIDO, "Leído"),
-        (FALLIDO, "No se pudo entregar"),
-        (NO_ENVIADO, "No se mandó"),
-        (INCIERTO, "No sabemos si salió"),
+        (PREPARADO, "Preparado"),
+        (ENVIADO, "Enviado"),
+        (SIN_ENVIAR, "Sin enviar"),
     ]
-    EN_CURSO = (ACEPTADO, ENVIADO)
-    AVANCES = (ENVIADO, ENTREGADO, LEIDO, FALLIDO)
-    SIN_ENTREGAR = (FALLIDO, NO_ENVIADO)
 
     clave_envio = models.CharField(max_length=64, unique=True)
     plantilla = models.ForeignKey(
@@ -135,10 +114,10 @@ class Envio(models.Model):
     )
     momento = models.CharField(max_length=6, blank=True)
     destino_final = models.CharField(max_length=4)
-    id_central = models.UUIDField(null=True, blank=True)
-    estado = models.CharField(max_length=12, choices=ESTADOS, default=PENDIENTE)
+    estado = models.CharField(max_length=12, choices=ESTADOS, default=PREPARADO)
     motivo = models.CharField(max_length=300, blank=True)
     creado = models.DateTimeField(auto_now_add=True)
+    confirmado_en = models.DateTimeField(null=True, blank=True)
     enviado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
