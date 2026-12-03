@@ -278,3 +278,9 @@ def test_o2_una_clave_parecida_en_otra_cuenta_no_liga_un_pago_real_de_otra_famil
     assert pagos() == 1
     conciliacion.confirmar(fila_de_beto, beto, personas["sup"], es_otro_pago=True)
     assert pagos() == 2
+
+
+@pytest.mark.django_db
+def test_un_archivo_sin_renglones_no_rompe_la_carga_de_candidatos():
+    candidatos = grupos.cargar(1, [])
+    assert candidatos.cuentas_propias == {1}
