@@ -199,13 +199,13 @@ def preparar_logo(contenido):
         raise MarcaInvalida(str(error).replace("Solo se aceptan fotos JPEG o PNG y archivos PDF.", "El logo debe ser una imagen JPEG o PNG.").replace("El comprobante pasa de 5 MB.", "El logo pasa de 1 MB."))
     if tipo not in (ComprobanteRetiro.JPEG, ComprobanteRetiro.PNG):
         raise MarcaInvalida("El logo debe ser una imagen JPEG o PNG.")
-    limpio = _reducir(tipo, limpio)
+    limpio = reducir(tipo, limpio, LADO_MAXIMO_LOGO)
     if len(limpio) > LIMITE_LOGO:
         raise MarcaInvalida("El logo pasa de 1 MB al reconstruirlo; usa una imagen más pequeña.")
     return tipo, limpio
 
 
-def _reducir(tipo, limpio):
+def reducir(tipo, limpio, lado):
     from PIL import Image
 
     from caja import comprobantes
@@ -213,9 +213,9 @@ def _reducir(tipo, limpio):
 
     with Image.open(BytesIO(limpio)) as imagen:
         imagen.load()
-        if max(imagen.size) <= LADO_MAXIMO_LOGO:
+        if max(imagen.size) <= lado:
             return limpio
-        imagen.thumbnail((LADO_MAXIMO_LOGO, LADO_MAXIMO_LOGO), Image.LANCZOS)
+        imagen.thumbnail((lado, lado), Image.LANCZOS)
         salida = BytesIO()
         if tipo == ComprobanteRetiro.JPEG:
             comprobantes._solo_pixeles(imagen, "RGB").save(salida, format="JPEG", quality=85)

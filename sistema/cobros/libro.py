@@ -279,6 +279,11 @@ def registrar_pago(titular, importe, medio, usuario, turno=None, ficha=None, req
                 raise ErrorLibro("Se necesita un turno de caja abierto.")
             if not recibe_movimientos(turno):
                 raise ErrorLibro("El turno ya está en arqueo: no recibe cobros nuevos.")
+            if piezas:
+                try:
+                    control_piezas.exigir_en_caja(turno, piezas["cambio"], extra=piezas["recibidas"])
+                except control_piezas.ErrorPiezas as error:
+                    raise ErrorLibro(str(error))
         fecha, fecha_banco = fecha_contable(fecha)
         partes, resto = proponer_reparto(titular, importe, primero)
         pago = Pago.objects.create(
@@ -351,6 +356,11 @@ def revertir_pago(pago, motivo, ejecutor, turno=None, autorizador=None, solicitu
                 raise ErrorLibro("Para devolver efectivo se necesita un turno de caja abierto de quien lo devuelve.")
             if not recibe_movimientos(turno):
                 raise ErrorLibro("El turno de quien devuelve ya está en arqueo: no admite devoluciones.")
+            if piezas:
+                try:
+                    control_piezas.exigir_en_caja(turno, piezas)
+                except control_piezas.ErrorPiezas as error:
+                    raise ErrorLibro(str(error))
             if efectivo_devolvible(turno) < pago.importe:
                 raise ErrorLibro(
                     f"El turno de {turno.usuario} no tiene suficiente efectivo cobrado para devolver {formatear(pago.importe)}. "
@@ -358,7 +368,12 @@ def revertir_pago(pago, motivo, ejecutor, turno=None, autorizador=None, solicitu
                 )
         aplicaciones = list(pago.aplicaciones.values("cargo", "importe"))
         if pago.movimiento_id:
-            MovimientoBancario.objects.filter(pk=pago.movimiento_id, pago=pago).update(estado=MovimientoBancario.POR_IDENTIFICAR, pago=None, resuelto_por=None, resuelto_en=None)
+            from transferencias import servicios as transferencias
+
+            MovimientoBancario.objects.filter(pk=pago.movimiento_id, pago=pago).update(
+                estado=MovimientoBancario.POR_IDENTIFICAR, pago=None, sugerencia=pago.titular.matricula, resuelto_por=None, resuelto_en=None
+            )
+            transferencias.pago_cancelado(pago.movimiento_id)
         reversion = ReversionPago.objects.create(pago=pago, motivo=motivo[:300], turno=turno if pago.medio == Pago.EFECTIVO else None, ejecutada_por=ejecutor, autorizada_por=autorizador, solicitud=solicitud)
         if piezas and pago.medio == Pago.EFECTIVO:
             control_piezas.registrar(turno, turno.usuario, MovimientoPiezas.DEVOLUCION, piezas, -1, reversion=reversion)

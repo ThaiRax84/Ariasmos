@@ -6,7 +6,7 @@ from django.urls import reverse
 from auditoria.models import Evento
 from caja import piezas as control_piezas
 from caja import servicios as caja
-from caja.models import Arqueo, Caja, ConteoArqueo, MovimientoPiezas, RegistroInmutable, Turno
+from caja.models import Arqueo, Caja, ConteoArqueo, Denominacion, MovimientoPiezas, RegistroInmutable, Turno
 from cobros import libro
 from cobros.models import Pago
 from configuracion.models import Parametro
@@ -41,6 +41,17 @@ def test_conteo_que_coincide_cierra_y_revela(base):
     arqueo = Arqueo.objects.get()
     assert (arqueo.contado, arqueo.esperado, arqueo.diferencia, arqueo.con_reconteo, arqueo.primer_contado) == (15000, 15000, 0, False, 15000)
     assert "150.00" in op.get(respuesta.url).content.decode()
+
+
+def test_conteo_con_todas_las_casillas_en_blanco_se_rechaza_y_un_cero_cuenta(base):
+    personas, _ = base
+    turno = turno_de(personas["op"])
+    op = cliente(personas["op"])
+    ruta = reverse("caja:cerrar", args=[turno.pk])
+    blancas = {f"d_{d.valor}": "" for d in Denominacion.objects.filter(activa=True)}
+    respuesta = op.post(ruta, blancas)
+    assert respuesta.status_code == 200 and "Captura el conteo" in respuesta.content.decode() and not Arqueo.objects.exists()
+    assert op.post(ruta, {**blancas, "d_100": "0"}).url == reverse("caja:turno", args=[turno.pk])
 
 
 def test_no_coincide_solo_lo_dice_y_admite_un_reconteo(base):
@@ -181,7 +192,7 @@ def test_cobro_con_cambio_propuesto_y_cierre_por_denominacion(base):
 
 def test_cambio_capturado_debe_sumar_exacto_y_recibido_alcanzar(base):
     personas, ana = base
-    op, turno = _turno_con_piezas(personas, {5000: 2, 2000: 5})
+    op, turno = _turno_con_piezas(personas, {5000: 2, 2000: 5, 1000: 3})
     corto, ficha, centavos = _cobrar(op, ana, "130", {10000: 1})
     assert "no alcanzan" in corto.content.decode() and not Pago.objects.exists()
     _, ficha, centavos = _cobrar(op, ana, "130", {20000: 1})
@@ -193,15 +204,16 @@ def test_cambio_capturado_debe_sumar_exacto_y_recibido_alcanzar(base):
         libro.registrar_pago(ana, 100, Pago.EFECTIVO, personas["op"], turno=turno, piezas={"recibidas": {"7": 1}, "cambio": {}})
 
 
-def test_sin_combinacion_exacta_lo_dice_y_no_bloquea(base):
+def test_sin_combinacion_exacta_lo_dice_y_no_deja_dar_cambio_que_no_hay(base):
     personas, ana = base
     op, turno = _turno_con_piezas(personas, {5000: 1})
     respuesta, ficha, centavos = _cobrar(op, ana, "130", {20000: 1})
     texto = respuesta.content.decode()
     assert "no tiene las piezas" in texto and _propuesta(texto) == {}
     datos = {"paso": "confirmar", "ficha": ficha, "importe": centavos, "r_20000": 1, "c_5000": 1, "c_2000": 1}
-    assert op.post(reverse("cobros:cobrar", args=[ana.pk]), datos).status_code == 302
-    assert control_piezas.existencias(turno)["2000"] == -1
+    rechazado = op.post(reverse("cobros:cobrar", args=[ana.pk]), datos, follow=True)
+    assert "La caja no tiene esos billetes: de $20.00" in rechazado.content.decode() and not Pago.objects.exists()
+    assert "2000" not in control_piezas.existencias(turno)
 
 
 def test_propuestas_de_cambio_sin_cobro_se_limitan(base):

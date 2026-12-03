@@ -3,6 +3,7 @@ import secrets
 
 import pytest
 from django.conf import settings
+from django.core.cache import cache
 from django.test import Client
 from django.utils import timezone
 
@@ -64,6 +65,13 @@ def limite_por_prueba():
     faulthandler.dump_traceback_later(240, exit=True)
     yield
     faulthandler.dump_traceback_later(900, exit=True)
+
+
+@pytest.fixture(autouse=True)
+def cache_limpia():
+    cache.clear()
+    yield
+    cache.clear()
 
 
 @pytest.fixture(autouse=True)

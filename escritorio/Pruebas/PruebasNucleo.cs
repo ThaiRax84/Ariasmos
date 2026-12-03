@@ -244,6 +244,29 @@ namespace Ariasmos.Pruebas
             Assert.Equal(esperado, Direcciones.Permitida(url, Con("servidor", 443)));
         }
 
+        [Theory]
+        [InlineData("https://servidor/facturas/abrir/", true, "https://programa.example/inicio", true)]
+        [InlineData("https://servidor/facturas/abrir/", false, "https://programa.example/inicio", false)]
+        [InlineData("https://servidor/facturas/abrir/?siguiente=x", true, "https://programa.example/", false)]
+        [InlineData("https://servidor/facturas/abrir", true, "https://programa.example/", false)]
+        [InlineData("https://servidor/facturas/", true, "https://programa.example/", false)]
+        [InlineData("https://otro/facturas/abrir/", true, "https://programa.example/", false)]
+        [InlineData("https://servidor/facturas/abrir/", true, "http://programa.example/", false)]
+        [InlineData("https://servidor/facturas/abrir/", true, "https://usuario:clave@programa.example/", false)]
+        [InlineData("https://servidor/facturas/abrir/", true, "file:///C:/Windows/", false)]
+        [InlineData("https://servidor/facturas/abrir/", true, "javascript:alert(1)", false)]
+        [InlineData("https://servidor/facturas/abrir/", true, "https://servidor/inicio/", false)]
+        [InlineData("https://servidor/facturas/abrir/", true, "", false)]
+        [InlineData("https://servidor/Facturas/Abrir/", true, "https://programa.example/", false)]
+        [InlineData("https://servidor/FACTURAS/ABRIR/", true, "https://programa.example/", false)]
+        [InlineData("https://programa.example/inicio", true, "https://otro.example/", false)]
+        [InlineData("https://programa.example/", true, "https://servidor/facturas/abrir/", false)]
+        [InlineData(null, true, "https://programa.example/", false)]
+        public void SoloLaSalidaRedirigidaDeAbrirFacturas(string origen, bool redirigida, string destino, bool esperado)
+        {
+            Assert.Equal(esperado, Direcciones.SalidaDeFacturas(origen, redirigida, destino, Con("servidor", 443)) != null);
+        }
+
         [Fact]
         public void RespetaElPuertoYLaIp()
         {
@@ -329,6 +352,139 @@ namespace Ariasmos.Pruebas
             Assert.Equal("{\"id\":\"a1\",\"ruta\":\"\"}", Puente.RespuestaCarpeta("a1", null));
             Assert.Equal("{\"id\":\"a1\",\"ruta\":\"C:\\\\\\u003cx\\u003e\"}", Puente.RespuestaCarpeta("a1", "C:\\<x>"));
             Assert.Equal("{\"id\":\"a1\"}", Puente.RespuestaPermiso("a1"));
+        }
+    }
+
+    public class PruebasWhatsapp
+    {
+        private static readonly Conexion Servidor = Conexion.Crear("servidor", 443, Huella.Sha256(new byte[] { 1 }));
+        private const string Origen = "https://servidor/mensajes/";
+        private const string Aplicacion = "whatsapp://send?phone=5215512345678&text=Hola%20mar%C3%ADa";
+        private const string Navegador = "https://web.whatsapp.com/send?phone=5215512345678&text=Hola";
+        private static readonly byte[] Png = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0 };
+        private static readonly byte[] Jpeg = { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0 };
+
+        private static string Abrir(string url)
+        {
+            return "{\"tipo\":\"abrir_whatsapp\",\"id\":\"a1\",\"url\":" + Json.Texto(url) + "}";
+        }
+
+        private static string Copiar(string datos)
+        {
+            return "{\"tipo\":\"copiar_imagen\",\"id\":\"a1\",\"datos\":\"" + datos + "\"}";
+        }
+
+        [Theory]
+        [InlineData(Aplicacion)]
+        [InlineData(Navegador)]
+        [InlineData("whatsapp://send?phone=12345678&text=")]
+        public void AceptaLosEnlacesDeWhatsapp(string url)
+        {
+            var mensaje = Puente.Validar(Abrir(url), Origen, Servidor, true, true);
+            Assert.NotNull(mensaje);
+            Assert.Equal(TipoMensaje.AbrirWhatsapp, mensaje.Tipo);
+            Assert.Equal(url, mensaje.Direccion);
+        }
+
+        [Theory]
+        [InlineData("https://wa.me.evil.com/5215512345678?text=Hola")]
+        [InlineData("https://wa.me/5215512345678?text=Hola")]
+        [InlineData("https://web.whatsapp.com.evil.com/send?phone=5215512345678&text=Hola")]
+        [InlineData("https://user@web.whatsapp.com/send?phone=5215512345678&text=Hola")]
+        [InlineData("https://web.whatsapp.com:8443/send?phone=5215512345678&text=Hola")]
+        [InlineData("http://web.whatsapp.com/send?phone=5215512345678&text=Hola")]
+        [InlineData("whatsapp://call?phone=5215512345678&text=Hola")]
+        [InlineData("whatsapp://send?phone=5215512345678&text=Hola&extra=1")]
+        [InlineData("whatsapp://send?phone=5215512345678&text=Hola mundo")]
+        [InlineData("whatsapp://send?phone=5215512345678&text=Hola\n")]
+        [InlineData("whatsapp://send?phone=+5215512345678&text=Hola")]
+        [InlineData("whatsapp://send?phone=1234567&text=Hola")]
+        [InlineData("whatsapp://send?phone=1234567890123456&text=Hola")]
+        [InlineData("whatsapp://send?text=Hola&phone=5215512345678")]
+        [InlineData("javascript:alert(1)")]
+        [InlineData("file:///C:/Windows/System32/calc.exe")]
+        [InlineData("")]
+        public void IgnoraCualquierOtroEnlace(string url)
+        {
+            Assert.Null(Puente.Validar(Abrir(url), Origen, Servidor, true, true));
+        }
+
+        [Fact]
+        public void IgnoraUnTextoDemasiadoLargoOCaracteresFueraDelConjunto()
+        {
+            Assert.Null(Puente.Validar(Abrir("whatsapp://send?phone=5215512345678&text=" + new string('a', 4001)), Origen, Servidor, true, true));
+            Assert.NotNull(Puente.Validar(Abrir("whatsapp://send?phone=5215512345678&text=" + new string('a', 4000)), Origen, Servidor, true, true));
+            Assert.Null(Puente.Validar(Abrir("whatsapp://send?phone=5215512345678&text=\u00e1"), Origen, Servidor, true, true));
+            Assert.Null(Puente.Validar(Abrir("whatsapp://send?phone=5215512345678&text=a#b"), Origen, Servidor, true, true));
+        }
+
+        [Fact]
+        public void IgnoraEnlacesDeUnDocumentoNoVerificadoOUnOrigenAjeno()
+        {
+            Assert.Null(Puente.Validar(Abrir(Aplicacion), Origen, Servidor, true, false));
+            Assert.Null(Puente.Validar(Abrir(Aplicacion), Origen, Servidor, false, true));
+            Assert.Null(Puente.Validar(Abrir(Aplicacion), "https://otro/mensajes/", Servidor, true, true));
+        }
+
+        [Fact]
+        public void AceptaUnaImagenPngOJpeg()
+        {
+            var png = Puente.Validar(Copiar(Convert.ToBase64String(Png)), Origen, Servidor, true, true);
+            Assert.NotNull(png);
+            Assert.Equal(TipoMensaje.CopiarImagen, png.Tipo);
+            Assert.Equal(Png, png.Imagen);
+            Assert.NotNull(Puente.Validar(Copiar(Convert.ToBase64String(Jpeg)), Origen, Servidor, true, true));
+        }
+
+        [Fact]
+        public void IgnoraLoQueNoEsImagenOExcedeElLimite()
+        {
+            Assert.Null(Puente.Validar(Copiar(Convert.ToBase64String(new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D, 0x31 })), Origen, Servidor, true, true));
+            Assert.Null(Puente.Validar(Copiar(Convert.ToBase64String(Encoding.UTF8.GetBytes("<svg></svg>"))), Origen, Servidor, true, true));
+            Assert.Null(Puente.Validar(Copiar("no es base64!"), Origen, Servidor, true, true));
+            Assert.Null(Puente.Validar(Copiar(""), Origen, Servidor, true, true));
+            var grande = new byte[Whatsapp.LimiteImagen + 1];
+            Array.Copy(Png, grande, Png.Length);
+            Assert.Null(Puente.Validar(Copiar(Convert.ToBase64String(grande)), Origen, Servidor, true, true));
+            var limite = new byte[Whatsapp.LimiteImagen];
+            Array.Copy(Png, limite, Png.Length);
+            Assert.NotNull(Puente.Validar(Copiar(Convert.ToBase64String(limite)), Origen, Servidor, true, true));
+        }
+
+        [Fact]
+        public void IgnoraImagenesDeUnDocumentoNoVerificadoOConCamposDeMas()
+        {
+            string datos = Convert.ToBase64String(Png);
+            Assert.Null(Puente.Validar(Copiar(datos), Origen, Servidor, true, false));
+            Assert.Null(Puente.Validar(Copiar(datos), Origen, Servidor, false, true));
+            Assert.Null(Puente.Validar("{\"tipo\":\"copiar_imagen\",\"id\":\"a1\",\"datos\":\"" + datos + "\",\"extra\":\"x\"}", Origen, Servidor, true, true));
+        }
+
+        [Fact]
+        public void ElRechazoSoloSeContestaAlDocumentoVerificadoConUnIdValido()
+        {
+            string url = "whatsapp://call?phone=5215512345678&text=Hola";
+            Assert.Equal("a1", Puente.IdParaRechazar(Abrir(url), Origen, Servidor, true, true));
+            Assert.Equal("a1", Puente.IdParaRechazar(Copiar("no es base64!"), Origen, Servidor, true, true));
+            Assert.Null(Puente.IdParaRechazar(Abrir(url), Origen, Servidor, true, false));
+            Assert.Null(Puente.IdParaRechazar(Abrir(url), Origen, Servidor, false, true));
+            Assert.Null(Puente.IdParaRechazar(Abrir(url), "https://otro/mensajes/", Servidor, true, true));
+            Assert.Null(Puente.IdParaRechazar("{\"tipo\":\"abrir_whatsapp\",\"id\":\"a-1\"}", Origen, Servidor, true, true));
+            Assert.Null(Puente.IdParaRechazar("no es json", Origen, Servidor, true, true));
+            Assert.Null(Puente.IdParaRechazar(null, Origen, Servidor, true, true));
+        }
+
+        [Fact]
+        public void LaRespuestaDeRechazoLlevaElIdYElMotivo()
+        {
+            Assert.Equal("{\"id\":\"a1\",\"ok\":false,\"motivo\":\"No\"}", Puente.RespuestaRechazo("a1", "No"));
+        }
+
+        [Fact]
+        public void LaRespuestaSoloDiceSiSePudo()
+        {
+            Assert.Equal("{\"id\":\"a1\",\"ok\":true}", Puente.RespuestaResultado("a1", true));
+            Assert.Equal("{\"id\":\"a1\",\"ok\":false}", Puente.RespuestaResultado("a1", false));
         }
     }
 

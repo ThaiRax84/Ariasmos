@@ -16,7 +16,7 @@ from configuracion.models import parametro
 from nucleo import totp
 from proyecto.red import ip_cliente
 
-from . import secretos
+from . import recordados, secretos
 from .models import CodigoActivacion, CodigoUsado, Delegacion, Dispositivo, Usuario
 from .permisos import INDISPENSABLES
 
@@ -93,6 +93,7 @@ def revocar_dispositivo(dispositivo, usuario, request=None):
     dispositivo.revocado_por = usuario
     dispositivo.revocado_en = timezone.now()
     dispositivo.save()
+    recordados.olvidar(dispositivo=dispositivo)
     registrar("dispositivo_revocado", usuario=usuario, objeto=dispositivo, datos={"nombre": dispositivo.nombre}, request=request)
 
 
@@ -148,24 +149,39 @@ def usar_delegacion(usuario, permiso, request=None, contexto=None):
     return None
 
 
-def _clave_intentos(request):
+def _clave_intentos(request, ambito):
     dispositivo = getattr(request, "dispositivo", None)
     if dispositivo is not None:
-        return f"intentos-equipo:{dispositivo.pk}"
-    return f"intentos-ip:{ip_cliente(request)}"
+        return f"{ambito}-equipo:{dispositivo.pk}"
+    return f"{ambito}-ip:{ip_cliente(request)}"
 
 
-def limite_intentos_superado(request):
-    return cache.get(_clave_intentos(request), 0) >= parametro("intentos_por_equipo_cada_5_minutos")
+def _agotada(clave):
+    return cache.get(clave, 0) >= parametro("intentos_por_equipo_cada_5_minutos")
 
 
-def contar_intento(request):
-    clave = _clave_intentos(request)
+def _contar(clave):
     if not cache.add(clave, 1, 300):
         try:
             cache.incr(clave)
         except ValueError:
             cache.set(clave, 1, 300)
+
+
+def limite_intentos_superado(request, ambito="intentos"):
+    return _agotada(_clave_intentos(request, ambito))
+
+
+def contar_intento(request, ambito="intentos"):
+    _contar(_clave_intentos(request, ambito))
+
+
+def limite_instalacion_superado(ambito):
+    return _agotada(f"{ambito}-instalacion")
+
+
+def contar_intento_instalacion(ambito):
+    _contar(f"{ambito}-instalacion")
 
 
 def registrar_fallo(usuario, request=None, motivo="contrasena"):
@@ -282,7 +298,9 @@ def cerrar_sesiones(usuario):
 
 def restablecer_acceso(usuario, actor, request=None):
     usuario.set_unusable_password()
-    usuario.save(update_fields=["password"])
+    usuario.credenciales_cambiadas = timezone.now()
+    usuario.save(update_fields=["password", "credenciales_cambiadas"])
+    recordados.olvidar(usuario=usuario)
     cerradas = cerrar_sesiones(usuario)
     registrar("acceso_restablecido", usuario=actor, objeto=usuario, datos={"para": usuario.usuario, "sesiones_cerradas": cerradas}, request=request)
     return generar_activacion(usuario, actor, request)

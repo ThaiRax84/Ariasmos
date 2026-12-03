@@ -23,8 +23,12 @@ class _SinRedireccion(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def central():
+    return settings.CENTRAL_URL or settings.FABRICA.get("central", "")
+
+
 def _direccion(ruta):
-    base = settings.CENTRAL_URL
+    base = central()
     if not isinstance(base, str) or not base.startswith("https://"):
         raise SinConexion("No hay una dirección segura de Central configurada.")
     return base.rstrip("/") + ruta

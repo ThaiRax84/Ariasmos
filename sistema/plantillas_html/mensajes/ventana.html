@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}{{ objeto }}{% endblock %}
+{% block contenido %}
+<div class="encabezado con-insignia">
+  <span class="insignia" aria-hidden="true">{% include "comun/_icono.html" with nombre="wa" %}</span>
+  <div class="encabezado-texto"><span class="antetitulo">WhatsApp</span><h1>{{ objeto }}</h1></div>
+</div>
+<section class="panel">{% include "mensajes/_ventana.html" %}</section>
+{% endblock %}

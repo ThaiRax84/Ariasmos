@@ -25,6 +25,7 @@ from cuentas.decoradores import exigir_ingresos_o_propio, requiere_permiso
 from configuracion.moneda import formatear
 from mensajes import servicios as mensajes
 from rezagos import servicios as rezagos
+from rezagos.acciones import SIN_CREDITO_CARGO
 from solicitudes import motor
 from tarifas import servicios as tarifas
 from titulares import contactos
@@ -141,7 +142,7 @@ def _panel_hecho(request, titular, recibo_pk):
     from caja.models import MovimientoPiezas
 
     cambio = sum(m.denominacion * -m.piezas for m in MovimientoPiezas.objects.filter(pago=recibo.pago, origen=MovimientoPiezas.CAMBIO))
-    contexto = {"titular": titular, "hecho": recibo, "cambio_entregado": cambio, "estado": {"titulares": [titular]}}
+    contexto = {"titular": titular, "hecho": recibo, "cambio_entregado": cambio, "estado": {"titulares": [titular]}, "whatsapp": mensajes.situacion_del_recibo(recibo, request.user)}
     return render(request, "cobros/panel.html", contexto)
 
 
@@ -402,7 +403,9 @@ def cargo_manual(request, pk):
         precio = tarifas.precio(concepto, titular)
         unitario = datos.get("importe_unitario") or precio
         error_cantidad = tarifas.error_cargo(concepto, titular, datos["cantidad"])
-        if error_cantidad:
+        if not parametro("se_da_credito"):
+            formulario.add_error(None, SIN_CREDITO_CARGO)
+        elif error_cantidad:
             formulario.add_error("cantidad", error_cantidad)
         elif unitario != precio and not request.user.tiene_permiso_de_rol("aplicar_ajustes"):
             registrar("cargo_manual_importe_rechazado", objeto=titular, request=request, datos={"concepto": str(concepto), "importe_pedido": unitario})
@@ -514,6 +517,11 @@ def revertir(request, pk):
             datos["piezas"] = control_piezas.leer(formulario.cleaned_data, nombres)
             if control_piezas.total(datos["piezas"]) != pago.importe:
                 formulario.add_error(None, "Las piezas que devuelves deben sumar exactamente el importe del pago.")
+            else:
+                try:
+                    control_piezas.exigir_en_caja(turno_abierto(request.user), datos["piezas"])
+                except control_piezas.ErrorPiezas as error:
+                    formulario.add_error(None, str(error))
         if not formulario.errors:
             respuesta = _ejecutar(request, "revertir_pago", pago.titular, datos, "titulares:detalle")
             if respuesta is not None:

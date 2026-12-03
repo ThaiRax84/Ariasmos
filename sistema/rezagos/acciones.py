@@ -1,12 +1,13 @@
 from cobros import libro
 from cobros.models import Cargo, ConceptoCobro
-from configuracion.models import hoy_negocio, vocabulario
+from configuracion.models import hoy_negocio, parametro, vocabulario
 from configuracion.moneda import formatear
 from tarifas import servicios as tarifas
 from titulares.models import Titular
 
 MAXIMO_IMPORTE = 10 ** 12
 MAXIMO_RENGLONES = 30
+SIN_CREDITO_CARGO = "Este negocio no da crédito: no se pueden agregar cargos a cuenta."
 
 
 class ErrorAccion(ValueError):
@@ -55,6 +56,8 @@ class CargoSinCredito(SinCredito):
         return concepto, cantidad, unitario
 
     def aplicar(self, titular, datos, contexto):
+        if not parametro("se_da_credito"):
+            raise ErrorAccion(SIN_CREDITO_CARGO)
         concepto, cantidad, unitario = self.validar(titular, datos)
         descripcion = tarifas.descripcion_cargo(concepto, cantidad)
         cargo = libro.crear_cargo(titular, concepto, unitario * cantidad, hoy_negocio(), Cargo.MANUAL, descripcion=descripcion, cantidad=cantidad, usuario=contexto.solicitante, request=contexto.request)

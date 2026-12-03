@@ -9,7 +9,7 @@ from solicitudes.models import Solicitud
 
 from cuentas.models import PermisoRol
 from .conftest import cliente, codigo_actual
-from .libro_ayudas import campos_piezas, preparar_conceptos, titular_activo, turno_de
+from .libro_ayudas import campos_piezas, preparar_conceptos, titular_activo, turno_de, turno_surtido
 
 
 @pytest.fixture
@@ -37,7 +37,7 @@ def test_quien_cobro_no_autoriza_por_codigo_su_reversion(base):
     PermisoRol.objects.get_or_create(rol=personas["op"].rol, permiso="ver_ingresos")
     turno = turno_de(personas["sup"])
     pago = libro.registrar_pago(ana, 50000, Pago.EFECTIVO, personas["sup"], turno=turno)
-    turno_de(personas["op"], "Caja 2")
+    turno_surtido(personas["op"], "Caja 2")
     cliente(personas["op"]).post(reverse("cobros:revertir", args=[pago.pk]), {"motivo": "error", **campos_piezas(pago.importe)})
     solicitud = Solicitud.objects.get(accion="revertir_pago")
     with pytest.raises(motor.ErrorSolicitud):

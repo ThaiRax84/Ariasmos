@@ -3,14 +3,14 @@
 {% block contenido %}
 <div class="encabezado">
   <div class="encabezado-texto">
-    <span class="antetitulo">Avisos automáticos</span>
+    <span class="antetitulo">Reglas de avisos</span>
     <h1>{% if aviso %}Cambiar el aviso{% else %}Agregar un aviso{% endif %}</h1>
   </div>
 </div>
 <form method="post" class="formulario" novalidate>
   {% csrf_token %}
   {% include "comun/_campos.html" %}
-  <p class="ayuda">Un aviso nuevo nace apagado. Lo enciendes en la lista cuando su mensaje esté «Listo para usar».</p>
+  <p class="ayuda">Un aviso nuevo nace apagado. Lo enciendes en la lista.</p>
   <div class="acciones">
     <button class="boton" type="submit">Guardar</button>
     <a class="boton secundario" href="{% url 'mensajes:avisos' %}">Cancelar</a>

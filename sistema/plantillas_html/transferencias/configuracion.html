@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Transferencias{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div class="encabezado-texto">
+    <span class="antetitulo">Configuración · Cobros</span>
+    <h1>Transferencias</h1>
+    <p class="subtitulo">Las transferencias se registran solas en cuanto se comprueba que llegaron a tu cuenta.</p>
+  </div>
+  <div class="encabezado-lado"><a class="boton secundario" href="{% url 'transferencias:lista' %}">Ver transferencias</a></div>
+</div>
+<form method="post" class="formulario" novalidate>
+  {% csrf_token %}
+  <h2>¿Cómo se entera Ariasmos de un pago?</h2>
+  {% include "comun/_campo.html" with campo=formulario.recepcion %}
+  <p class="ayuda">Si te traen el comprobante, recepción escribe la clave de rastreo y Ariasmos lo comprueba.</p>
+  <div class="campo casilla"><input type="checkbox" id="whatsapp-pronto" disabled> <label for="whatsapp-pronto">Comprobante por WhatsApp <span class="estado calma">Pronto</span></label></div>
+  <div class="campo casilla"><input type="checkbox" id="correo-pronto" disabled> <label for="correo-pronto">Correo de aviso del banco <span class="estado calma">Pronto</span></label></div>
+  <p class="ayuda">Pronto: si tu banco manda un correo por cada depósito, Ariasmos lo leerá y registrará el pago sin que nadie haga nada.</p>
+  <h2>Banco de tu cuenta</h2>
+  {% if cuenta %}
+  <dl class="datos"><dt>Banco</dt><dd>{{ cuenta.nombre_banco }}</dd><dt>{{ cuenta.etiqueta_numero }}</dt><dd>{{ cuenta.numero_formateado }}</dd></dl>
+  <p class="ayuda">Los pagos se comprueban contra esta cuenta. Para cambiarla, ve a <a href="{% url 'banco:lista' %}">Datos de pago</a>.</p>
+  {% else %}
+  <p>Todavía no registras la cuenta donde te pagan. Sin ella no se puede comprobar nada: <a href="{% url 'banco:nueva' %}">agrégala en Datos de pago</a>.</p>
+  {% endif %}
+  <h2>Si el pago todavía no se refleja</h2>
+  {% include "comun/_campo.html" with campo=formulario.reintentos %}
+  <p class="ayuda">Después de la última revisión, el pago pasa a recepción como «Necesita tu ayuda».</p>
+  <h2>Qué se pide al que paga</h2>
+  <p>Que escriba su {{ voc.matricula_min }} en el «Concepto» al transferir (y en «Referencia», si su app la pide). Ariasmos la pone en la ficha de pago.</p>
+  <h2>Por qué es seguro</h2>
+  <p>Cada pago se comprueba contra tu cuenta y el monto. Un comprobante falso o repetido no se aplica. Después del primer pago, Ariasmos reconoce la cuenta de cada {{ voc.familia_min }} aunque olvide la referencia.</p>
+  <div class="acciones"><button class="boton" type="submit">Guardar</button> <a class="boton secundario" href="{% url 'configuracion:indice' %}">Cancelar</a></div>
+</form>
+{% endblock %}

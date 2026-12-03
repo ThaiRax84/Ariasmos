@@ -14,7 +14,7 @@ from solicitudes import motor
 from solicitudes.models import Solicitud
 
 from .conftest import cliente
-from .libro_ayudas import campos_piezas, preparar_conceptos, titular_activo, turno_de, verificar_sumas
+from .libro_ayudas import campos_piezas, preparar_conceptos, titular_activo, turno_de, turno_surtido, verificar_sumas
 
 
 @pytest.fixture
@@ -25,7 +25,7 @@ def base(personas):
 
 
 def cobrar(usuario, titular, importe):
-    turno = caja.turno_abierto(usuario) or turno_de(usuario)
+    turno = caja.turno_abierto(usuario) or turno_surtido(usuario)
     return libro.registrar_pago(titular, importe, Pago.EFECTIVO, usuario, turno=turno, ficha=None)
 
 
@@ -46,7 +46,7 @@ def test_nadie_revierte_solo_un_pago_que_el_mismo_cobro(base):
 def test_supervision_si_revierte_directo_un_pago_que_cobro_otra_persona(base):
     personas, ana = base
     pago = cobrar(personas["op"], ana, 50000)
-    turno_de(personas["sup"], "Caja 2")
+    turno_surtido(personas["sup"], "Caja 2")
     cobrar(personas["sup"], ana, 80000)
     cliente(personas["sup"]).post(reverse("cobros:revertir", args=[pago.pk]), {"motivo": "devolución", **campos_piezas(pago.importe)})
     assert ReversionPago.objects.filter(pago=pago).exists()
@@ -62,7 +62,7 @@ def test_no_se_devuelve_efectivo_que_el_turno_no_tiene(base):
     caja.cerrar_turno(turno, op, {"100000": 1})
     entrega = caja.entregar(op, sup, 100000)
     caja.confirmar_entrega(entrega, sup, 100000)
-    turno_de(op)
+    turno_surtido(op)
     cliente(op).post(reverse("cobros:revertir", args=[pago.pk]), {"motivo": "devolución", **campos_piezas(pago.importe)})
     solicitud = Solicitud.objects.filter(accion="revertir_pago").first()
     if solicitud is not None and solicitud.estado == Solicitud.PENDIENTE:

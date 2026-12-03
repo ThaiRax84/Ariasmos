@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block cabeza %}{% include "facturas/_script.html" %}{% endblock %}
+{% block contenido %}
+<div class="encabezado con-insignia">
+  <span class="insignia ocre" aria-hidden="true">{% include "comun/_icono.html" with nombre="factura" %}</span>
+  <div class="encabezado-texto">
+    <span class="antetitulo">Facturas</span>
+    <h1>{{ titulo }}</h1>
+  </div>
+</div>
+<form method="post" class="formulario ancho" novalidate>
+  {% csrf_token %}
+  {% include "facturas/_datos_fiscales.html" %}
+  <div class="acciones">
+    <button class="boton grande" type="submit">{% include "comun/_icono.html" with nombre="palomita" %}<span>Guardar</span></button>
+    <a class="boton secundario" href="{% if volver %}{% url 'facturas:del_recibo' volver %}{% else %}{% url 'facturas:pendientes' %}{% endif %}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

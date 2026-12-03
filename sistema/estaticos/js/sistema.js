@@ -289,6 +289,14 @@
     document.querySelectorAll(".trabajando").forEach(liberar);
   }
 
+  function enviarFormulario(formulario) {
+    if (formulario.requestSubmit) { formulario.requestSubmit(); return; }
+    if (formulario.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))) { formulario.submit(); }
+  }
+
+  window.Ariasmos = window.Ariasmos || {};
+  window.Ariasmos.enviarFormulario = enviarFormulario;
+
   function prepararEnvioUnico() {
     document.addEventListener("submit", function (evento) {
       var formulario = evento.target;

@@ -27,7 +27,7 @@ from solicitudes import motor
 from solicitudes.models import Solicitud
 
 from .conftest import cliente, codigo_actual
-from .libro_ayudas import campos_piezas, cobro_en_piezas, piezas_de, preparar_conceptos, titular_activo, turno_de
+from .libro_ayudas import campos_piezas, cobro_en_piezas, piezas_de, preparar_conceptos, surtir_caja, titular_activo, turno_de
 
 
 def retirar(usuario, importe, motivo, *args, **kwargs):
@@ -48,6 +48,7 @@ def base(personas):
     ana = titular_activo(personas["op"], personas["sup"], "Ana")
     turno = turno_de(personas["op"])
     libro.registrar_pago(ana, 200000, Pago.EFECTIVO, personas["op"], turno=turno, piezas=cobro_en_piezas(200000))
+    surtir_caja(turno, personas["op"])
     return personas, ana, turno, MotivoRetiro.objects.get(nombre="Compra de insumos")
 
 
@@ -165,6 +166,7 @@ def test_fuera_de_topes_se_vuelve_solicitud(base, importe, previos, motivo_esper
 def test_supervision_tampoco_rebasa_topes_sin_otra_persona(base):
     personas, ana, turno, motivo = base
     turno_sup = turno_de(personas["sup"], "Caja 2")
+    surtir_caja(turno_sup, personas["sup"])
     libro.registrar_pago(ana, 500000, Pago.EFECTIVO, personas["sup"], turno=turno_sup)
     resultado = retirar(personas["sup"], 200000, motivo)
     assert resultado.solicitud is not None and resultado.retiro is None
@@ -183,9 +185,11 @@ def test_topes_por_caja_y_periodo_semanal(base):
     retiros.sin_comprobante(primero, personas["op"], "sin ticket")
     caja.cerrar_turno(turno, personas["op"], {"100000": 1}, "conteo")
     nuevo = turno_de(personas["op"])
+    surtir_caja(nuevo, personas["op"])
     libro.registrar_pago(ana, 200000, Pago.EFECTIVO, personas["op"], turno=nuevo)
     assert retirar(personas["op"], 60000, motivo).solicitud is not None
     otro = turno_de(personas["op2"], "Caja 2")
+    surtir_caja(otro, personas["op2"])
     libro.registrar_pago(ana, 200000, Pago.EFECTIVO, personas["op2"], turno=otro)
     assert retirar(personas["op2"], 60000, motivo).retiro is not None
 
@@ -234,6 +238,7 @@ def test_topes_simultaneos_no_se_rebasan(transactional_db):
     op = nuevo_usuario("operacion", roles["Operación"])
     ana = titular_activo(op, sup, "Ana")
     turno = turno_de(op)
+    surtir_caja(turno, op)
     libro.registrar_pago(ana, 500000, Pago.EFECTIVO, op, turno=turno)
     motivo = MotivoRetiro.objects.first()
     barrera = threading.Barrier(6)
@@ -393,6 +398,7 @@ def test_revision_por_otra_persona(base):
     retiro = retirar(personas["op"], 5000, motivo).retiro
     assert cliente(personas["op"]).post(reverse("caja:retiro_revisar", args=[retiro.pk]), {"resultado": "revisado"}).status_code == 403
     turno_sup = turno_de(personas["sup"], "Caja 2")
+    surtir_caja(turno_sup, personas["sup"])
     libro.registrar_pago(ana, 50000, Pago.EFECTIVO, personas["sup"], turno=turno_sup)
     propio = retirar(personas["sup"], 1000, motivo).retiro
     assert cliente(personas["sup"]).post(reverse("caja:retiro_revisar", args=[propio.pk]), {"resultado": "revisado"}).status_code == 403
@@ -417,6 +423,7 @@ def test_reversion_solo_por_solicitud_y_regresa_al_turno_de_quien_la_pide(base):
     solicitud = Solicitud.objects.get(accion="revertir_retiro")
     assert respuesta.url == reverse("solicitudes:detalle", args=[solicitud.pk]) and not ReversionRetiro.objects.exists()
     turno_op2 = turno_de(personas["op2"], "Caja 2")
+    surtir_caja(turno_op2, personas["op2"])
     with pytest.raises(motor.ErrorSolicitud):
         motor.ejecutar("revertir_retiro", personas["dir"], None, {"retiro": retiro.pk, "motivo": "otra"})
     motor.aprobar(solicitud, personas["sup"])

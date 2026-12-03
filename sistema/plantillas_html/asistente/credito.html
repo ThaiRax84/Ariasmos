@@ -1,0 +1,30 @@
+{% extends "asistente/_base.html" %}
+{% block asistente %}
+<form method="post" class="pila" novalidate>
+  {% csrf_token %}
+  <button type="submit" class="envio-por-omision" tabindex="-1" aria-hidden="true">Continuar</button>
+  {% if formulario.non_field_errors %}<div class="errores" role="alert">{% for e in formulario.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+  <fieldset class="panel opciones-grupo">
+    <legend class="solo-lectores">{{ formulario.da_credito.label }}</legend>
+    <div class="pila junta">
+      {% for opcion, detalle in formulario.opciones %}<label class="opcion">{{ opcion.tag }}<span><span class="opcion-titulo">{{ opcion.choice_label }}</span><span class="opcion-detalle">{{ detalle }}</span></span></label>{% endfor %}
+    </div>
+    {% for e in formulario.da_credito.errors %}<p class="error">{{ e }}</p>{% endfor %}
+  </fieldset>
+  <section class="panel formulario" data-depende-de="da_credito" data-mostrar-si="si">
+    <h2>Hasta cuánto te pueden deber</h2>
+    {% include "comun/_campo.html" with campo=formulario.limite %}
+    {% include "comun/_campo.html" with campo=formulario.limite_importe %}
+    {% include "comun/_campo.html" with campo=formulario.limite_dias %}
+    <p class="ayuda">Puedes llenar uno o los dos. Al llegar al límite, Ariasmos avisa y ya no deja cargar más a cuenta.</p>
+  </section>
+  <section class="panel formulario" data-depende-de="da_credito" data-mostrar-si="si">
+    <h2>Lista de adeudos</h2>
+    {% include "comun/_campo.html" with campo=formulario.lista_adeudos %}
+    {% include "comun/_campo.html" with campo=formulario.lista_dia %}
+    <p class="ayuda">La lista se guarda con tus cortes y trae a quién cobrar, cuánto debe y desde cuándo.</p>
+  </section>
+  <p class="ayuda">Lo que sigue solo cuenta si eliges «Sí, les doy crédito».</p>
+  <div class="acciones">{% include "asistente/_atras.html" %}<button class="boton grande" type="submit">Continuar</button><button class="boton secundario" type="submit" name="omitir" value="1" formnovalidate>Omitir por ahora</button></div>
+</form>
+{% endblock %}

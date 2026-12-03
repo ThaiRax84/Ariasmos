@@ -1,0 +1,20 @@
+{% extends "asistente/_base.html" %}
+{% block asistente %}
+{% if formulario %}
+<form method="post" class="formulario angosto" novalidate autocomplete="off">
+  {% csrf_token %}
+  <button type="submit" class="envio-por-omision" tabindex="-1" aria-hidden="true">Activar</button>
+  {% if formulario.token %}{% include "comun/_campo.html" with campo=formulario.token %}{% endif %}
+  {% include "licencias/_codigo.html" %}
+  <div class="acciones"><button class="boton grande" type="submit"><span>Activar</span></button><span class="ayuda">Necesita internet.</span></div>
+</form>
+{% else %}
+<section class="formulario angosto">
+  <div class="licencia-lista">
+    <span class="insignia ok" aria-hidden="true">{% include "comun/_icono.html" with nombre="palomita" %}</span>
+    <div><strong>Licencia activada · {% if situacion.estado == "gracia" %}venció el{% else %}vigente hasta el{% endif %} {{ vence|date:"j b Y" }}</strong></div>
+  </div>
+  <div class="acciones"><a class="boton grande" href="{% url 'asistente:inicio' %}">{% include "comun/_icono.html" with nombre="flecha" %}<span>Continuar</span></a></div>
+</section>
+{% endif %}
+{% endblock %}

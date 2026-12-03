@@ -27,7 +27,7 @@ from .conftest import cliente
 
 RAIZ = Path(__file__).resolve().parents[1]
 INSTALACION = RAIZ / "instalacion"
-DOMINIOS = {"www.python.org", "github.com"}
+DOMINIOS = {"www.python.org", "github.com", "files.pythonhosted.org"}
 def manage(*argumentos, entorno=None):
     variables = {**os.environ, **(entorno or {})}
     variables.pop("DJANGO_SETTINGS_MODULE", None)
@@ -320,7 +320,7 @@ def test_destino_sin_permiso_menciona_la_utilidad(personas, tmp_path, monkeypatc
 
 def test_dependencias_json():
     datos = json.loads((INSTALACION / "dependencias.json").read_text(encoding="utf-8"))
-    assert set(datos) == {"python", "winsw", "caddy", "webview2"}
+    assert set(datos) == {"python", "winsw", "caddy", "pypdfium2", "webview2"}
     webview2 = datos.pop("webview2")
     assert webview2["url"].startswith("https://go.microsoft.com/fwlink/") and webview2["firmante"] == "Microsoft Corporation" and webview2["archivo"] == "MicrosoftEdgeWebview2Setup.exe"
     for nombre, dependencia in datos.items():

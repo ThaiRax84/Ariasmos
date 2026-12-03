@@ -16,6 +16,7 @@
 <script src="{% static 'js/formularios.js' %}" defer></script>
 <script src="{% static 'js/piezas.js' %}" defer></script>
 <script src="{% static 'js/rica.js' %}" defer></script>
+<script src="{% static 'js/mensajes.js' %}" defer></script>
 {% block cabeza %}{% endblock %}
 </head>
 <body{% block clase_cuerpo %}{% endblock %} data-simbolo="{{ moneda.simbolo }}"{% if user.is_authenticated %} data-pulso="{% url 'pulso' %}"{% endif %}{% if "registrar_pago_efectivo" in permisos %} data-cobrar="{% url 'cobros:buscar' %}"{% endif %}>
@@ -54,6 +55,7 @@
 {% endblock %}
 <main class="contenido" id="contenido">
   {% if programa.viejo %}<p class="mensaje warning aviso-programa" role="status">El programa Ariasmos de esta computadora (ver. {{ programa.version }}) es más viejo que el del servidor (ver. {{ version }}). Instala en esta computadora la versión nueva con el mismo instalador que se usó en la computadora principal.</p>{% endif %}
+  {% if banda_licencia %}<p class="mensaje {{ banda_licencia.clase }} banda-licencia" role="status">{{ banda_licencia.texto }}{% if banda_licencia.enlace %} <a href="{{ banda_licencia.enlace }}">Ir a la licencia</a>{% endif %}</p>{% endif %}
   {% if messages %}
   <ul class="mensajes">{% for m in messages %}{% if m.tags != "success" %}<li class="mensaje {{ m.tags }}">{{ m }}</li>{% endif %}{% endfor %}</ul>
   <ul class="avisos-breves" role="status">{% for m in messages %}{% if m.tags == "success" %}<li class="aviso-breve" data-aviso-breve><span>{{ m }}</span></li>{% endif %}{% endfor %}</ul>

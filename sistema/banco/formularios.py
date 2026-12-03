@@ -10,6 +10,7 @@ from proyecto.plegables import ConPlegables, plegar
 from titulares.contactos import formatear_telefono, normalizar_telefono
 
 from .models import Banco, CuentaBancaria, MedioPago
+from .servicios import aviso_de_clabe_repetida
 
 
 def normalizar_contacto(valor):
@@ -60,6 +61,7 @@ class FormularioCuenta(ConPlegables, forms.Form):
         elif cuenta is None and "initial" not in kwargs:
             kwargs["initial"] = {"medios": list(MedioPago.objects.filter(activo=True).values_list("pk", flat=True)), "activa": True, "principal": not CuentaBancaria.objects.filter(principal=True).exists()}
         super().__init__(*args, **kwargs)
+        self.cuenta = cuenta
         self.fields["banco"].queryset = Banco.objects.filter(activo=True)
         self.fields["medios"].queryset = MedioPago.objects.filter(activo=True)
         self.banco_propuesto = None
@@ -115,6 +117,9 @@ class FormularioCuenta(ConPlegables, forms.Form):
             self.add_error("clabe", str(error))
             return datos
         datos["clabe"] = analisis["clabe"]
+        if aviso := aviso_de_clabe_repetida(datos["clabe"], self.cuenta):
+            self.add_error("clabe", aviso)
+            return datos
         clave = analisis["banco"]
         catalogo = Banco.objects.filter(clave=clave).first()
         elegido = datos.get("banco")

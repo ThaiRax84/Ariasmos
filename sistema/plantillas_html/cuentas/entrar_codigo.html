@@ -1,16 +1,9 @@
 {% extends "base.html" %}
 {% block contenido %}
-<div class="encabezado">
-  <div class="encabezado-texto">
-    <h1>Código del autenticador</h1>
-    <p class="subtitulo">Abre en tu teléfono la aplicación autenticadora que diste de alta (por ejemplo Google Authenticator, Microsoft Authenticator, Authy o 2FAS) y busca la cuenta de este sistema.</p>
-  </div>
-</div>
-<p>Escribe el código de 6 dígitos que muestra en este momento. Cambia cada 30 segundos: si está por cambiar, espera el siguiente.</p>
-<p><small>Si perdiste el teléfono o cambiaste de aplicación, pide a quien administra los usuarios que reinicie tu autenticador.</small></p>
 <form method="post" class="formulario angosto">
   {% csrf_token %}
+  <div class="con-ayuda"><h1>Código del autenticador</h1>{% include "comun/_ayuda.html" with titulo="el autenticador" texto="Es la aplicación de códigos de tu celular (Google Authenticator, Authy o similar). Busca Ariasmos ahí y escribe los 6 números, que cambian cada 30 segundos." %}</div>
   {% include "comun/_campos.html" %}
-  <div class="acciones"><button class="boton grande" type="submit">Continuar</button></div>
+  <div class="acciones"><button class="boton grande" type="submit">{% include "comun/_icono.html" with nombre="flecha" %}<span>Entrar</span></button><a class="boton secundario" href="{% url 'entrar' %}">Atrás</a></div>
 </form>
 {% endblock %}

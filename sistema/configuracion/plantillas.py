@@ -73,8 +73,12 @@ def cargar_datos(datos, origen, usuario=None, request=None):
             Caja.objects.get_or_create(nombre=nombre)
         for nombre in datos["motivos_retiro"]:
             MotivoRetiro.objects.get_or_create(nombre=nombre)
-        for clave, valor in list(datos["caja"].items()) + list(datos["inventario"].items()):
+        for clave, valor in list(datos["caja"].items()) + list(datos["inventario"].items()) + list(datos["facturas"].items()):
             Parametro.objects.update_or_create(clave=clave, defaults={"valor": _texto_parametro(clave, valor)})
+        if datos["credito"]:
+            from rezagos.servicios import credito_actual, guardar_credito
+
+            guardar_credito({**credito_actual(), **datos["credito"]}, request=request)
         negocio = Negocio.actual()
         if datos["moneda"] == (negocio.moneda if negocio else moneda.POR_DEFECTO):
             for denominacion in datos["denominaciones"]:
@@ -121,6 +125,10 @@ def _inventario_exportado():
     return inventario
 
 
+def _facturas_exportado():
+    return {clave: bool(parametro(clave)) for clave in esquema.LOGICOS_FACTURAS}
+
+
 def rol_inicial(datos):
     return Rol.objects.get(nombre=datos["rol_inicial"])
 
@@ -130,7 +138,7 @@ def recargos(datos):
 
 
 def exportar():
-    from rezagos.servicios import exportar_reglas
+    from rezagos.servicios import exportar_credito, exportar_reglas
     from tarifas.servicios import exportar_concepto
 
     roles = list(Rol.objects.prefetch_related("asignaciones").order_by("nivel", "nombre"))
@@ -187,9 +195,11 @@ def exportar():
         "motivos_retiro": list(MotivoRetiro.objects.filter(activo=True).values_list("nombre", flat=True)),
         "caja": _caja_exportada(),
         "inventario": _inventario_exportado(),
+        "facturas": _facturas_exportado(),
         "denominaciones": [{"centavos": valor, "tipo": tipo} for valor, tipo in Denominacion.objects.filter(activa=True).values_list("valor", "tipo")],
         "cortes": [{"tipo": d.tipo, "nombre": d.nombre, "nivel": d.nivel, "activa": d.activa} for d in DefinicionCorte.objects.all()],
         "rezagos": exportar_reglas(),
+        "credito": exportar_credito(),
     }
     esquema.validar(datos)
     return datos

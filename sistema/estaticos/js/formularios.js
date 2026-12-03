@@ -78,7 +78,7 @@
       if (!formulario) { return; }
       formulario.querySelectorAll("[data-solo-sin-js]").forEach(function (boton) { boton.hidden = true; });
       control.addEventListener("change", function () {
-        if (formulario.requestSubmit) { formulario.requestSubmit(); } else { formulario.submit(); }
+        window.Ariasmos.enviarFormulario(formulario);
       });
     });
   }

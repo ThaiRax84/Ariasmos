@@ -26,6 +26,7 @@ PARAMETROS = {
     "minutos_bloqueo_maximo": (1440, "Minutos máximos de bloqueo"),
     "minutos_validez_reingreso": (5, "Minutos que vale el reingreso de contraseña para acciones delicadas"),
     "ventana_codigo_pasos": (1, "Periodos de 30 segundos de tolerancia para los códigos del autenticador"),
+    "autenticador_recordar_dias": (30, "Días que un equipo aprobado recuerda el código del autenticador (0, 7, 30 o 90; 0 para pedirlo siempre)"),
     "dias_maximos_delegacion": (30, "Días máximos de una delegación temporal"),
     "intentos_por_equipo_cada_5_minutos": (30, "Intentos de inicio de sesión permitidos por equipo cada 5 minutos"),
     "intentos_codigo_por_solicitud": (5, "Códigos erróneos permitidos por solicitud antes de exigir la bandeja"),
@@ -41,6 +42,7 @@ PARAMETROS = {
     "confirmaciones_pagador_confiable": (2, "Confirmaciones de un pagador para considerarlo confiable"),
     "aplicar_solo_por_pagador": (0, "1 para aplicar sin revisión los abonos de un pagador confiable aunque no traigan {matricula_min}; 0 para solo sugerirlos"),
     "dias_tolerancia_deposito": (3, "Días de diferencia aceptados entre un depósito de caja y su abono en el banco"),
+    "dias_tolerancia_transferencia": (3, "Días de diferencia (0 a 7) en que dos registros de la misma cuenta, importe y sentido se revisan como posible misma transferencia"),
     "serie_recibos_banco": ("B", "Serie de los recibos de pagos por banco"),
     "serie_recibos_saldo_inicial": ("S", "Serie de los recibos de saldo inicial a favor"),
     "dias_alerta_recibos_cancelados": (7, "Días que un recibo cancelado aparece en las alertas"),
@@ -84,14 +86,20 @@ PARAMETROS = {
     "dias_prueba_restauracion": (30, "Días entre pruebas de restauración (a lo más 180)"),
     "rechazos_antes_de_autorizar": (3, "Retiros rechazados por tope en un turno antes de que el siguiente pida autorización"),
     "porcentaje_aviso_tope": (80, "Porcentaje del tope de retiros del periodo en el que se avisa que se está por alcanzar"),
-    "avisos_hora_inicio": ("09:00", "Hora desde la que salen los avisos automáticos de WhatsApp (HH:MM, hora del negocio)"),
-    "avisos_hora_fin": ("19:00", "Hora desde la que ya no salen avisos automáticos de WhatsApp (HH:MM, hora del negocio)"),
-    "avisos_maximo_semana": (2, "Avisos automáticos de WhatsApp que una persona puede recibir en 7 días (1 a 14)"),
-    "avisos_dias_sin_envio": ("6", "Días de la semana sin avisos automáticos de WhatsApp (0 lunes a 6 domingo, separados por comas; vacío para ninguno)"),
+    "avisos_maximo_semana": (2, "Avisos de WhatsApp que una persona puede recibir en 7 días (1 a 14)"),
+    "avisos_dias_sin_envio": ("6", "Días de la semana sin recordatorios de WhatsApp (0 lunes a 6 domingo, separados por comas; vacío para ninguno)"),
+    "whatsapp_modo": ("app", "Dónde se abre WhatsApp al mandar un mensaje: app (aplicación de esta computadora) o web (WhatsApp Web en el navegador)"),
+    "transferencias_recepcion": (1, "1 para registrar transferencias con la clave de rastreo que teclea recepción; 0 para apagarlo"),
+    "transferencias_reintentos": ("5,30,120", "Minutos desde el aviso en que se vuelve a revisar una transferencia que todavía no se refleja (de 1 a 3 valores crecientes, cada uno de 1 a 1440, separados por comas)"),
+    "se_da_credito": (1, "1 si los clientes pueden quedar a deber (ventas y cargos a cuenta); 0 si todo se paga en el momento"),
+    "facturas_activas": (1, "1 para preparar facturas; 0 para ocultarlas por completo"),
+    "facturas_colegiaturas": (0, "1 para pedir CURP, nivel y clave RVOE del {titular_min} al preparar facturas de colegiaturas; 0 para no pedirlos"),
+    "facturas_programa": ("", "Enlace https:// del programa con el que el negocio hace sus facturas (vacía si no se usa)"),
     "porcentaje_existencia_baja": (20, "Porcentaje de su nivel de referencia (existencia tras su última entrada o conteo aprobado) en o bajo el cual un artículo tiene existencia baja"),
 }
 
 ESPECIALES = (
+    "autenticador_recordar_dias",
     "calendario_corte",
     "recargos_tras_alta",
     "control_denominaciones",
@@ -115,10 +123,15 @@ ESPECIALES = (
     "apellidos_obligatorios",
     "pedir_consentimiento",
     "texto_consentimiento",
-    "avisos_hora_inicio",
-    "avisos_hora_fin",
     "avisos_maximo_semana",
     "avisos_dias_sin_envio",
+    "whatsapp_modo",
+    "transferencias_recepcion",
+    "transferencias_reintentos",
+    "se_da_credito",
+    "facturas_activas",
+    "facturas_colegiaturas",
+    "facturas_programa",
 )
 
 
@@ -171,7 +184,7 @@ class Vocabulario(models.Model):
 
 class Parametro(models.Model):
     clave = models.CharField(max_length=60, unique=True, choices=[(k, k) for k in PARAMETROS])
-    valor = models.CharField(max_length=200)
+    valor = models.CharField(max_length=300)
 
     def __str__(self):
         return f"{self.clave}={self.valor}"

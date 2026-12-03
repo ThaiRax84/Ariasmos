@@ -1,6 +1,6 @@
 import unicodedata
 
-from django.db.models import PROTECT
+from django.db.models import PROTECT, Count
 
 from tarifas.models import TarifaAgrupacion
 from titulares.models import Agrupacion
@@ -59,6 +59,30 @@ def _retirar_sobrantes(sobrantes):
     TarifaAgrupacion.objects.filter(agrupacion__in=libres).delete()
     libres.delete()
     Agrupacion.objects.filter(pk__in=referidas).update(activa=False)
+
+
+def precios_que_se_pierden(nombres, por_grupo):
+    if por_grupo:
+        claves = {clave_de_nombre(n) for n in nombres}
+        sobrantes = Agrupacion.objects.exclude(pk__in=[a.pk for a in Agrupacion.objects.all() if clave_de_nombre(a.nombre) in claves])
+        afectadas = sobrantes.exclude(pk__in=_con_referencias(sobrantes))
+    else:
+        afectadas = Agrupacion.objects.all()
+    return [(a.nombre, a.precios) for a in afectadas.annotate(precios=Count("tarifas")).filter(precios__gt=0).order_by("nombre")]
+
+
+def aviso_de_borrado(perdidos, nombres):
+    quitados = [nombre for nombre, _ in perdidos]
+    total = sum(cantidad for _, cantidad in perdidos)
+    existentes = {clave_de_nombre(n) for n in Agrupacion.objects.values_list("nombre", flat=True)}
+    nuevos = [n for n in nombres if clave_de_nombre(n) not in existentes]
+    escritos = ", ".join(f"«{n}»" for n in quitados)
+    cambio = len(quitados) == 1 and len(nuevos) == 1
+    titulo = f"¿Cambiar «{quitados[0]}» por «{nuevos[0]}»?" if cambio else f"¿Quitar {escritos}?"
+    inicio = "Ariasmos lo toma como uno distinto." if cambio else "Ya no estará en tu lista."
+    precios = ("Se borra el precio que ya tenía", "escribirlo") if total == 1 else (f"Se borran los {total} precios que ya tenían", "escribirlos")
+    texto = f"{inicio} {precios[0]} {escritos} y tendrás que {precios[1]} otra vez."
+    return {"titulo": titulo, "texto": texto, "cambio": cambio}
 
 
 def reiniciar_grupos():

@@ -3,19 +3,8 @@ from django.utils import timezone
 
 from licencias import servicios
 from licencias.models import Instalacion
+from licencias.textos import ESTADOS, MOTIVOS
 
-ESTADOS = {
-    "libre": "Este programa no usa licencia. Todo funciona con normalidad.",
-    "por_activar": "La licencia todavía no está activada, pero el programa funciona con normalidad hasta que termine el plazo para activarla.",
-    "vigente": "La licencia está vigente y todo funciona con normalidad.",
-    "gracia": "La licencia ya venció, pero todavía estás en el plazo de gracia: todo funciona con normalidad. Pon al corriente el pago antes de que termine.",
-}
-MOTIVOS = {
-    "revocada": "La licencia fue cancelada. El programa solo permite consultar, descargar y respaldar.",
-    "vencida": "La licencia venció y el plazo de gracia terminó. El programa solo permite consultar, descargar y respaldar.",
-    "llaves": "El archivo con las llaves de la licencia está dañado, por seguridad el programa solo permite consultar, descargar y respaldar. Pide ayuda a quien te dio el programa.",
-    "sin_licencia": "No se activó la licencia a tiempo. El programa solo permite consultar, descargar y respaldar.",
-}
 RESULTADOS = {
     "renovada": "se renovó la licencia",
     "pago_pendiente": "Central dice que falta registrar el pago",

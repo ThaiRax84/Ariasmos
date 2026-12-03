@@ -48,6 +48,7 @@ class Usuario(AbstractBaseUser):
     intentos_fallidos = models.PositiveIntegerField(default=0)
     bloqueado_hasta = models.DateTimeField(null=True, blank=True)
     creado = models.DateTimeField(auto_now_add=True)
+    credenciales_cambiadas = models.DateTimeField(null=True, blank=True)
 
     USERNAME_FIELD = "usuario"
     REQUIRED_FIELDS = ["nombre"]
@@ -128,6 +129,18 @@ class Dispositivo(models.Model):
     @property
     def aprobado(self):
         return self.estado == self.APROBADO
+
+
+class EquipoRecordado(models.Model):
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name="equipos_recordados")
+    dispositivo = models.ForeignKey(Dispositivo, on_delete=models.CASCADE, related_name="recuerdos")
+    huella = models.CharField(max_length=64, unique=True)
+    creado = models.DateTimeField(default=timezone.now)
+    vence = models.DateTimeField()
+    ultimo_uso = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["usuario", "dispositivo"], name="equipo_recordado_unico")]
 
 
 class ConsultaDelegaciones(models.QuerySet):

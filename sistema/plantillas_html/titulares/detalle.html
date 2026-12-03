@@ -19,7 +19,7 @@
   <a class="boton secundario" href="{% url 'titulares:ficha_pago' titular.pk %}">Ficha de pago</a>
   <a class="boton secundario" href="{% url 'titulares:estado_pdf' titular.pk %}">Estado de cuenta (PDF)</a>
   {% if inventario_activo and "vender_articulos" in permisos %}{% if titular.estado == "activo" or titular.estado == "pendiente" %}<a class="boton secundario" href="{% url 'inventario:vender_titular' titular.pk %}">Vender artículos</a>{% endif %}{% endif %}
-  {% if "cargo_manual" in permisos and titular.estado == "activo" or "cargo_manual" in permisos and titular.estado == "pendiente" %}<a class="boton secundario" href="{% url 'cobros:cargo_manual' titular.pk %}">Cargo manual</a>{% endif %}
+  {% if da_credito and "cargo_manual" in permisos and titular.estado == "activo" or da_credito and "cargo_manual" in permisos and titular.estado == "pendiente" %}<a class="boton secundario" href="{% url 'cobros:cargo_manual' titular.pk %}">Cargo manual</a>{% endif %}
   {% if "solicitar_ajustes" in permisos or "aplicar_ajustes" in permisos %}{% if titular.estado != "rechazado" %}<a class="boton secundario" href="{% url 'cobros:beca' titular.pk %}">{{ voc.descuento }}</a>{% endif %}{% endif %}
   {% if puede_capturar %}
     {% if titular.estado != "rechazado" %}<a class="boton secundario" href="{% url 'titulares:editar' titular.pk %}">Editar datos</a>{% endif %}

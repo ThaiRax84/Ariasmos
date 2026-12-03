@@ -7,11 +7,12 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from auditoria.servicios import diferencias, registrar
 from banco.ficha import datos_de_pago
-from cobros import estado_pdf
+from cobros import estado_pdf, libro
 from cobros.estado import estado_cuenta
-from configuracion.models import parametro, vocabulario
+from configuracion.models import con_vocabulario, parametro, vocabulario
 from cortes.salida import saneado
 from cuentas.decoradores import requiere_permiso
+from facturas import servicios as facturas
 from nucleo.matricula import normalizar
 from solicitudes import motor
 from solicitudes.models import Solicitud
@@ -34,6 +35,13 @@ def _avisar_resultado(request, resultado):
         messages.success(request, "Aplicado con tu delegación temporal.")
     else:
         messages.info(request, "Solicitud enviada. Queda pendiente de aprobación; también puede autorizarse con código por teléfono.")
+
+
+def _avisar_factura(request, formulario, resultado):
+    if resultado.via == "solicitud" and formulario.datos_fiscales:
+        messages.info(request, "Sus datos de factura se piden al cobrar, con el botón Factura.")
+    elif formulario.fiscales_ignorados:
+        messages.info(request, con_vocabulario("La {familia_min} ya tiene datos fiscales; no se cambiaron."))
 
 
 @requiere_permiso("ver_titulares")
@@ -65,7 +73,7 @@ def nuevo(request):
     voc = vocabulario()
     if not motor.puede_ejecutar_o_solicitar(request.user, "alta"):
         raise PermissionDenied
-    formulario = FormularioAlta(request.POST if request.method == "POST" else None, voc=voc)
+    formulario = FormularioAlta(request.POST if request.method == "POST" else None, voc=voc, con_facturas=facturas.disponibles_para(request.user))
     if request.method == "POST" and formulario.is_valid():
         limite = parametro("maximo_altas_pendientes_por_capturista")
         if Titular.objects.filter(creado_por=request.user, estado=Titular.PENDIENTE).count() >= limite:
@@ -82,7 +90,10 @@ def nuevo(request):
                 familia_nueva=(formulario.cleaned_data.get("familia_nueva") or "").strip() or None,
             )
             resultado = motor.ejecutar("alta", request.user, titular, request=request)
+            if formulario.datos_fiscales and resultado.via != "solicitud":
+                facturas.guardar_datos_de_titular(titular, formulario.datos_fiscales, request.user, request)
         _avisar_resultado(request, resultado)
+        _avisar_factura(request, formulario, resultado)
         return redirect("titulares:detalle", pk=titular.pk)
     return render(request, "titulares/nuevo.html", {"formulario": formulario})
 
@@ -105,6 +116,7 @@ def detalle(request, pk):
         "estado": estado_cuenta([titular]),
         "contacto_familia": contactos.principal(titular) if titular.familia_id else None,
         "editables": {c.pk: contactos.editables(c) for c, _ in lista_contactos},
+        "da_credito": bool(parametro("se_da_credito")),
     }
     return render(request, "titulares/detalle.html", contexto)
 
@@ -193,7 +205,7 @@ def ficha_pago(request, pk):
     titular = get_object_or_404(Titular, pk=pk)
     contacto = contactos.principal(titular)
     registrar("ficha_pago_consultada", usuario=request.user, objeto=titular, request=request)
-    contexto = {"titular": titular, "contacto": contacto, "contacto_detalle": contactos.detalle(contacto) if contacto else [], "pago": datos_de_pago()}
+    contexto = {"titular": titular, "contacto": contacto, "contacto_detalle": contactos.detalle(contacto) if contacto else [], "pago": datos_de_pago(), "total": sum(p.saldo for p in libro.pendientes_de([titular.pk]))}
     return render(request, "titulares/ficha_pago.html", contexto)
 
 

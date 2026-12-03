@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Licencia{% endblock %}
+{% block contenido %}
+<div class="encabezado con-insignia">
+  <span class="insignia vino" aria-hidden="true">{% include "comun/_icono.html" with nombre="escudo" %}</span>
+  <div class="encabezado-texto">
+    <span class="antetitulo">Configuración</span>
+    <h1>Licencia</h1>
+  </div>
+</div>
+<section class="panel{% if situacion.estado == 'solo_consulta' %} alerta{% endif %}">
+  <p>{{ texto }}</p>
+  {% if vence %}
+  <dl class="datos izquierda">
+    {% if negocio %}<dt>Negocio</dt><dd>{{ negocio.nombre }}</dd>{% endif %}
+    <dt>Vence</dt><dd>{{ vence|date:"j b Y" }}{% if dias is not None %} · faltan {{ dias }} día{{ dias|pluralize }}{% endif %}</dd>
+  </dl>
+  {% endif %}
+</section>
+{% if situacion.estado != "libre" %}
+<form method="post" class="formulario angosto" novalidate autocomplete="off">
+  {% csrf_token %}
+  {% include "licencias/_codigo.html" %}
+  <div class="acciones"><button class="boton grande" type="submit">Activar un código nuevo</button></div>
+</form>
+{% endif %}
+{% endblock %}

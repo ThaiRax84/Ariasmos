@@ -1,11 +1,13 @@
 from django import forms
-from django.db.models import Sum
+from django.db.models import F, Sum
 
 from configuracion.models import parametro
+from configuracion.moneda import formatear
 
 from .models import Denominacion, MovimientoPiezas
 
 MAXIMO_PIEZAS = 100000
+SIN_BILLETES = "Se pidió sin billetes. Hay que volver a pedirla con los billetes."
 
 
 class ErrorPiezas(ValueError):
@@ -69,6 +71,20 @@ def exigir_total(piezas, importe, mensaje):
     return limpio
 
 
+def exigir_al_aprobar(importe, piezas, cobro=False):
+    if not activo():
+        return
+    try:
+        if cobro:
+            if not isinstance(piezas, dict):
+                raise ErrorPiezas(SIN_BILLETES)
+            validar_cobro(importe, piezas.get("recibidas"), piezas.get("cambio"))
+        else:
+            exigir_total(piezas, importe, SIN_BILLETES)
+    except ErrorPiezas:
+        raise ErrorPiezas(SIN_BILLETES)
+
+
 def validar_cobro(importe, recibidas, cambio):
     recibidas = validar(recibidas)
     cambio = validar(cambio)
@@ -90,6 +106,20 @@ def disponibles(turno, extra=None):
     for valor, cantidad in (extra or {}).items():
         reunidas[int(valor)] = reunidas.get(int(valor), 0) + cantidad
     return {v: c for v, c in reunidas.items() if c > 0}
+
+
+def _abrio_con_billetes(turno):
+    abierto = MovimientoPiezas.objects.filter(turno=turno, origen=MovimientoPiezas.APERTURA).aggregate(t=Sum(F("denominacion") * F("piezas")))["t"] or 0
+    return abierto == turno.fondo_inicial
+
+
+def exigir_en_caja(turno, piezas, extra=None):
+    if turno is None or not piezas or not activo() or not _abrio_con_billetes(turno):
+        return
+    hay = disponibles(turno, extra)
+    faltan = [(int(valor), hay.get(int(valor), 0)) for valor, cantidad in piezas.items() if cantidad > hay.get(int(valor), 0)]
+    if faltan:
+        raise ErrorPiezas("\n".join(f"La caja no tiene esos billetes: de {formatear(valor)} hay {n}. Revisa lo que capturaste." for valor, n in sorted(faltan, reverse=True)))
 
 
 def registrar(turno, usuario, origen, piezas, signo, **referencias):

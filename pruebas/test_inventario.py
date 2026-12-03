@@ -29,7 +29,7 @@ from solicitudes.models import PoliticaAccion, Solicitud
 from titulares.models import Familia, Titular
 
 from .conftest import cliente, configurar, nuevo_usuario
-from .libro_ayudas import campos_piezas, piezas_de, preparar_conceptos, titular_activo, turno_de, verificar_sumas
+from .libro_ayudas import campos_piezas, piezas_de, preparar_conceptos, titular_activo, turno_de, turno_surtido, verificar_sumas
 from .test_retiros import MALICIOSOS, jpeg_con_ubicacion
 
 
@@ -239,7 +239,7 @@ def test_venta_publico_no_pasa_del_tope_individual(base):
 def test_revertir_pago_publico_cancela_sus_cargos_y_pregunta_si_regreso(base):
     personas, ana, libro_a, cuaderno = base
     turno_de(personas["op"])
-    libro.registrar_pago(ana, 100000, Pago.EFECTIVO, personas["sup"], turno=turno_de(personas["sup"], "Caja 2"))
+    libro.registrar_pago(ana, 100000, Pago.EFECTIVO, personas["sup"], turno=turno_surtido(personas["sup"], "Caja 2"))
     venta = inventario.vender_publico([(libro_a.pk, 1), (cuaderno.pk, 2)], personas["op"], inventario_turno(personas["op"]), "g" * 20)
     pantalla = cliente(personas["sup"]).get(reverse("cobros:revertir", args=[venta.pago.pk])).content.decode()
     assert "¿Regresó Libro A × 1?" in pantalla
@@ -265,7 +265,7 @@ def test_reversion_de_venta_a_titular_regresa_solo_lo_que_volvio(base):
     cobrar_venta(cliente(personas["op"]), ana, venta, 40000)
     venta.refresh_from_db()
     filas = renglones(venta)
-    libro.registrar_pago(ana, 100000, Pago.EFECTIVO, personas["sup"], turno=turno_de(personas["sup"], "Caja 2"))
+    libro.registrar_pago(ana, 100000, Pago.EFECTIVO, personas["sup"], turno=turno_surtido(personas["sup"], "Caja 2"))
     cliente(personas["sup"]).post(reverse("cobros:revertir", args=[venta.pago.pk]), {"motivo": "error", f"regreso_{filas['CUA-1'].pk}": "on", **campos_piezas(venta.pago.importe)})
     assert libro.saldo_de(filas["CUA-1"].cargo) == 0 and libro.saldo_de(filas["LIB-A"].cargo) == 35000
     assert inventario.existencias()[cuaderno.pk] == 20 and inventario.existencias()[libro_a.pk] == 9
@@ -375,9 +375,9 @@ def test_dos_devoluciones_simultaneas_no_devuelven_de_mas():
 def test_devolucion_en_efectivo_siempre_por_solicitud_de_otra_persona(base):
     personas, ana, libro_a, cuaderno = base
     PermisoRol.objects.create(rol=personas["op"].rol, permiso="ver_ingresos")
-    turno_op = turno_de(personas["op"])
+    turno_op = turno_surtido(personas["op"])
     venta = inventario.vender(ana, [(cuaderno.pk, 2)], Venta.AHORA, personas["sup"])
-    turno_sup = turno_de(personas["sup"], "Caja 2")
+    turno_sup = turno_surtido(personas["sup"], "Caja 2")
     cobrar_venta(cliente(personas["sup"]), ana, venta, 10000)
     libro.registrar_pago(ana, 50000, Pago.EFECTIVO, personas["op"], turno=turno_op)
     renglon = venta.renglones.get()
@@ -404,8 +404,8 @@ def test_devolucion_en_efectivo_siempre_por_solicitud_de_otra_persona(base):
 
 def test_devolucion_en_efectivo_sin_efectivo_suficiente_no_dice_cuanto(base):
     personas, ana, libro_a, cuaderno = base
-    turno_op = turno_de(personas["op"])
-    turno_sup = turno_de(personas["sup"], "Caja 2")
+    turno_op = turno_surtido(personas["op"])
+    turno_sup = turno_surtido(personas["sup"], "Caja 2")
     venta = inventario.vender_publico([(libro_a.pk, 1)], personas["sup"], turno_sup, "h" * 20)
     renglon = venta.renglones.get()
     inventario.solicitar_efectivo(venta, {renglon.pk: [1, True]}, personas["op"], "no le sirvió", piezas=piezas_de(35000))
@@ -427,9 +427,9 @@ def test_devolucion_en_efectivo_sin_efectivo_suficiente_no_dice_cuanto(base):
 
 def test_devolucion_en_efectivo_con_piezas_y_en_el_corte(base):
     personas, ana, libro_a, cuaderno = base
-    turno_op = turno_de(personas["op"])
+    turno_op = turno_surtido(personas["op"])
     libro.registrar_pago(ana, 50000, Pago.EFECTIVO, personas["op"], turno=turno_op, piezas={"recibidas": {"50000": 1}, "cambio": {}})
-    turno_sup = turno_de(personas["sup"], "Caja 2")
+    turno_sup = turno_surtido(personas["sup"], "Caja 2")
     venta = inventario.vender_publico([(cuaderno.pk, 1)], personas["sup"], turno_sup, "k" * 20, piezas={"recibidas": {"5000": 1}, "cambio": {}})
     renglon = venta.renglones.get()
     inventario.solicitar_efectivo(venta, {renglon.pk: [1, True]}, personas["op"], "x", piezas={"1000": 5})

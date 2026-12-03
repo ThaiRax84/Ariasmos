@@ -211,7 +211,7 @@ class MovimientoBancario(models.Model):
     MUTABLES = {
         "estado", "pago", "traslado", "sugerencia", "alternativas", "motivo", "coincide_importe", "propuesta", "propuesta_por", "propuesta_en", "nota",
         "resuelto_por", "resuelto_en", "confirmado_por", "posible_duplicado", "retencion", "liberado_por", "liberado_en", "sin_respaldo", "sin_respaldo_en",
-        "dia_aplicado_solo",
+        "dia_aplicado_solo", "parecido_a", "mismo_que",
     } | COMPLETABLES
     RETENCIONES = {
         "excede_adeudo": "El importe es mayor que el adeudo vigente de {familia_min}: dejaría saldo a favor",
@@ -247,12 +247,13 @@ class MovimientoBancario(models.Model):
     mismo_que = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="otras_vias")
     confirmado_por = models.OneToOneField("self", null=True, blank=True, on_delete=models.PROTECT, related_name="confirma_a")
     posible_duplicado = models.BooleanField(default=False)
+    parecido_a = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     estado = models.CharField(max_length=16, choices=ESTADOS)
     pago = models.OneToOneField("cobros.Pago", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     traslado = models.OneToOneField("caja.Traslado", null=True, blank=True, on_delete=models.PROTECT, related_name="movimiento")
     sugerencia = models.CharField(max_length=12, blank=True)
     alternativas = models.JSONField(default=list, blank=True)
-    motivo = models.CharField(max_length=40, blank=True)
+    motivo = models.CharField(max_length=255, blank=True)
     coincide_importe = models.BooleanField(default=False)
     propuesta = models.ForeignKey("titulares.Titular", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     propuesta_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
@@ -309,6 +310,7 @@ class MovimientoBancario(models.Model):
 class ReglaPagador(models.Model):
     cuenta_pagador = models.CharField(max_length=18, unique=True)
     titular = models.ForeignKey("titulares.Titular", on_delete=models.PROTECT, related_name="reglas_pagador")
+    familia = models.ForeignKey("titulares.Familia", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     confirmaciones = models.PositiveIntegerField(default=0)
     ultima_vez = models.DateTimeField(null=True, blank=True)
     activa = models.BooleanField(default=True)

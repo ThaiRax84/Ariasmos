@@ -1,8 +1,10 @@
 from django.urls import reverse
 
+from licencias import servicios as licencias
+from licencias.banda import para as banda_licencia
 from proyecto.version import actual as version_actual
 
-from .models import inventario_activo, vocabulario
+from .models import inventario_activo, parametro, vocabulario
 
 MAXIMO_VISIBLES = 7
 PERMISOS_INVENTARIO = ("vender_articulos", "registrar_movimientos_inventario", "subir_conteo_inventario", "devolver_articulos", "revisar_inventario", "administrar_articulos")
@@ -42,8 +44,11 @@ def _demas(permisos, voc):
         ("Límites de adeudo", "rezagos:limites", "configurar_limites_adeudo" in permisos, ("/rezagos/limites/",), ()),
         ("Reglas de rezago", "rezagos:reglas", "configurar_rezagos" in permisos, ("/rezagos/reglas/",), ()),
         ("Topes del banco", "conciliacion:topes", "configurar_topes_banco" in permisos and not _ve_cola_del_banco(permisos), ("/banco/topes/",), ()),
+        ("Transferencias", "transferencias:lista", "registrar_transferencias" in permisos, ("/transferencias/",), ()),
+        ("Facturas", "facturas:pendientes", "hacer_facturas" in permisos and bool(parametro("facturas_activas")), ("/facturas/",), ()),
         ("Configuración", "configuracion:indice", "administrar_configuracion" in permisos, ("/configuracion/", "/actualizaciones/"), ()),
-        ("Mensajes", "mensajes:panel", "administrar_mensajes" in permisos, ("/mensajes/",), ()),
+        ("Recordatorios", "mensajes:recordatorios", "enviar_whatsapp" in permisos and "ver_titulares" in permisos, ("/mensajes/recordatorios/",), ()),
+        ("Mensajes", "mensajes:panel", "administrar_mensajes" in permisos, ("/mensajes/",), ("/mensajes/recordatorios/",)),
         ("Respaldos", "respaldos:panel", "administrar_respaldos" in permisos, ("/respaldos/",), ()),
         ("Auditoría", "auditoria:lista", "ver_auditoria" in permisos, ("/auditoria/",), ()),
     ]
@@ -115,6 +120,7 @@ def general(request):
         "roles": RolesPorPermiso(),
     }
     if autenticado:
+        contexto["banda_licencia"] = banda_licencia(licencias.situacion_para_banda(), permisos)
         contexto["menu"] = menu(permisos, voc, inventario, request.path)
         contexto["turno_sesion"] = _turno(usuario, permisos)
     return contexto

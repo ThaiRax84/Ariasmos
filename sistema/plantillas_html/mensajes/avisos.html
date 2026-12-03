@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block titulo %}Avisos automáticos{% endblock %}
+{% block titulo %}Reglas de avisos{% endblock %}
 {% block contenido %}
 <div class="encabezado">
   <div class="encabezado-texto">
     <span class="antetitulo">Configuración · Mensajes por WhatsApp</span>
-    <h1>Avisos automáticos</h1>
-    <p class="subtitulo">Tú decides cuándo se manda cada mensaje. Ariasmos revisa los adeudos y los manda solo, a la hora que elijas.</p>
+    <h1>Reglas de avisos</h1>
+    <p class="subtitulo">Con estas reglas se arma la lista de <a href="{% url 'mensajes:recordatorios' %}">Recordatorios de hoy</a>.</p>
   </div>
 </div>
 <section class="panel">
@@ -30,7 +30,6 @@
   <section class="panel">
     <h2>Para no molestar</h2>
     <dl class="datos">
-      <dt>Hora de envío</dt><dd>De {{ limites.inicio|time:"G:i" }} a {{ limites.fin|time:"G:i" }}</dd>
       <dt>Máximo por persona</dt><dd>{{ limites.maximo }} {% if limites.maximo == 1 %}aviso{% else %}avisos{% endif %} por semana</dd>
       <dt>Días sin envíos</dt><dd>{{ sin_envio }}</dd>
     </dl>
@@ -45,7 +44,7 @@
   </section>
   <section class="panel">
     <h2>Quién recibe mensajes</h2>
-    <p>Solo se le escribe a quien aceptó recibir WhatsApp. Se marca en la ficha de cada persona, junto a su teléfono. Si alguien responde «BAJA», se le deja de escribir.</p>
+    <p>Solo se le escribe a quien aceptó recibir WhatsApp. Se marca en la ficha de cada persona, junto a su teléfono. Si alguien ya no quiere mensajes, márcalo en su ficha y no se le escribe.</p>
     <dl class="datos"><dt>Aceptaron</dt><dd>{{ aceptaron }} de {{ total }} responsables de pago</dd></dl>
     <p><a class="boton secundario" href="{% url 'mensajes:faltan' %}">Ver quién falta</a></p>
   </section>

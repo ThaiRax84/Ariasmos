@@ -441,7 +441,13 @@
 
   function copiar(boton) {
     var texto = boton.getAttribute("data-copiar") || "";
-    var bien = function () { aviso(boton.getAttribute("data-copiado") || ""); };
+    var sinEscolar = boton.getAttribute("data-copiar-sin-escolar");
+    var casilla = boton.closest("form") && boton.closest("form").querySelector('[name="sin_datos_escolares"]');
+    if (sinEscolar !== null && casilla && casilla.checked) { texto = sinEscolar; }
+    var bien = function () {
+      aviso(boton.getAttribute("data-copiado") || "");
+      boton.dispatchEvent(new CustomEvent("copiado", { bubbles: true }));
+    };
     var mal = function () { aviso(boton.getAttribute("data-no-copiado") || ""); };
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(texto).then(bien, mal); } else { mal(); }
   }
@@ -1252,7 +1258,7 @@
     var entrada = $("input[type='file']", formulario);
     if (!entrada || !evento.dataTransfer || !evento.dataTransfer.files.length) { return; }
     entrada.files = evento.dataTransfer.files;
-    if (formulario.requestSubmit) { formulario.requestSubmit(); } else { formulario.submit(); }
+    A.enviarFormulario(formulario);
   });
 
   document.addEventListener("ariasmos:contenido", function (evento) { prepararCola(evento.target); });
@@ -1424,7 +1430,7 @@
     guardar.addEventListener("click", function () {
       var formulario = estado.formulario;
       if (!formulario) { return; }
-      if (formulario.requestSubmit) { formulario.requestSubmit(); } else { formulario.submit(); }
+      A.enviarFormulario(formulario);
     });
     estado.barra = caja;
     return caja;

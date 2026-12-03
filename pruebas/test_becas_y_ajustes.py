@@ -12,7 +12,7 @@ from solicitudes import motor
 from solicitudes.models import Solicitud
 
 from .conftest import cliente, codigo_actual
-from .libro_ayudas import cargos_de, preparar_conceptos, recargos_desde_el_alta, titular_activo, turno_de, verificar_sumas
+from .libro_ayudas import cargos_de, preparar_conceptos, recargos_desde_el_alta, titular_activo, turno_de, turno_surtido, verificar_sumas
 
 
 @pytest.fixture
@@ -132,7 +132,7 @@ def test_cancelar_condonar_y_revertir(base):
     assert libro.estado_de(cargos_de(ana).get(pk=recargo.pk)) == "cancelado"
     with pytest.raises(motor.ErrorSolicitud):
         motor.ejecutar("condonar_recargo", personas["sup"], ana, {"cargo": cargo.pk, "importe": 100, "motivo": "x"})
-    turno = turno_de(personas["op"])
+    turno = turno_surtido(personas["op"])
     pago = libro.registrar_pago(ana, 150000, Pago.EFECTIVO, personas["op"], turno=turno)
     assert libro.saldo_de(cargo) == 50000
     sin_piezas = cliente(personas["op"]).post(reverse("cobros:revertir", args=[pago.pk]), {"motivo": "Error de captura"})

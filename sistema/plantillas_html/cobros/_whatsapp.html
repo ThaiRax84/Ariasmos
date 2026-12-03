@@ -1,17 +1,24 @@
 {% if whatsapp %}
 <div class="recibo-whatsapp">
-  {% if whatsapp.aviso %}
-  <p class="ayuda">{{ whatsapp.aviso }}</p>
-  {% if whatsapp.pedir_permiso %}<a class="boton secundario" href="{{ whatsapp.pedir_permiso }}">Pedir permiso para mandar por WhatsApp</a>{% endif %}
+  {% if whatsapp.falta %}
+  <p class="ayuda">{{ whatsapp.falta }}</p>
+  {% if whatsapp.falta.ficha %}<a class="boton secundario" href="{{ whatsapp.falta.ficha }}">{% if whatsapp.falta.pedir_permiso %}Pedir permiso{% else %}Abrir ficha{% endif %}</a>{% endif %}
   {% else %}
-  {% if not whatsapp.ultimo or whatsapp.reintentar %}
-  <form method="post" action="{% url 'mensajes:enviar_recibo' recibo.pk %}">{% csrf_token %}
-    {% if whatsapp.reintentar %}<input type="hidden" name="reenviar" value="1">{% endif %}
-    <button class="boton whatsapp" type="submit">{% if whatsapp.reintentar %}Intentar otra vez por WhatsApp{% else %}Mandar por WhatsApp{% endif %}</button>
+  <form method="post" action="{% url 'mensajes:preparar' %}" data-preparar>{% csrf_token %}
+    <input type="hidden" name="tipo" value="recibo">
+    <input type="hidden" name="recibo" value="{{ recibo.pk }}">
+    <button class="boton grande whatsapp" type="submit">{% include "comun/_icono.html" with nombre="wa" %}<span>Mandar por WhatsApp</span></button>
   </form>
-  <p class="ayuda">Se manda al WhatsApp de {{ whatsapp.contacto.nombre }}, terminado en {{ whatsapp.final }}.</p>
+  <div class="linea">
+    <span class="ayuda">WhatsApp de {{ whatsapp.contacto.nombre }} · termina en {{ whatsapp.final }}</span>
+    {% include "comun/_ayuda.html" with titulo="cómo se manda" texto="Se abre tu WhatsApp en el chat de esta persona con el recibo listo. Tú lo pegas y lo envías." %}
+  </div>
+  <figure class="asi-le-llega">
+    <img class="miniatura-wa" src="{% url 'mensajes:imagen_del_recibo' recibo.pk %}" alt="Recibo, tal como le llega a {{ whatsapp.contacto.nombre }}" width="300">
+    <figcaption class="ayuda">Así le llega</figcaption>
+    {% if whatsapp.mensaje %}<p class="burbuja-wa">{{ whatsapp.mensaje }}</p>{% endif %}
+  </figure>
   {% endif %}
-  {% endif %}
-  {% if whatsapp.ultimo %}<p class="ayuda"><span class="estado {{ whatsapp.ultimo.estado }}">{{ whatsapp.ultimo.get_estado_display }}</span>{% if whatsapp.ultimo.motivo %} {{ whatsapp.ultimo.motivo }}{% endif %}</p>{% endif %}
+  {% if whatsapp.ultimo %}<p class="ayuda"><span class="estado {{ whatsapp.ultimo.estado }}">{% if whatsapp.ultimo.estado == "enviado" %}Enviado {{ whatsapp.ultimo.confirmado_en|time:"H:i" }}{% else %}Sin enviar{% endif %}</span></p>{% endif %}
 </div>
 {% endif %}

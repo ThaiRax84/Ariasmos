@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load formato %}
+{% block titulo %}Recordatorios de hoy{% endblock %}
+{% block contenido %}
+<div class="encabezado con-insignia">
+  <span class="insignia ocre" aria-hidden="true">{% include "comun/_icono.html" with nombre="campana" %}</span>
+  <div class="encabezado-texto">
+    <span class="antetitulo">Mensajes</span>
+    <div class="linea-titulo"><h1>Recordatorios de hoy</h1>{% include "comun/_ayuda.html" with titulo="de dónde sale la lista" texto="Sale de tus reglas de avisos. Lo que no mandes hoy sigue aquí mañana." %}</div>
+  </div>
+</div>
+<section class="panel avance" aria-label="Avance de envíos">
+  <div class="avance-cuerpo">
+    <strong>{{ enviados }} de {{ total }} enviados</strong>
+    {% if total %}<progress class="barra-avance" max="{{ total }}" value="{{ enviados }}" aria-label="Avance de envíos">{{ enviados }} de {{ total }}</progress>{% endif %}
+    <div class="leyenda">
+      <span><span class="cuadrito antes" aria-hidden="true"></span>{{ por_tipo.antes }} vencen pronto</span>
+      <span><span class="cuadrito atraso" aria-hidden="true"></span>{{ por_tipo.atraso }} con atraso</span>
+      <span><span class="cuadrito tope" aria-hidden="true"></span>{{ por_tipo.tope }} ya no puede pasar</span>
+    </div>
+  </div>
+  {% if siguiente %}
+  <form method="post" action="{% url 'mensajes:preparar' %}" data-preparar>{% csrf_token %}
+    <input type="hidden" name="tipo" value="aviso">
+    <input type="hidden" name="aviso" value="{{ siguiente.aviso.pk }}">
+    <input type="hidden" name="cargo" value="{{ siguiente.cargo.pk }}">
+    <button class="boton grande whatsapp" type="submit">{% include "comun/_icono.html" with nombre="wa" %}<span>Mandar el siguiente</span></button>
+  </form>
+  {% endif %}
+</section>
+<section class="panel lista-recordatorios" aria-label="Recordatorios">
+  {% if filas %}
+  <div class="cabeza"><span>Para</span><span>Aviso</span><span class="con-ayuda">Estado{% include "comun/_ayuda.html" with titulo="estados" texto="«Sin permiso»: la persona no ha aceptado recibir mensajes. Pídeselo y márcalo en su ficha." %}</span><span></span></div>
+  {% for fila in filas %}
+  <div class="fila">
+    <div class="persona">
+      <span class="avatar tono-{% cycle 'a' 'b' 'c' 'd' 'e' %}" aria-hidden="true">{{ fila.contacto.nombre|default:fila.titular.nombre_completo|iniciales }}</span>
+      <div><strong>{{ fila.contacto.nombre|default:"Sin contacto" }}</strong><small>{{ fila.titular.nombre_completo }}{% if fila.grupo %} · {{ fila.grupo }}{% endif %}</small></div>
+    </div>
+    <span class="aviso-tipo"><span class="cuadrito {{ fila.tipo }}" aria-hidden="true"></span>{{ fila.texto }}</span>
+    <span class="estado {{ fila.situacion }}">{% if fila.situacion == "enviado" %}Enviado{% elif fila.situacion == "por_mandar" %}{% if fila.preparado %}Preparado{% else %}Por mandar{% endif %}{% elif fila.situacion == "sin_permiso" %}Sin permiso{% else %}Sin número{% endif %}</span>
+    <div class="fila-accion">
+      {% if fila.situacion == "por_mandar" %}
+      <form method="post" action="{% url 'mensajes:preparar' %}" data-preparar>{% csrf_token %}
+        <input type="hidden" name="tipo" value="aviso">
+        <input type="hidden" name="aviso" value="{{ fila.aviso.pk }}">
+        <input type="hidden" name="cargo" value="{{ fila.cargo.pk }}">
+        <button class="boton chico whatsapp" type="submit">{% include "comun/_icono.html" with nombre="wa" %}<span>Mandar</span></button>
+      </form>
+      {% if fila.preparado %}<form method="post" action="{% url 'mensajes:deshacer' fila.envio.pk %}">{% csrf_token %}<button class="boton chico secundario" type="submit">No lo envié</button></form>{% endif %}
+      {% elif fila.situacion == "enviado" %}
+      <form method="post" action="{% url 'mensajes:deshacer' fila.envio.pk %}">{% csrf_token %}<button class="boton chico secundario" type="submit">Deshacer</button></form>
+      {% elif fila.ficha %}
+      <a href="{{ fila.ficha }}">{% if fila.situacion == "sin_permiso" %}Pedir permiso{% else %}Abrir ficha{% endif %}</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% else %}
+  <p>Hoy no hay recordatorios por mandar.</p>
+  {% endif %}
+</section>
+<p><a href="{% url 'mensajes:avisos' %}">Reglas de avisos</a></p>
+{% endblock %}

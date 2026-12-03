@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -39,6 +40,7 @@ namespace Ariasmos
         private bool recreando;
         private DateTime ultimaDescarga = DateTime.MinValue;
         private string estadoSeguridad;
+        private string origenInmediato;
 
         public VentanaPrincipal(Conexion conexion, bool principal, bool verificar, EventWaitHandle aviso)
         {
@@ -357,6 +359,14 @@ namespace Ariasmos
                 limpiando = false;
                 return;
             }
+            Uri salida = Direcciones.SalidaDeFacturas(origenInmediato, evento.IsRedirected, evento.Uri, conexion);
+            origenInmediato = evento.Uri;
+            if (salida != null)
+            {
+                evento.Cancel = true;
+                AbrirProgramaDeFacturas(salida);
+                return;
+            }
             if (!Direcciones.Permitida(evento.Uri, conexion))
             {
                 evento.Cancel = true;
@@ -364,6 +374,20 @@ namespace Ariasmos
                 return;
             }
             documentoVerificado = false;
+        }
+
+        private static void AbrirProgramaDeFacturas(Uri direccion)
+        {
+            try
+            {
+                using (Process.Start(new ProcessStartInfo(direccion.AbsoluteUri) { UseShellExecute = true }))
+                {
+                }
+            }
+            catch (Exception error) when (error is Win32Exception || error is InvalidOperationException || error is FileNotFoundException)
+            {
+                Registro.Escribir("No se pudo abrir el programa de facturas: " + error.Message);
+            }
         }
 
         private void AlEmpezarNavegacionDeMarco(object origen, CoreWebView2NavigationStartingEventArgs evento)
@@ -595,12 +619,26 @@ namespace Ariasmos
                 json = null;
             }
             var mensaje = Puente.Validar(json, evento.Source, conexion, principal, documentoVerificado);
+            var nucleo = vista.CoreWebView2;
             if (mensaje == null)
             {
                 Registro.Escribir("Mensaje de la página descartado (origen " + Recortar(evento.Source) + ").");
+                string rechazado = Puente.IdParaRechazar(json, evento.Source, conexion, principal, documentoVerificado);
+                if (rechazado != null && nucleo != null)
+                {
+                    nucleo.PostWebMessageAsJson(Puente.RespuestaRechazo(rechazado, "El programa no aceptó el mensaje."));
+                }
                 return;
             }
-            var nucleo = vista.CoreWebView2;
+            if (mensaje.Tipo == TipoMensaje.AbrirWhatsapp || mensaje.Tipo == TipoMensaje.CopiarImagen)
+            {
+                bool correcto = mensaje.Tipo == TipoMensaje.AbrirWhatsapp ? AbrirWhatsapp(mensaje.Direccion) : CopiarImagen(mensaje.Imagen);
+                if (nucleo != null && documentoVerificado)
+                {
+                    nucleo.PostWebMessageAsJson(Puente.RespuestaResultado(mensaje.Id, correcto));
+                }
+                return;
+            }
             if (mensaje.Tipo == TipoMensaje.ElegirCarpeta)
             {
                 string ruta = Carpetas.Elegir(this);
@@ -614,6 +652,45 @@ namespace Ariasmos
             if (vista.CoreWebView2 != null && documentoVerificado)
             {
                 vista.CoreWebView2.PostWebMessageAsJson(Puente.RespuestaPermiso(mensaje.Id));
+            }
+        }
+
+        private static bool AbrirWhatsapp(string direccion)
+        {
+            try
+            {
+                using (Process.Start(new ProcessStartInfo(direccion) { UseShellExecute = true }))
+                {
+                }
+                return true;
+            }
+            catch (Exception error) when (error is Win32Exception || error is InvalidOperationException || error is FileNotFoundException)
+            {
+                Registro.Escribir("No se pudo abrir WhatsApp: " + error.Message);
+                return false;
+            }
+        }
+
+        private static bool CopiarImagen(byte[] bytes)
+        {
+            try
+            {
+                using (var flujo = new MemoryStream(bytes))
+                using (var imagen = Image.FromStream(flujo, false, true))
+                {
+                    if (!imagen.RawFormat.Equals(ImageFormat.Png) && !imagen.RawFormat.Equals(ImageFormat.Jpeg))
+                    {
+                        Registro.Escribir("La imagen para copiar no es PNG ni JPEG.");
+                        return false;
+                    }
+                    Clipboard.SetImage(imagen);
+                }
+                return true;
+            }
+            catch (Exception error) when (error is ArgumentException || error is ExternalException || error is OutOfMemoryException || error is ThreadStateException)
+            {
+                Registro.Escribir("No se pudo copiar la imagen: " + error.GetType().Name);
+                return false;
             }
         }
 

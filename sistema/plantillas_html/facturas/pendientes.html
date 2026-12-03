@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load formato %}
+{% block titulo %}Facturas{% endblock %}
+{% block contenido %}
+<div class="encabezado con-insignia">
+  <span class="insignia ocre" aria-hidden="true">{% include "comun/_icono.html" with nombre="factura" %}</span>
+  <div class="encabezado-texto">
+    <span class="antetitulo">Cobrar</span>
+    <h1>Facturas</h1>
+  </div>
+  {% if "administrar_facturas" in permisos %}<div class="encabezado-lado"><a class="boton secundario" href="{% url 'facturas:configurar' %}">Configuración</a></div>{% endif %}
+</div>
+<section class="panel lista-facturas" aria-label="Solicitudes de factura">
+  {% if filas %}
+  <div class="cabeza"><span>{{ voc.familia }}</span><span>Importe</span><span>Estado</span><span></span><span></span></div>
+  {% for fila in filas %}
+  <div class="fila">
+    <div class="persona">
+      <span class="avatar tono-{% cycle 'a' 'b' 'c' 'd' 'e' %}" aria-hidden="true">{{ fila.dueno|iniciales }}</span>
+      <div><strong>{{ fila.dueno }}</strong><small>{{ fila.recibo }} · {{ fila.cuando }}</small><small>{{ fila.fiscal }}</small></div>
+    </div>
+    <strong>{{ fila.importe|dinero }}</strong>
+    <span class="estado {{ fila.estado }}">{% if fila.estado == "facturada" %}{% include "comun/_icono.html" with nombre="palomita" %}Facturada{% elif fila.estado == "faltan" %}{% include "comun/_icono.html" with nombre="alerta" %}Faltan datos{% elif fila.estado == "cancelada" %}Cancelada{% else %}{% include "comun/_icono.html" with nombre="reloj" %}Pendiente{% endif %}</span>
+    <span class="detalle-factura">{{ fila.detalle }}</span>
+    <div class="fila-accion"><a class="boton chico{% if fila.estado == 'pendiente' %}{% else %} secundario{% endif %}" href="{% url 'facturas:del_recibo' fila.recibo.pk %}">{% if fila.estado == "pendiente" %}{% include "comun/_icono.html" with nombre="factura" %}<span>Hacer factura</span>{% elif fila.estado == "faltan" %}Completar{% else %}Ver{% endif %}</a></div>
+  </div>
+  {% endfor %}
+  {% if pagina.has_other_pages %}<nav class="paginas" aria-label="Páginas">
+    {% if pagina.has_previous %}<a class="boton chico secundario" href="?pagina={{ pagina.previous_page_number }}">Anteriores</a>{% endif %}
+    <span class="ayuda">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a class="boton chico secundario" href="?pagina={{ pagina.next_page_number }}">Siguientes</a>{% endif %}
+  </nav>{% endif %}
+  {% else %}
+  <p>Todavía no hay facturas pedidas. Se piden desde el recibo de un pago.</p>
+  {% endif %}
+</section>
+{% if cifras %}
+<section class="panel mes-factura" aria-labelledby="mes-titulo">
+  <div class="linea-titulo"><h2 id="mes-titulo">Sin factura en {{ mes|date:"F" }}</h2>{% include "comun/_ayuda.html" with titulo="lo no facturado" texto="Pagos que nadie pidió facturar. Con esta lista haces tu factura global del mes." %}</div>
+  <p class="importe-mes"><strong>{{ cifras.importe|dinero }}</strong> <span>{{ cifras.pagos }} pagos</span></p>
+  <svg class="barra-mes" viewBox="0 0 1000 12" preserveAspectRatio="none" role="img" aria-label="{{ cifras.facturados }} facturados, {{ cifras.pendientes }} pendientes y {{ cifras.sin_pedir }} sin factura">
+    {% for tramo in cifras.tramos %}<rect class="{{ tramo.clase }}" x="{{ tramo.desde }}" y="0" width="{{ tramo.ancho }}" height="12"/>{% endfor %}
+  </svg>
+  <div class="leyenda">
+    <span><span class="cuadrito facturado" aria-hidden="true"></span>{{ cifras.facturados }} facturados</span>
+    <span><span class="cuadrito pendiente" aria-hidden="true"></span>{{ cifras.pendientes }} pendientes</span>
+    <span><span class="cuadrito sin-factura" aria-hidden="true"></span>{{ cifras.sin_pedir }} sin factura</span>
+  </div>
+  <div class="acciones">
+    <a class="boton" href="{% url 'facturas:sin_factura' %}?mes={{ mes|date:'Y-m' }}">{% include "comun/_icono.html" with nombre="descargar" %}<span>Descargar lista</span></a>
+    <details class="otro-mes">
+      <summary class="boton secundario">Otro mes</summary>
+      <form method="get" class="fila"><label for="mes-otro" class="etiqueta-campo">Mes</label><input id="mes-otro" type="month" name="mes" value="{{ mes|date:'Y-m' }}" pattern="[0-9]{4}-[0-9]{2}"><button class="boton chico" type="submit">Ver</button></form>
+    </details>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

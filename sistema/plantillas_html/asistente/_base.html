@@ -20,11 +20,13 @@
     {% endfor %}
   </nav>
   <div class="asistente-cuerpo">
+    {% if insignia %}<div class="encabezado con-insignia"><span class="insignia {{ insignia }}" aria-hidden="true">{% include "comun/_icono.html" with nombre=icono %}</span>{% endif %}
     <div class="encabezado-texto">
       <span class="antetitulo">{{ bloque }}, paso {{ paso_bloque }} de {{ total_bloque }}</span>
       <h1>{{ titulo }}</h1>
       {% if intro %}<p class="subtitulo">{{ intro }}</p>{% endif %}
     </div>
+    {% if insignia %}</div>{% endif %}
     {% block asistente %}{% endblock %}
   </div>
 </div>

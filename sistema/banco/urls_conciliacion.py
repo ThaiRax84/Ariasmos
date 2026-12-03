@@ -19,5 +19,6 @@ urlpatterns = [
     path("movimientos/<int:pk>/proponer/", vistas.proponer, name="proponer"),
     path("movimientos/<int:pk>/confirmar/", vistas.confirmar, name="confirmar"),
     path("movimientos/<int:pk>/no-cobro/", vistas.no_cobro, name="no_cobro"),
+    path("movimientos/<int:pk>/mismo/", vistas.mismo, name="mismo"),
     path("movimientos/<int:pk>/emparejar/", vistas.emparejar, name="emparejar"),
 ]

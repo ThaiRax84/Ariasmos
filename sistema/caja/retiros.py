@@ -97,7 +97,15 @@ def _siguiente_folio(serie):
     return ultimo + 1
 
 
+def exigir_en_caja(turno, piezas):
+    try:
+        control_piezas.exigir_en_caja(turno, piezas)
+    except control_piezas.ErrorPiezas as error:
+        raise ErrorCaja(str(error))
+
+
 def crear(turno, usuario, importe, motivo, nota, piezas, request=None, solicitud=None, autorizador=None):
+    exigir_en_caja(turno, piezas)
     serie = str(parametro("serie_retiros")).strip().upper() or "R"
     retiro = RetiroCaja.objects.create(
         serie=serie, folio=_siguiente_folio(serie), turno=turno, caja=turno.caja, registrado_por=usuario, importe=importe, motivo=motivo,
@@ -129,6 +137,7 @@ def registrar_retiro(usuario, importe, motivo, nota="", piezas=None, archivo=Non
         if not recibe_movimientos(turno):
             raise ErrorCaja("El turno ya está en arqueo: no admite retiros.")
         turno = Turno.objects.select_related("caja").get(pk=turno.pk)
+        exigir_en_caja(turno, piezas)
         motivos = excede(turno, importe)
         if motivos:
             datos = {"turno": turno.pk, "importe": importe, "motivo": motivo.pk, "nota": (nota or "").strip()[:300], "piezas": piezas, "ficha": secrets.token_urlsafe(18), "excede": motivos}

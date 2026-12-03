@@ -1,136 +1,235 @@
-import json
 from functools import partial
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from auditoria.servicios import registrar
+from configuracion.models import parametro
 from cobros.models import Recibo
 from cuentas.decoradores import requiere_permiso
 
-from . import gestion_avisos, servicios, variables
+from . import avisos as calculo
+from . import gestion_avisos, servicios
 from .formularios import (
     FormularioAviso,
     FormularioLimites,
-    FormularioPlantilla,
-    FormularioTope,
+    FormularioPanel,
+    FormularioPrueba,
+    FormularioPreparar,
 )
-from .models import Aviso, Envio, PlantillaMensaje
+from .models import Aviso, PlantillaMensaje
 
 ADMINISTRAR = "administrar_mensajes"
-AVISOS_DE_REVISION = {
-    PlantillaMensaje.EN_REVISION: "Guardado. Meta lo está revisando; suele tardar de minutos a un día.",
-    PlantillaMensaje.APROBADA: "Guardado y listo para usar.",
-    PlantillaMensaje.RECHAZADA: "Guardado, pero Meta no lo aceptó. Revisa el motivo y cámbialo.",
-    PlantillaMensaje.BORRADOR: "Guardado como borrador.",
-}
+ENVIAR = "enviar_whatsapp"
+VER_TITULARES = "ver_titulares"
+CABECERA_DE_FRAGMENTO = "X-Ariasmos-Fragmento"
+TIPOS_MIME = {PlantillaMensaje.PNG: "image/png", PlantillaMensaje.JPEG: "image/jpeg"}
 
 
-@requiere_permiso(ADMINISTRAR)
-def panel(request):
-    estado = servicios.estado()
-    contexto = {
-        "estado": estado,
-        "plantillas": [
-            (p, variables.para_mostrar(p.texto)) for p in PlantillaMensaje.objects.all()
-        ],
-        "formulario_tope": FormularioTope(initial={"tope": estado.get("tope")}),
-    }
-    return render(request, "mensajes/panel.html", contexto)
+def _con_acceso(vista):
+    return requiere_permiso(ENVIAR)(requiere_permiso(VER_TITULARES)(vista))
 
 
-@requiere_permiso(ADMINISTRAR)
-@require_POST
-def tope(request):
-    formulario = FormularioTope(request.POST)
-    if not formulario.is_valid():
-        messages.error(
-            request, "Escribe un número entero de mensajes, de 1 en adelante."
+def _acceso_denegado(request):
+    registrar(
+        "acceso_denegado",
+        request=request,
+        datos={"ruta": request.path, "permisos": [ENVIAR, "ver_ingresos"]},
+    )
+
+
+def _envio_con_acceso(request, pk):
+    envio = get_object_or_404(servicios.con_su_contexto(), pk=pk)
+    try:
+        servicios.exigir_acceso(envio, request.user)
+    except PermissionDenied:
+        _acceso_denegado(request)
+        raise
+    return envio
+
+
+def _pagina(request, nombre, contexto):
+    prefijo = "_" if CABECERA_DE_FRAGMENTO in request.headers else ""
+    return render(request, f"mensajes/{prefijo}{nombre}.html", contexto)
+
+
+def _ventana(request, envio):
+    return _pagina(request, "ventana", servicios.ventana(envio))
+
+
+def _preparar(datos, usuario):
+    if datos["tipo"] == FormularioPreparar.RECIBO:
+        recibo = get_object_or_404(
+            Recibo.objects.select_related("pago__titular"), pk=datos["recibo"]
         )
-    else:
-        try:
-            servicios.fijar_tope(formulario.cleaned_data["tope"], request.user)
-        except ValueError as error:
-            messages.error(request, str(error))
-        else:
-            messages.success(request, "Tope guardado.")
-    return redirect("mensajes:panel")
+        return servicios.preparar_recibo(recibo, usuario)
+    aviso = get_object_or_404(
+        Aviso.objects.select_related("plantilla").defer("plantilla__imagen"),
+        pk=datos["aviso"],
+    )
+    return calculo.preparar_aviso(aviso, datos["cargo"], usuario, timezone.now())
 
 
-def _editar(request, clave, objeto):
-    formulario = FormularioPlantilla(
+@_con_acceso
+@require_POST
+def preparar(request):
+    formulario = FormularioPreparar(request.POST)
+    if not formulario.is_valid():
+        raise Http404
+    try:
+        envio = _preparar(formulario.cleaned_data, request.user)
+    except PermissionDenied:
+        _acceso_denegado(request)
+        raise
+    except servicios.NoSePuedeEnviar as falta:
+        volver = servicios.volver_a(formulario.cleaned_data["recibo"])
+        return _pagina(request, "sin_envio", {"falta": falta, "volver": volver})
+    return _ventana(request, envio)
+
+
+@_con_acceso
+@require_GET
+def imagen(request, pk):
+    envio = _envio_con_acceso(request, pk)
+    resultado = servicios.imagen_del_envio(envio)
+    if resultado is None:
+        raise Http404
+    return _imagen(*resultado)
+
+
+def _imagen(contenido, tipo):
+    respuesta = HttpResponse(contenido, content_type=TIPOS_MIME[tipo])
+    respuesta["Cache-Control"] = "no-store"
+    respuesta["X-Content-Type-Options"] = "nosniff"
+    return respuesta
+
+
+@_con_acceso
+@require_GET
+def imagen_del_recibo(request, pk):
+    recibo = get_object_or_404(
+        Recibo.objects.select_related("pago__titular", "pago__reversion"), pk=pk
+    )
+    try:
+        servicios.exigir_permisos(request.user, recibo)
+    except PermissionDenied:
+        _acceso_denegado(request)
+        raise
+    contenido = servicios.imagen_del_recibo(recibo)
+    if contenido is None:
+        raise Http404
+    return _imagen(contenido, PlantillaMensaje.PNG)
+
+
+def _cambiar(request, pk, accion):
+    envio = _envio_con_acceso(request, pk)
+    accion(envio, request.user)
+    return _ventana(request, envio)
+
+
+@_con_acceso
+@require_POST
+def confirmar(request, pk):
+    return _cambiar(request, pk, servicios.confirmar)
+
+
+@_con_acceso
+@require_POST
+def deshacer(request, pk):
+    return _cambiar(request, pk, servicios.deshacer)
+
+
+def _resumen_de_recordatorios(filas):
+    por_tipo = {tipo: 0 for tipo in (Aviso.ANTES, Aviso.ATRASO, calculo.TOPE)}
+    for fila in filas:
+        por_tipo[fila["tipo"]] += 1
+    return {
+        "enviados": sum(f["situacion"] == calculo.ENVIADO for f in filas),
+        "total": len(filas),
+        "por_tipo": por_tipo,
+        "siguiente": next(
+            (f for f in filas if f["situacion"] == calculo.POR_MANDAR), None
+        ),
+    }
+
+
+@_con_acceso
+@require_GET
+def recordatorios(request):
+    filas = calculo.pendientes(timezone.now())
+    for fila in filas:
+        fila["ficha"] = servicios.enlace_a_la_ficha(
+            fila["contacto"], fila["titular"], request.user
+        )
+    return render(
+        request,
+        "mensajes/recordatorios.html",
+        {"filas": filas, **_resumen_de_recordatorios(filas)},
+    )
+
+
+@requiere_permiso(ADMINISTRAR, reingreso=True)
+def panel(request):
+    plantillas = list(PlantillaMensaje.objects.defer("imagen"))
+    formulario = FormularioPanel(
         request.POST if request.method == "POST" else None,
-        initial={"nombre": objeto.nombre, "texto": objeto.texto} if objeto else None,
+        request.FILES if request.method == "POST" else None,
+        plantillas=plantillas,
+        initial={"modo": parametro("whatsapp_modo")},
     )
     if request.method == "POST" and formulario.is_valid():
         try:
-            guardada = servicios.guardar_plantilla(
-                clave,
-                formulario.cleaned_data["nombre"],
-                formulario.cleaned_data["texto"],
-                request.user,
+            servicios.guardar_configuracion(
+                formulario.cleaned_data["modo"], formulario.cambios(), request.user
             )
         except ValueError as error:
             formulario.add_error(None, str(error))
         else:
-            messages.success(request, AVISOS_DE_REVISION[guardada.estado])
+            messages.success(request, "Guardado.")
             return redirect("mensajes:panel")
-    texto = formulario["texto"].value() or ""
-    contexto = {
-        "formulario": formulario,
-        "objeto": objeto,
-        "botones": variables.botones(),
-        "vista_previa": variables.rellenar(texto, variables.EJEMPLOS),
-        "ejemplos": json.dumps(variables.EJEMPLOS),
-    }
-    return render(request, "mensajes/plantilla.html", contexto)
-
-
-@requiere_permiso(ADMINISTRAR, reingreso=True)
-def plantilla(request, clave):
-    return _editar(request, clave, get_object_or_404(PlantillaMensaje, clave=clave))
-
-
-@requiere_permiso(ADMINISTRAR, reingreso=True)
-def plantilla_nueva(request):
-    clave = (
-        servicios.clave_para(request.POST.get("nombre", ""))
-        if request.method == "POST"
-        else ""
+    return render(
+        request,
+        "mensajes/panel.html",
+        {
+            "formulario": formulario,
+            "filas": servicios.filas_del_panel(formulario, plantillas),
+            "prueba": FormularioPrueba(plantillas=plantillas),
+        },
     )
-    return _editar(request, clave, None)
 
 
-@requiere_permiso("enviar_whatsapp")
+@requiere_permiso(ADMINISTRAR, reingreso=True)
 @require_POST
-def enviar_recibo(request, pk):
-    recibo = get_object_or_404(Recibo.objects.select_related("pago__titular"), pk=pk)
+def prueba(request):
+    plantillas = list(PlantillaMensaje.objects.defer("imagen"))
+    formulario = FormularioPrueba(request.POST, plantillas=plantillas)
+    volver = reverse("mensajes:panel")
+    if not formulario.is_valid():
+        falta = servicios.NoSePuedeEnviar("Elige el mensaje y escribe tu número de WhatsApp.")
+        return _pagina(request, "sin_envio", {"falta": falta, "volver": volver})
+    plantilla = get_object_or_404(PlantillaMensaje, clave=formulario.cleaned_data["plantilla"])
     try:
-        envio = servicios.enviar_recibo(
-            recibo, request.user, reenviar=request.POST.get("reenviar") == "1"
+        contexto = servicios.ventana_de_prueba(
+            plantilla, formulario.cleaned_data["telefono_prueba"]
         )
-    except PermissionDenied:
-        registrar(
-            "acceso_denegado",
-            request=request,
-            datos={
-                "ruta": request.path,
-                "permisos": ["enviar_whatsapp", "ver_ingresos"],
-            },
-        )
-        raise
-    except servicios.NoSePuedeEnviar as aviso:
-        messages.error(request, str(aviso))
-    else:
-        if envio.estado in (Envio.NO_ENVIADO, Envio.INCIERTO):
-            messages.error(request, envio.motivo)
-        else:
-            messages.success(
-                request, "Recibo mandado por WhatsApp. Aquí verás cuándo se entregue."
-            )
-    return redirect("cobros:recibo", pk=pk)
+    except servicios.NoSePuedeEnviar as falta:
+        return _pagina(request, "sin_envio", {"falta": falta, "volver": volver})
+    return _pagina(request, "ventana_de_prueba", contexto)
+
+
+@requiere_permiso(ADMINISTRAR, reingreso=True)
+@require_GET
+def imagen_de_prueba(request, clave):
+    plantilla = get_object_or_404(PlantillaMensaje, clave=clave)
+    contenido = servicios.imagen_de_prueba(plantilla)
+    if contenido is None:
+        raise Http404
+    return _imagen(*contenido)
 
 
 def _pantalla_de_avisos(request, formulario, limites):
@@ -163,8 +262,6 @@ def avisos(request):
         return _pantalla_de_avisos(request, formulario, limites)
     datos = formulario.cleaned_data
     gestion_avisos.guardar_limites(
-        datos["inicio"],
-        datos["fin"],
         datos["maximo"],
         datos["dias_sin_envio"],
         request.user,

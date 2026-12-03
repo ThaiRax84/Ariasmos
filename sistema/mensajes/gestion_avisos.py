@@ -9,7 +9,7 @@ from titulares import contactos
 from titulares.models import Titular
 
 from . import avisos, servicios
-from .models import Aviso, PlantillaMensaje
+from .models import Aviso
 
 DIAS_DE_LA_SEMANA = (
     "Lunes",
@@ -30,26 +30,9 @@ Receptor = namedtuple("Receptor", ["titular", "contacto", "falta", "final"])
 Fila = namedtuple("Fila", ["aviso", "cuando", "mensaje", "a_quien", "pausa"])
 
 
-def _mismo_documento(aviso):
-    if not avisos.sirve_el_documento(aviso):
-        raise ValueError(
-            "Ese mensaje no sirve para este aviso: el aviso al registrar un pago lleva el recibo en PDF y los demás no."
-        )
-
-
-def _aprobada(aviso):
-    if aviso.plantilla.estado != PlantillaMensaje.APROBADA:
-        raise ValueError(
-            "Ese mensaje todavía no está aprobado por Meta. Cuando esté «Listo para usar» podrás encender el aviso."
-        )
-
-
 def guardar(aviso, plantilla, dias, agrupaciones, usuario):
     es_pago = aviso.momento == Aviso.PAGO
     aviso.plantilla, aviso.dias = plantilla, 0 if es_pago else dias
-    _mismo_documento(aviso)
-    if aviso.activo:
-        _aprobada(aviso)
     with transaction.atomic():
         if aviso.pk is None:
             _admitir_nuevo(aviso)
@@ -94,8 +77,6 @@ def _datos(aviso):
 
 def cambiar_activo(aviso, activo, usuario):
     if activo and not aviso.activo:
-        _mismo_documento(aviso)
-        _aprobada(aviso)
         aviso.activado = timezone.now()
     aviso.activo = activo
     aviso.save()
@@ -112,19 +93,14 @@ def borrar(aviso, usuario):
 
 
 def limites():
-    inicio, fin = avisos.horario()
     return {
-        "inicio": inicio,
-        "fin": fin,
         "maximo": avisos.maximo_por_semana(),
         "dias_sin_envio": sorted(avisos.dias_sin_envio()),
     }
 
 
-def guardar_limites(inicio, fin, maximo, dias_sin_envio, usuario):
+def guardar_limites(maximo, dias_sin_envio, usuario):
     nuevos = {
-        "avisos_hora_inicio": inicio.strftime("%H:%M"),
-        "avisos_hora_fin": fin.strftime("%H:%M"),
         "avisos_maximo_semana": maximo,
         "avisos_dias_sin_envio": ",".join(str(d) for d in sorted(dias_sin_envio)),
     }
@@ -152,12 +128,17 @@ def _a_quien(aviso):
 
 
 def filas():
-    lista = Aviso.objects.select_related("plantilla").prefetch_related("agrupaciones")
+    lista = (
+        Aviso.objects.exclude(momento=Aviso.PAGO)
+        .select_related("plantilla")
+        .defer("plantilla__imagen")
+        .prefetch_related("agrupaciones")
+    )
     return [
         Fila(
             a,
             _cuando(a),
-            a.plantilla.nombre + (", con el PDF" if a.plantilla.con_documento else ""),
+            a.plantilla.nombre,
             _a_quien(a),
             avisos.pausa(a) if a.activo else "",
         )

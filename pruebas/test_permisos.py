@@ -12,7 +12,7 @@ from configuracion.models import Parametro
 from cortes.models import Corte, Destino, Entrega
 from inventario import servicios as inventario
 from inventario.models import Articulo, Conteo, Devolucion, Venta
-from mensajes.models import Aviso
+from mensajes.models import Aviso, Envio, PlantillaMensaje
 from cuentas.models import CodigoUsado, Delegacion, Dispositivo, Rol
 from solicitudes.models import PoliticaAccion, Solicitud
 from titulares.models import Agrupacion, Contacto, Familia, LotePadron, Titular
@@ -26,10 +26,10 @@ ROLES = ("Operación", "Supervisión", "Dirección")
 
 PUBLICAS = {
     "entrar", "entrar_codigo", "activar", "dispositivo_pendiente", "asistente:inicio", "asistente:revisar", "asistente:personalizar", "asistente:grupos", "asistente:conceptos", "asistente:marca",
-    "asistente:vista_marca", "asistente:logo", "asistente:pago", "asistente:caja", "asistente:reglas", "asistente:cortes", "asistente:usuario", "asistente:codigo",
+    "asistente:vista_marca", "asistente:logo", "asistente:credito", "asistente:pago", "asistente:caja", "asistente:reglas", "asistente:cortes", "asistente:usuario", "asistente:codigo", "asistente:licencia",
 }
 
-SOLO_SESION = {"ir", "pulso", "ultimo", "rezagos:lista", "inicio", "primeros_pasos", "marca_vista_css", "marca_css", "marca_logo", "salir", "confirmar", "totp", "contrasena", "autorizaciones", "revisar_autorizacion", "aviso_enterado", "actualizaciones:descargar"}
+SOLO_SESION = {"ir", "pulso", "ultimo", "rezagos:lista", "inicio", "primeros_pasos", "marca_vista_css", "marca_css", "marca_logo", "salir", "confirmar", "totp", "contrasena", "autorizaciones", "revisar_autorizacion", "aviso_enterado", "actualizaciones:descargar", "olvidar_mis_equipos"}
 
 MATRIZ = {
     "titulares:lista": ("ver_titulares",),
@@ -58,6 +58,7 @@ MATRIZ = {
     "rol_nuevo": ("administrar_roles",),
     "rol_editar": ("administrar_roles",),
     "dispositivos": ("aprobar_dispositivos",),
+    "olvidar_equipos": ("administrar_usuarios",),
     "conectar": ("aprobar_dispositivos",),
     "conectar_archivo": ("aprobar_dispositivos",),
     "dispositivos_descartar": ("aprobar_dispositivos",),
@@ -148,6 +149,7 @@ MATRIZ = {
     "conciliacion:aplicar_varios": ("conciliar_banco",),
     "conciliacion:no_cobro": ("conciliar_banco",),
     "conciliacion:emparejar": ("conciliar_banco",),
+    "conciliacion:mismo": ("conciliar_banco",),
     "cortes:lista": ("turno_caja", "ver_cortes"),
     "cortes:detalle": ("turno_caja", "ver_cortes"),
     "cortes:descargar": ("turno_caja", "ver_cortes"),
@@ -206,19 +208,33 @@ MATRIZ = {
     "rezagos:regla_nueva": ("configurar_rezagos",),
     "rezagos:regla_editar": ("configurar_rezagos",),
     "rezagos:recargos_alta": ("administrar_conceptos",),
+    "transferencias:lista": ("registrar_transferencias",),
+    "transferencias:configuracion": ("configurar_transferencias",),
     "mensajes:panel": ("administrar_mensajes",),
-    "mensajes:tope": ("administrar_mensajes",),
-    "mensajes:plantilla": ("administrar_mensajes",),
-    "mensajes:plantilla_nueva": ("administrar_mensajes",),
     "mensajes:avisos": ("administrar_mensajes",),
     "mensajes:aviso_nuevo": ("administrar_mensajes",),
     "mensajes:aviso": ("administrar_mensajes",),
     "mensajes:faltan": ("administrar_mensajes",),
-    "mensajes:enviar_recibo": ("enviar_whatsapp",),
+    "mensajes:preparar": ("enviar_whatsapp",),
+    "mensajes:imagen": ("enviar_whatsapp",),
+    "mensajes:confirmar": ("enviar_whatsapp",),
+    "mensajes:deshacer": ("enviar_whatsapp",),
+    "mensajes:recordatorios": ("enviar_whatsapp",),
+    "facturas:pendientes": ("hacer_facturas",),
+    "facturas:sin_factura": ("hacer_facturas",),
+    "facturas:del_recibo": ("hacer_facturas",),
+    "facturas:perfil_familia": ("hacer_facturas",),
+    "facturas:perfil_titular": ("hacer_facturas",),
+    "facturas:abrir": ("hacer_facturas",),
+    "facturas:configurar": ("administrar_facturas",),
+    "licencias:estado": ("administrar_licencia",),
+    "mensajes:imagen_del_recibo": ("enviar_whatsapp",),
+    "mensajes:prueba": ("administrar_mensajes",),
+    "mensajes:imagen_de_prueba": ("administrar_mensajes",),
 }
 
-EXIGEN_INGRESOS = {"conciliacion:cola", "conciliacion:movimiento", "conciliacion:proponer", "conciliacion:importaciones", "conciliacion:importacion", "conciliacion:revisada", "conciliacion:liberar"}
-CARGA_DE_OTRO = {"conciliacion:columnas", "conciliacion:previa", "configuracion:padron_revisar"}
+EXIGEN_INGRESOS = {"facturas:sin_factura", "conciliacion:cola", "conciliacion:movimiento", "conciliacion:proponer", "conciliacion:importaciones", "conciliacion:importacion", "conciliacion:revisada", "conciliacion:liberar"}
+CARGA_DE_OTRO = {"facturas:abrir", "conciliacion:columnas", "conciliacion:previa", "configuracion:padron_revisar"}
 LOTE_DE_OTRO = {"configuracion:padron_lote", "configuracion:padron_matriculas", "configuracion:padron_fichas"}
 
 OBJETO_PROPIO = {"caja:confirmar": {"Supervisión"}, "solicitudes:codigo": {"Operación"}, "solicitudes:detalle": None, "caja:cerrar": {"Operación"}, "caja:reconteo": {"Operación"}, "cortes:detalle": {"Supervisión", "Dirección"}, "cortes:descargar": {"Supervisión", "Dirección"}}
@@ -262,6 +278,9 @@ def escenario(db):
     cargo = libro.crear_cargo(titular, ConceptoCobro.objects.filter(tipo="unico").first(), 100000, timezone.now().date(), "manual")
     turno = abrir_turno(usuarios["Operación"], Caja.objects.get_or_create(nombre="Caja 1")[0], 0)
     pago = libro.registrar_pago(titular, 50000, "efectivo", usuarios["Operación"], turno=turno)
+    con_imagen = PlantillaMensaje.objects.exclude(clave="recibo").first()
+    PlantillaMensaje.objects.filter(pk=con_imagen.pk).update(imagen=b"\x89PNG", imagen_tipo="png")
+    envio = Envio.objects.create(clave_envio="recibo-matriz-1", plantilla=PlantillaMensaje.objects.get(clave="recibo"), contacto=Contacto.objects.filter(titular=titular).first() or contacto_familia, titular=titular, recibo=pago.recibo, destino_final="5678")
     entrega = Traslado.objects.create(tipo="entrega", origen=usuarios["Operación"], destino=usuarios["Supervisión"], importe=100, estado="pendiente")
     motivo_retiro = MotivoRetiro.objects.create(nombre="Insumos de prueba")
     retiro = retiros.crear(turno, usuarios["Operación"], 1000, motivo_retiro, "", {})
@@ -309,6 +328,7 @@ def escenario(db):
         "conciliacion:confirmar": {"pk": movimiento.pk},
         "conciliacion:no_cobro": {"pk": movimiento.pk},
         "conciliacion:emparejar": {"pk": movimiento.pk},
+        "conciliacion:mismo": {"pk": movimiento.pk},
         "configuracion:padron_revisar": {"token": carga_padron.token},
         "configuracion:padron_lote": {"pk": lote.pk},
         "configuracion:padron_matriculas": {"pk": lote.pk, "formato": "csv"},
@@ -346,8 +366,11 @@ def escenario(db):
         "cobros:cobrar": {"pk": titular.pk},
         "cobros:recibo": {"pk": pago.recibo.pk},
         "cobros:recibo_pdf": {"pk": pago.recibo.pk},
-        "mensajes:enviar_recibo": {"pk": pago.recibo.pk},
-        "mensajes:plantilla": {"clave": "recibo"},
+        "mensajes:imagen": {"pk": envio.pk},
+        "mensajes:imagen_de_prueba": {"clave": con_imagen.clave},
+        "mensajes:imagen_del_recibo": {"pk": pago.recibo.pk},
+        "mensajes:confirmar": {"pk": envio.pk},
+        "mensajes:deshacer": {"pk": envio.pk},
         "mensajes:aviso": {"pk": Aviso.objects.first().pk},
         "cobros:cargo_manual": {"pk": titular.pk},
         "cobros:beca": {"pk": titular.pk},
@@ -383,6 +406,9 @@ def escenario(db):
         "tarifas:editar": {"pk": tarifa.pk},
         "rezagos:excepcion": {"pk": titular.pk},
         "rezagos:regla_editar": {"pk": regla_rezago.pk},
+        "facturas:del_recibo": {"pk": pago.recibo.pk},
+        "facturas:perfil_familia": {"pk": familia.pk},
+        "facturas:perfil_titular": {"pk": titular.pk},
     }
     return usuarios, argumentos
 
@@ -416,7 +442,7 @@ def test_matriz_url_por_rol(escenario, nombre):
             assert respuesta.status_code == 403, (nombre, nombre_rol, respuesta.status_code)
 
 
-@pytest.mark.parametrize("nombre", sorted(SOLO_SESION - {"revisar_autorizacion", "aviso_enterado", "salir"}))
+@pytest.mark.parametrize("nombre", sorted(SOLO_SESION - {"revisar_autorizacion", "aviso_enterado", "salir", "olvidar_mis_equipos"}))
 def test_rutas_de_sesion_piden_sesion(escenario, nombre):
     usuarios, _ = escenario
     respuesta = cliente().get(reverse(nombre))

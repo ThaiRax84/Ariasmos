@@ -7,7 +7,7 @@ from banco.models import Banco, CuentaBancaria
 from caja.models import Arqueo, Caja, Traslado, Turno
 from caja.servicios import ErrorCaja, cerrar_turno, custodia, disponible_para_trasladar
 from cobros import libro
-from cobros.models import Pago, Recibo
+from cobros.models import Pago, Recibo, ReversionPago
 from configuracion.models import Parametro
 from solicitudes.models import Solicitud
 
@@ -201,3 +201,25 @@ def test_un_turno_por_persona_y_por_caja(caja):
         turno_de(personas["op"], "Otra caja")
     with pytest.raises(ErrorCaja):
         turno_de(personas["op2"], turno.caja.nombre)
+
+
+def test_solicitudes_pedidas_sin_billetes_no_se_aprueban_con_el_control_encendido(caja):
+    personas, ana = caja
+    Parametro.objects.update_or_create(clave="control_denominaciones", defaults={"valor": "0"})
+    Parametro.objects.create(clave="tope_pago_individual", valor="100000")
+    turno = turno_de(personas["op"])
+    op, sup = cliente(personas["op"]), cliente(personas["sup"])
+    pago = libro.registrar_pago(ana, 5000, Pago.EFECTIVO, personas["op"], turno=turno)
+    op.post(reverse("cobros:revertir", args=[pago.pk]), {"motivo": "Error de captura"})
+    _, ficha, centavos = cobrar(op, ana, "2000")
+    op.post(reverse("cobros:cobrar", args=[ana.pk]), {"paso": "confirmar", "ficha": ficha, "importe": centavos})
+    pedidas = list(Solicitud.objects.filter(accion__in=["revertir_pago", "pago_sobre_tope"]))
+    assert len(pedidas) == 2
+
+    Parametro.objects.filter(clave="control_denominaciones").update(valor="1")
+    for solicitud in pedidas:
+        respuesta = sup.post(reverse("solicitudes:aprobar", args=[solicitud.pk]), follow=True)
+        assert "Se pidió sin billetes" in respuesta.content.decode()
+        solicitud.refresh_from_db()
+        assert solicitud.estado == Solicitud.PENDIENTE
+    assert Pago.objects.count() == 1 and not ReversionPago.objects.exists()

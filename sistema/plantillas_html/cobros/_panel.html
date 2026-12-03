@@ -1,4 +1,4 @@
-{% load formato rezagos %}<div class="cabeza-persona">
+{% load formato rezagos facturas %}<div class="cabeza-persona">
   <span class="avatar grande" aria-hidden="true">{{ titular.nombre_completo|iniciales }}</span>
   <div class="texto"><h2>{{ titular.nombre_completo }}</h2><p class="ayuda">{% if not titular.interno %}{{ voc.matricula }} <strong>{{ titular.matricula_formateada }}</strong>{% endif %}{% if titular.agrupacion %} · {{ titular.agrupacion }}{% endif %}</p></div>
   <button class="cerrar" type="button" data-accion="cerrar-panel" aria-label="Cerrar" hidden>×</button>
@@ -9,6 +9,8 @@
   <h2>{% if hecho.pago.medio == "banco" %}Transferencia recibida y aplicada{% else %}Pago registrado{% endif %}</h2>
   <span class="cifra-importe grande">{{ hecho.pago.importe|cifra }}</span>
   <p class="ayuda">Recibo {{ hecho }} · {{ hecho.pago.get_medio_display|capfirst }}{% if cambio_entregado %} · Cambio entregado {{ cambio_entregado|dinero }}{% endif %}</p>
+  {% include "cobros/_whatsapp.html" with recibo=hecho %}
+  {% factura_del_recibo hecho %}
   <div class="acciones columna">
     <a class="boton grande ancho" href="{% url 'cobros:recibo' hecho.pk %}" data-sin-panel>Ver e imprimir el recibo</a>
     <button class="boton secundario ancho" type="button" data-accion="siguiente" hidden>Siguiente cobro</button>

@@ -1,0 +1,4 @@
+{% load facturas %}<div class="rejilla-fiscal">
+  {% for campo in formulario.visible_fields %}{% if campo.name != "revisado" %}{% include "facturas/_campo.html" %}{% endif %}{% endfor %}
+</div>
+{% if formulario|pide_revisar %}{% include "facturas/_campo.html" with campo=formulario.revisado %}{% endif %}

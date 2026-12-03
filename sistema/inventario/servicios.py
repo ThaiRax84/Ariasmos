@@ -11,7 +11,7 @@ from auditoria.servicios import registrar
 from caja import comprobantes
 from caja import piezas as control_piezas
 from caja.models import MovimientoPiezas, Turno
-from caja.servicios import neto_de, recibe_movimientos
+from caja.servicios import neto_de, recibe_movimientos, turno_abierto
 from cobros import libro
 from cobros.models import Aplicacion, CancelacionCargo, Cargo, Pago
 from configuracion.models import hoy_negocio, parametro, vocabulario
@@ -51,6 +51,9 @@ TITULOS_CANTIDAD = {"cantidad", "contado", "conteo", "existencia fisica"}
 
 class ErrorInventario(ValueError):
     pass
+
+
+SIN_CREDITO = "Este negocio no da crédito: la venta se cobra en el momento."
 
 
 class RevisionPropia(ErrorInventario):
@@ -151,6 +154,8 @@ def vender(titular, renglones, modo, usuario, request=None):
     exigir_activo()
     if modo not in (Venta.AHORA, Venta.ADEUDO):
         raise ErrorInventario("Elige cómo se paga la venta.")
+    if modo == Venta.ADEUDO and not parametro("se_da_credito"):
+        raise ErrorInventario(SIN_CREDITO)
     lista = validar_renglones(renglones)
     with transaction.atomic():
         titular = Titular.objects.filter(pk=titular.pk).first()
@@ -327,6 +332,10 @@ def devolver(venta, cantidades, medio, usuario, motivo, request=None, turno=None
                     piezas = control_piezas.exigir_total(piezas or {}, dinero, "Las piezas que entregas deben sumar exactamente lo que se devuelve.")
                 except control_piezas.ErrorPiezas as error:
                     raise ErrorInventario(str(error))
+                try:
+                    control_piezas.exigir_en_caja(turno, piezas)
+                except control_piezas.ErrorPiezas as error:
+                    raise ErrorInventario(str(error))
             else:
                 piezas = {}
         elif medio == Devolucion.SALDO:
@@ -364,6 +373,10 @@ def solicitar_efectivo(venta, cantidades, usuario, motivo, piezas=None, request=
     datos = {"venta": venta.pk, "renglones": {str(k): list(v) for k, v in cantidades.items()}, "motivo": _motivo(motivo)}
     if piezas:
         datos["piezas"] = piezas
+        try:
+            control_piezas.exigir_en_caja(turno_abierto(usuario), piezas)
+        except control_piezas.ErrorPiezas as error:
+            raise ErrorInventario(str(error))
     with transaction.atomic():
         try:
             return motor.ejecutar("devolucion_efectivo", usuario, None, datos, request=request)

@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from django.conf import settings
+from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.utils import timezone
@@ -24,6 +25,8 @@ logger = logging.getLogger(__name__)
 
 CONTEXTO_LLAVE = "licencias|llave"
 HORAS_ENTRE_AVISOS_DE_RELOJ = 6
+CLAVE_BANDA = "licencias-situacion-banda"
+SEGUNDOS_BANDA = 60
 
 ultimo_intento_real = None
 
@@ -34,6 +37,8 @@ class Situacion:
     motivo: str
     vence: datetime | None
     limite: datetime | None
+    negocio: str = ""
+    faltan: int | None = None
 
 
 def _clave_secreta():
@@ -128,17 +133,19 @@ def _de_licencia(fila, vigente):
     vence = licencia.momento_de(vigente["vence"])
     limite = vence + timedelta(days=vigente["dias_gracia"])
     t = _efectivo(fila)
+    negocio = vigente["negocio"]
     if t <= vence:
-        return Situacion("vigente", "", vence, limite)
+        return Situacion("vigente", "", vence, limite, negocio)
     if t <= limite:
-        return Situacion("gracia", "", vence, limite)
-    return Situacion("solo_consulta", "vencida", vence, limite)
+        return Situacion("gracia", "", vence, limite, negocio, (limite - t).days)
+    return Situacion("solo_consulta", "vencida", vence, limite, negocio)
 
 
 def _sin_licencia(fila):
     limite = fila.primer_arranque + timedelta(days=politica.DIAS_PARA_ACTIVAR)
-    if _efectivo(fila) <= limite:
-        return Situacion("por_activar", "", None, limite)
+    t = _efectivo(fila)
+    if t <= limite:
+        return Situacion("por_activar", "", None, limite, faltan=(limite - t).days)
     return Situacion("solo_consulta", "sin_licencia", None, limite)
 
 
@@ -164,6 +171,26 @@ def situacion():
     if vigente is not None:
         return _de_licencia(fila, vigente)
     return _sin_licencia(fila)
+
+
+def situacion_para_banda():
+    ahora = reloj.ahora()
+    guardada = cache.get(CLAVE_BANDA)
+    if guardada is not None and timedelta(0) <= ahora - guardada[0] < timedelta(seconds=SEGUNDOS_BANDA):
+        return guardada[1]
+    calculada = situacion()
+    cache.set(CLAVE_BANDA, (ahora, calculada), SEGUNDOS_BANDA)
+    return calculada
+
+
+def olvidar_situacion_de_banda():
+    cache.delete(CLAVE_BANDA)
+
+
+def de_la_peticion(request):
+    if not hasattr(request, "situacion_licencia"):
+        request.situacion_licencia = situacion()
+    return request.situacion_licencia
 
 
 def permite_escribir():
@@ -206,6 +233,8 @@ def instalar(documento):
     except licencia.LicenciaInvalida as error:
         registrar("licencia_rechazada", datos={"motivo": error.motivo})
         raise
+    finally:
+        olvidar_situacion_de_banda()
     return situacion()
 
 
@@ -225,6 +254,8 @@ def anotar_revocacion(documento):
     except licencia.LicenciaInvalida as error:
         registrar("licencia_rechazada", datos={"motivo": error.motivo})
         raise
+    finally:
+        olvidar_situacion_de_banda()
 
 
 def _anotar_intento(resultado):
@@ -289,6 +320,7 @@ def _aplicar_acuse(acuse, sello, huella):
                     "despues": licencia.texto_de(hora),
                 },
             )
+    olvidar_situacion_de_banda()
     return True
 
 
@@ -350,7 +382,7 @@ def activar(codigo):
 def servicios_disponibles():
     return (
         _sin_llaves() is None
-        and str(settings.CENTRAL_URL).startswith("https://")
+        and cliente.central().startswith("https://")
         and instalacion().activada
     )
 

@@ -1,0 +1,11 @@
+{% extends "comun/formulario.html" %}
+{% block contenido %}
+{{ block.super }}
+{% if recordados %}
+<form method="post" action="{% url 'olvidar_mis_equipos' %}" class="formulario angosto">
+  {% csrf_token %}
+  <h2>Mis equipos</h2>
+  <div class="acciones"><button class="boton secundario" type="submit">Olvidar mis equipos</button></div>
+</form>
+{% endif %}
+{% endblock %}

@@ -6,7 +6,7 @@
     <h1>Cobrar</h1>
     <p class="subtitulo">Elige a la persona en la lista. Si no la ves, escribe su nombre.</p>
   </div>
-  <div class="encabezado-lado">{% include "comun/_como.html" with clave="cobrar" %}</div>
+  <div class="encabezado-lado">{% if "registrar_transferencias" in permisos %}<a class="boton secundario" href="{% url 'transferencias:lista' %}">Transferencias</a> {% endif %}{% include "comun/_como.html" with clave="cobrar" %}</div>
 </div>
 {% include "comun/_como_pasos.html" with clave="cobrar" %}
 {% if not turno %}<p class="mensaje warning">No tienes un turno abierto. <a href="{% url 'caja:inicio' %}">Abre tu turno</a> para cobrar en efectivo.</p>{% endif %}

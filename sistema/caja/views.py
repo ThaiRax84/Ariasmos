@@ -422,11 +422,11 @@ def retiro_revertir(request, pk):
     formulario = FormularioRevertirRetiro(request.POST if request.method == "POST" else None)
     if request.method == "POST" and formulario.is_valid():
         datos = {"retiro": objeto.pk, "motivo": formulario.cleaned_data["motivo"]}
-        if formulario.piezas() is not None:
-            datos["piezas"] = formulario.piezas()
         try:
+            if formulario.piezas() is not None:
+                datos["piezas"] = retiros.validar_piezas(formulario.piezas(), objeto.importe)
             resultado = motor.ejecutar("revertir_retiro", request.user, None, datos, request=request)
-        except motor.ErrorSolicitud as error:
+        except (motor.ErrorSolicitud, servicios.ErrorCaja) as error:
             messages.error(request, str(error))
         else:
             messages.info(request, "La reversión quedó como solicitud: la resuelve otra persona.")

@@ -6,10 +6,10 @@ from django.shortcuts import redirect
 from django.utils import timezone
 
 from auditoria.servicios import diferencias, registrar
-from configuracion.models import Parametro
+from configuracion.models import Parametro, parametro
 
 from . import calculo, tras_alta
-from .models import VALOR, ExcepcionLimite, LimiteAdeudo, ReglaRezago
+from .models import ILIMITADO, VALOR, ExcepcionLimite, LimiteAdeudo, ReglaRezago
 
 EVENTOS_LIMITES = ("limites_adeudo_cambiados", "excepcion_limite_guardada", "excepcion_limite_quitada")
 
@@ -55,6 +55,38 @@ def guardar_limites(datos, usuario, request=None):
         if cambios:
             registrar("limites_adeudo_cambiados", usuario=usuario, objeto=limite, datos={"antes": antes, "despues": despues, "cambios": cambios}, request=request)
     return bool(cambios)
+
+
+def _modo(valor):
+    return VALOR if valor else ILIMITADO
+
+
+def guardar_credito(credito, usuario=None, request=None):
+    da_credito = credito["da_credito"]
+    with transaction.atomic():
+        Parametro.objects.update_or_create(clave="se_da_credito", defaults={"valor": "1" if da_credito else "0"})
+        Parametro.objects.update_or_create(clave="dia_semana_cobranza", defaults={"valor": str(credito["lista_dia"] if da_credito else 0)})
+        if da_credito and (credito["limite_importe"] or credito["limite_dias"] or LimiteAdeudo.objects.exists()):
+            guardar_limites(
+                {"modo_importe": _modo(credito["limite_importe"]), "importe_maximo": credito["limite_importe"], "modo_dias": _modo(credito["limite_dias"]), "dias_maximos": credito["limite_dias"]},
+                usuario,
+                request,
+            )
+
+
+def credito_actual():
+    limite = LimiteAdeudo.actual()
+    return {
+        "da_credito": bool(parametro("se_da_credito")),
+        "limite_importe": limite.importe_maximo if limite.modo_importe == VALOR else 0,
+        "limite_dias": limite.dias_maximos if limite.modo_dias == VALOR else 0,
+        "lista_dia": max(0, min(int(parametro("dia_semana_cobranza")), 7)),
+    }
+
+
+def exportar_credito():
+    actual = credito_actual()
+    return {"da_credito": actual["da_credito"], "limite_monto": actual["limite_importe"], "limite_dias": actual["limite_dias"], "lista_dia": actual["lista_dia"]}
 
 
 def foto_excepcion(excepcion):

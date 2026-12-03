@@ -1,0 +1,5 @@
+<div class="campo{% if formulario.codigo.errors %} con-error{% endif %}">
+  <div class="con-ayuda">{{ formulario.codigo.label_tag }}{% include "comun/_ayuda.html" with titulo="código de activación" texto="Te lo dio quien te vendió Ariasmos. Sirve una sola vez y caduca a los pocos días." %}</div>
+  {{ formulario.codigo }}
+  {% for e in formulario.codigo.errors %}<p class="error">{{ e }}</p>{% endfor %}
+</div>
