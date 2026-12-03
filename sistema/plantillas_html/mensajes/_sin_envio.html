@@ -1,0 +1,8 @@
+<section class="ventana-wa" data-ventana-sin-envio aria-labelledby="ventana-titulo">
+  <h2 id="ventana-titulo">No se puede mandar</h2>
+  <p>{{ falta }}</p>
+  <div class="ventana-acciones">
+    {% if falta.ficha %}<a class="boton" href="{{ falta.ficha }}">{% if falta.pedir_permiso %}Pedir permiso{% else %}Abrir ficha{% endif %}</a>{% endif %}
+    <a class="boton secundario" href="{{ volver }}" data-cerrar-ventana>Volver</a>
+  </div>
+</section>

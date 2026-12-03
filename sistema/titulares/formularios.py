@@ -37,6 +37,7 @@ class FormularioAlta(FormularioContacto):
     familia_nueva = forms.CharField(label="O crear una nueva con este nombre", max_length=100, required=False)
     notas = forms.CharField(label="Notas", max_length=MAXIMO_NOTAS, required=False, widget=forms.Textarea(attrs={"rows": 3}))
     constancia_consentimiento = forms.BooleanField(label="Consentimiento", required=True)
+    acepta_whatsapp = forms.BooleanField(label="Acepta recibir mensajes por WhatsApp", required=False)
 
     def __init__(self, *args, voc=None, **kwargs):
         super().__init__(*args, exigir_obligatorios=True, **kwargs)
@@ -55,7 +56,7 @@ class FormularioAlta(FormularioContacto):
             del self.fields["constancia_consentimiento"]
         orden = ["nombre", "apellidos", "agrupacion", "familia", "familia_nueva", "contacto_nombre", "contacto_relacion"]
         orden += [c.clave for c in self.campos]
-        orden += ["conceptos", "notas", "constancia_consentimiento"]
+        orden += ["acepta_whatsapp", "conceptos", "notas", "constancia_consentimiento"]
         self.order_fields(orden)
 
     def clean(self):
@@ -76,22 +77,29 @@ class FormularioAlta(FormularioContacto):
         }
 
     def datos_contacto(self):
-        return {"nombre": self.cleaned_data["contacto_nombre"], "relacion": self.cleaned_data.get("contacto_relacion"), "valores": self.valores()}
+        return {
+            "nombre": self.cleaned_data["contacto_nombre"],
+            "relacion": self.cleaned_data.get("contacto_relacion"),
+            "valores": self.valores(),
+            "acepta_whatsapp": self.cleaned_data["acepta_whatsapp"],
+        }
 
 
 class FormularioEditarContacto(FormularioContacto):
     contacto_principal = forms.BooleanField(label="Contacto principal", required=False)
     acepta_whatsapp = forms.BooleanField(label="Aceptó recibir mensajes por WhatsApp", required=False)
+    baja_whatsapp = forms.BooleanField(label="Ya no quiere mensajes", required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, exigir_obligatorios=True, **kwargs)
-        self.order_fields(self._orden_con_casilla_junto_al_telefono())
+        self.order_fields(self._orden_con_casillas_junto_al_telefono())
 
-    def _orden_con_casilla_junto_al_telefono(self):
-        orden = [n for n in self.fields if n != "acepta_whatsapp"]
+    def _orden_con_casillas_junto_al_telefono(self):
+        casillas = ["acepta_whatsapp", "baja_whatsapp"]
+        orden = [n for n in self.fields if n not in casillas]
         telefonos = [c.clave for c in self.campos if c.tipo == CampoContacto.TELEFONO]
-        orden.insert(orden.index(telefonos[0]) + 1 if telefonos else len(orden), "acepta_whatsapp")
-        return orden
+        lugar = orden.index(telefonos[0]) + 1 if telefonos else len(orden)
+        return orden[:lugar] + casillas + orden[lugar:]
 
     def datos_contacto(self):
         return {
@@ -99,6 +107,7 @@ class FormularioEditarContacto(FormularioContacto):
             "relacion": self.cleaned_data.get("contacto_relacion"),
             "valores": self.valores(),
             "acepta_whatsapp": self.cleaned_data["acepta_whatsapp"],
+            "baja_whatsapp": self.cleaned_data["baja_whatsapp"],
         }
 
 

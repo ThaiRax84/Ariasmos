@@ -142,7 +142,7 @@ def _panel_hecho(request, titular, recibo_pk):
     from caja.models import MovimientoPiezas
 
     cambio = sum(m.denominacion * -m.piezas for m in MovimientoPiezas.objects.filter(pago=recibo.pago, origen=MovimientoPiezas.CAMBIO))
-    contexto = {"titular": titular, "hecho": recibo, "cambio_entregado": cambio, "estado": {"titulares": [titular]}}
+    contexto = {"titular": titular, "hecho": recibo, "cambio_entregado": cambio, "estado": {"titulares": [titular]}, "whatsapp": mensajes.situacion_del_recibo(recibo, request.user)}
     return render(request, "cobros/panel.html", contexto)
 
 

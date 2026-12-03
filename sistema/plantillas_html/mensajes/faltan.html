@@ -3,7 +3,7 @@
 {% block contenido %}
 <div class="encabezado">
   <div class="encabezado-texto">
-    <span class="antetitulo">Avisos automáticos</span>
+    <span class="antetitulo">Reglas de avisos</span>
     <h1>Quién falta</h1>
     <p class="subtitulo">A estas personas todavía no se les puede escribir por WhatsApp.</p>
   </div>
@@ -20,5 +20,5 @@
     </tr>{% empty %}<tr><td colspan="5">Todos pueden recibir mensajes.</td></tr>{% endfor %}</tbody>
   </table>
 </section>
-<p><a href="{% url 'mensajes:avisos' %}">Volver a avisos automáticos</a></p>
+<p><a href="{% url 'mensajes:avisos' %}">Volver a las reglas de avisos</a></p>
 {% endblock %}

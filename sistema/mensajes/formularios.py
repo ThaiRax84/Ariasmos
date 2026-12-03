@@ -7,30 +7,69 @@ from . import gestion_avisos, variables
 from .models import Aviso, PlantillaMensaje
 
 
-class FormularioPlantilla(forms.Form):
-    nombre = forms.CharField(
-        label="Cómo la reconocerás", max_length=variables.LARGO_MAXIMO_NOMBRE
-    )
-    texto = forms.CharField(
-        label="Texto del mensaje",
-        max_length=variables.LARGO_MAXIMO_TEXTO,
-        widget=forms.Textarea(attrs={"rows": 5}),
-    )
+class FormularioPreparar(forms.Form):
+    RECIBO = "recibo"
+    AVISO = "aviso"
+
+    tipo = forms.ChoiceField(choices=[(RECIBO, RECIBO), (AVISO, AVISO)])
+    recibo = forms.IntegerField(required=False, min_value=1)
+    aviso = forms.IntegerField(required=False, min_value=1)
+    cargo = forms.IntegerField(required=False, min_value=1)
+
+    def clean(self):
+        datos = super().clean()
+        pedidos = (
+            ("recibo",) if datos.get("tipo") == self.RECIBO else ("aviso", "cargo")
+        )
+        if datos.get("tipo") and not all(datos.get(campo) for campo in pedidos):
+            raise forms.ValidationError("Falta indicar qué mensaje preparar.")
+        return datos
 
 
-class FormularioTope(forms.Form):
-    tope = forms.IntegerField(
-        label="Tope de mensajes al mes", min_value=1, max_value=1_000_000
-    )
+class FormularioPanel(forms.Form):
+    modo = forms.ChoiceField(choices=[("app", "Aplicación de WhatsApp"), ("web", "Navegador (WhatsApp Web)")], widget=forms.RadioSelect)
+    quitar = forms.CharField(required=False, max_length=40)
+
+    def __init__(self, *args, plantillas, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.plantillas = plantillas
+        for plantilla in plantillas:
+            self.fields[f"texto_{plantilla.clave}"] = forms.CharField(
+                label=plantilla.nombre,
+                required=False,
+                max_length=variables.LARGO_MAXIMO_TEXTO,
+                widget=forms.Textarea(attrs={"rows": 3, "placeholder": "Sin texto"}),
+                initial=plantilla.texto,
+            )
+            self.fields[f"imagen_{plantilla.clave}"] = forms.FileField(
+                label="Subir imagen", required=False
+            )
+
+    def cambios(self):
+        quitar = self.cleaned_data["quitar"]
+        return [
+            (
+                p,
+                self.cleaned_data[f"texto_{p.clave}"],
+                self.cleaned_data[f"imagen_{p.clave}"],
+                p.clave == quitar,
+            )
+            for p in self.plantillas
+        ]
 
 
 class FormularioAviso(forms.Form):
-    momento = forms.ChoiceField(label="¿Cuándo se manda?", choices=Aviso.MOMENTOS)
+    momento = forms.ChoiceField(
+        label="¿Cuándo se manda?",
+        choices=[m for m in Aviso.MOMENTOS if m[0] != Aviso.PAGO],
+    )
     dias = forms.IntegerField(
         label="Días (de atraso o que faltan)", min_value=1, required=False
     )
     plantilla = forms.ModelChoiceField(
-        label="¿Qué mensaje?", queryset=PlantillaMensaje.objects.all(), empty_label=None
+        label="¿Qué mensaje?",
+        queryset=PlantillaMensaje.objects.defer("imagen"),
+        empty_label=None,
     )
     agrupaciones = forms.ModelMultipleChoiceField(
         queryset=Agrupacion.objects.filter(activa=True),
@@ -42,15 +81,7 @@ class FormularioAviso(forms.Form):
         super().__init__(*args, **kwargs)
         self.aviso = aviso
         self.fields["agrupaciones"].label = f"¿A qué {vocabulario()['agrupaciones_min']}? Si no marcas ninguna, a todos"
-        if aviso is None:
-            if Aviso.objects.filter(momento=Aviso.PAGO).exists():
-                self.fields["momento"].choices = [
-                    m for m in Aviso.MOMENTOS if m[0] != Aviso.PAGO
-                ]
-        elif aviso.momento == Aviso.PAGO:
-            for campo in ("momento", "dias", "agrupaciones"):
-                del self.fields[campo]
-        else:
+        if aviso is not None:
             del self.fields["momento"]
             self.initial = {
                 "dias": aviso.dias,
@@ -71,14 +102,6 @@ class FormularioAviso(forms.Form):
 
 
 class FormularioLimites(forms.Form):
-    inicio = forms.TimeField(
-        label="Desde las",
-        widget=forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
-    )
-    fin = forms.TimeField(
-        label="Hasta las",
-        widget=forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
-    )
     maximo = forms.IntegerField(
         label="Máximo de avisos por persona en una semana", min_value=1, max_value=14
     )
@@ -88,12 +111,6 @@ class FormularioLimites(forms.Form):
         required=False,
         widget=forms.CheckboxSelectMultiple,
     )
-
-    def clean(self):
-        datos = super().clean()
-        if {"inicio", "fin"} <= datos.keys() and datos["inicio"] >= datos["fin"]:
-            self.add_error("fin", "La hora final debe ser después de la inicial.")
-        return datos
 
     def clean_dias_sin_envio(self):
         return [int(d) for d in self.cleaned_data["dias_sin_envio"]]

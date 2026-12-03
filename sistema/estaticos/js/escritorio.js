@@ -4,6 +4,7 @@
   var AGENTE_PRINCIPAL = /\bAriasmos\/\d+\.\d+\.\d+ principal\b/;
   var pendientes = {};
   var contador = 0;
+  var escuchando = false;
 
   function puedeIr(direccion) {
     var navegacion = window.navigation;
@@ -68,6 +69,10 @@
   }
 
   function pedir(mensaje, alResponder) {
+    if (!escuchando) {
+      window.chrome.webview.addEventListener("message", recibir);
+      escuchando = true;
+    }
     contador += 1;
     var id = "c" + contador + Math.floor(Math.random() * 2176782336).toString(36);
     mensaje.id = id;
@@ -136,9 +141,18 @@
     var campos = document.querySelectorAll("input[data-carpeta]");
     if (!campos.length) { return; }
     var principal = enPrincipal();
-    if (principal) { window.chrome.webview.addEventListener("message", recibir); }
     Array.prototype.forEach.call(campos, function (campo) { prepararCarpeta(campo, principal); });
   }
+
+  function abrirWhatsapp(direccion, alResponder) {
+    pedir({ tipo: "abrir_whatsapp", url: direccion }, function (respuesta) { alResponder(respuesta.ok === true); });
+  }
+
+  function copiarImagen(datos, alResponder) {
+    pedir({ tipo: "copiar_imagen", datos: datos }, function (respuesta) { alResponder(respuesta.ok === true); });
+  }
+
+  window.Ariasmos = Object.freeze({ enPrincipal: enPrincipal, abrirWhatsapp: abrirWhatsapp, copiarImagen: copiarImagen });
 
   document.addEventListener("DOMContentLoaded", function () {
     prepararNavegacion();

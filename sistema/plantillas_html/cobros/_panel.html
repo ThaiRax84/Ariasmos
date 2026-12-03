@@ -9,6 +9,7 @@
   <h2>{% if hecho.pago.medio == "banco" %}Transferencia recibida y aplicada{% else %}Pago registrado{% endif %}</h2>
   <span class="cifra-importe grande">{{ hecho.pago.importe|cifra }}</span>
   <p class="ayuda">Recibo {{ hecho }} · {{ hecho.pago.get_medio_display|capfirst }}{% if cambio_entregado %} · Cambio entregado {{ cambio_entregado|dinero }}{% endif %}</p>
+  {% include "cobros/_whatsapp.html" with recibo=hecho %}
   <div class="acciones columna">
     <a class="boton grande ancho" href="{% url 'cobros:recibo' hecho.pk %}" data-sin-panel>Ver e imprimir el recibo</a>
     <button class="boton secundario ancho" type="button" data-accion="siguiente" hidden>Siguiente cobro</button>

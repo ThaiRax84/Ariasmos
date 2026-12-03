@@ -33,9 +33,9 @@ def test_botones_atras_y_adelante_en_la_barra(personas):
     assert ".flecha:disabled" in hoja and "border-radius: 999px" in hoja and ".flecha:focus-visible" in hoja
 
 
-def test_el_puente_solo_manda_dos_mensajes():
+def test_el_puente_solo_manda_cuatro_mensajes():
     codigo = (ESTATICOS / "js" / "escritorio.js").read_text(encoding="utf-8")
-    assert set(re.findall(r'tipo: "([a-z_]+)"', codigo)) == {"elegir_carpeta", "dar_permiso"}
+    assert set(re.findall(r'tipo: "([a-z_]+)"', codigo)) == {"elegir_carpeta", "dar_permiso", "abrir_whatsapp", "copiar_imagen"}
     assert codigo.count("postMessage(") == 1 and "eval(" not in codigo and "innerHTML" not in codigo
     assert "Ariasmos\\/\\d+\\.\\d+\\.\\d+ principal" in codigo
 

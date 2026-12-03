@@ -26,6 +26,7 @@ def foto_contacto(contacto):
         "Relación": str(contacto.relacion) if contacto.relacion_id else None,
         "Contacto principal": "Sí" if contacto.principal else "No",
         "Aceptó mensajes por WhatsApp": "Sí" if contacto.acepta_whatsapp else "No",
+        "Ya no quiere mensajes": "Sí" if contacto.baja_whatsapp else "No",
     }
     for campo in CampoContacto.objects.all():
         valor = contacto.valor(campo)
@@ -94,6 +95,7 @@ def guardar_contacto(usuario, titular, datos, contacto=None, principal=None, req
         contacto.valores = datos.get("valores", {})
         contacto.principal = principal
         contacto.acepta_whatsapp = datos.get("acepta_whatsapp", contacto.acepta_whatsapp)
+        contacto.baja_whatsapp = datos.get("baja_whatsapp", contacto.baja_whatsapp)
         contacto.save()
         cambios = diferencias(antes, foto_contacto(contacto))
         if nuevo or cambios:

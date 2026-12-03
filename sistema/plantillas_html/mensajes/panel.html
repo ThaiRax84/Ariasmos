@@ -1,50 +1,45 @@
 {% extends "base.html" %}
 {% block titulo %}Mensajes por WhatsApp{% endblock %}
 {% block contenido %}
-<div class="encabezado">
+<div class="encabezado con-insignia">
+  <span class="insignia" aria-hidden="true">{% include "comun/_icono.html" with nombre="wa" %}</span>
   <div class="encabezado-texto">
     <span class="antetitulo">Configuración</span>
     <h1>Mensajes por WhatsApp</h1>
-    <p class="subtitulo">Escribe los mensajes una vez. Ariasmos pone el nombre, el importe y la fecha de cada persona.</p>
+    <p class="subtitulo">Salen del WhatsApp de esta computadora, con tu número de siempre.</p>
   </div>
+  <div class="encabezado-lado"><a class="boton secundario" href="{% url 'mensajes:avisos' %}">Reglas de avisos</a></div>
 </div>
-{% if not estado.disponible %}
-<section class="panel calma">
-  <h2>WhatsApp todavía no está disponible</h2>
-  <p>Los mensajes salen por Ariasmos Central. Este equipo todavía no está conectado a Central, por eso no se pueden mandar mensajes. Pide a quien te dio el programa que termine la activación; mientras tanto todo lo demás funciona igual.</p>
-</section>
-{% elif not estado.conectado %}
-<div class="rejilla">
+<form method="post" enctype="multipart/form-data" class="pila" novalidate>
+  {% csrf_token %}
+  {% if formulario.non_field_errors %}<div class="errores" role="alert">{% for e in formulario.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+  {% for e in formulario.modo.errors %}<div class="errores" role="alert"><p>{{ e }}</p></div>{% endfor %}
   <section class="panel">
-    <h2>Conecta el WhatsApp de tu negocio</h2>
-    <p>La conexión la hace Ariasmos por ti. Pide que conecten el número de tu negocio y, cuando esté listo, aquí verás tu número y podrás escribir tus mensajes.</p>
+    <fieldset class="opciones-wa">
+      <legend class="con-ayuda"><h2>WhatsApp en esta computadora</h2>{% include "comun/_ayuda.html" with titulo="WhatsApp en esta computadora" texto="Abre WhatsApp aquí una vez y vincula tu celular. Después ya no se pide." %}</legend>
+      {% for opcion in formulario.modo %}<label class="opcion-wa" for="{{ opcion.id_for_label }}">{{ opcion.tag }}<span>{{ opcion.choice_label }}</span></label>{% endfor %}
+    </fieldset>
   </section>
-</div>
-{% else %}
-<div class="cifras">
-  <div class="cifra"><span class="etiqueta">Número conectado</span><span class="cifra-importe media">terminado en {{ estado.numero_final }}</span><span class="estado bien">Conectado</span></div>
-  <div class="cifra"><span class="etiqueta">Enviados este mes</span><span class="cifra-importe media">{{ estado.enviados_mes }} mensajes</span></div>
-  <div class="cifra"><span class="etiqueta">Países a los que se manda</span><span class="cifra-importe media">{% for pais in estado.paises %}+{{ pais }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>
-  <div class="cifra">
-    <span class="etiqueta">Tope al mes</span><span class="cifra-importe media">{{ estado.tope }} mensajes</span>
-    <form method="post" action="{% url 'mensajes:tope' %}" class="atajos">{% csrf_token %}
-      <label class="ayuda" for="tope-nuevo">Nuevo tope (hasta {{ estado.tope_maximo }})</label>
-      <input id="tope-nuevo" type="number" name="tope" min="1" max="{{ estado.tope_maximo }}" value="{{ estado.tope }}" required>
-      <button class="boton chico secundario" type="submit">Cambiar tope</button>
-    </form>
-  </div>
-</div>
-{% endif %}
-<section class="panel">
-  <div class="encabezado"><h2>Mensajes</h2><div class="encabezado-lado"><a class="boton secundario" href="{% url 'mensajes:avisos' %}">Avisos automáticos</a> <a class="boton secundario" href="{% url 'mensajes:plantilla_nueva' %}">Escribir un mensaje nuevo</a></div></div>
-  <table class="tabla">
-    <thead><tr><th>Mensaje</th><th>Texto</th><th>Estado</th><th></th></tr></thead>
-    <tbody>{% for p, texto in plantillas %}<tr>
-      <td class="fuerte">{{ p.nombre }}</td>
-      <td>{{ texto }}</td>
-      <td><span class="estado {{ p.estado }}">{{ p.get_estado_display }}</span>{% if p.motivo %}<br><small class="ayuda">{{ p.motivo }}</small>{% endif %}</td>
-      <td><a href="{% url 'mensajes:plantilla' p.clave %}">Editar</a></td>
-    </tr>{% empty %}<tr><td colspan="4">Todavía no hay mensajes escritos.</td></tr>{% endfor %}</tbody>
-  </table>
-</section>
+  <section class="panel">
+    <div class="con-ayuda"><h2>Mensajes</h2>{% include "comun/_ayuda.html" with titulo="los corchetes" texto="Cada mensaje lleva texto, imagen o los dos. [nombre], [fecha] y lo demás entre corchetes se cambia solo por los datos de cada persona." %}</div>
+    {% for fila in filas %}
+    <div class="mensaje-wa">
+      <div class="mensaje-wa-imagen">
+        {% if fila.es_recibo %}<div class="vacia">{% include "comun/_icono.html" with nombre="imagen" %}<span>El recibo</span></div>
+        {% elif fila.miniatura %}<img src="{{ fila.miniatura }}" alt="Imagen de «{{ fila.plantilla.nombre }}»" width="112" height="64">
+        <button class="boton chico secundario" type="submit" name="quitar" value="{{ fila.plantilla.clave }}" formnovalidate>Quitar</button>
+        {% else %}<span class="vacia">{% include "comun/_icono.html" with nombre="imagen" %}<span>Sin imagen</span></span>{% endif %}
+        {% if not fila.es_recibo %}<input type="file" name="{{ fila.subir.html_name }}" id="{{ fila.subir.id_for_label }}" accept="image/png,image/jpeg" aria-label="Subir imagen de «{{ fila.plantilla.nombre }}»">{% endif %}
+      </div>
+      <div class="mensaje-wa-texto">
+        <label for="{{ fila.texto.id_for_label }}">{{ fila.plantilla.nombre }}</label>
+        {{ fila.texto }}
+        {% for e in fila.texto.errors %}<p class="error">{{ e }}</p>{% endfor %}
+        {% for e in fila.subir.errors %}<p class="error">{{ e }}</p>{% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+  <div class="acciones"><button class="boton grande" type="submit">Guardar</button></div>
+</form>
 {% endblock %}
