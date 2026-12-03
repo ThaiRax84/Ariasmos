@@ -25,6 +25,7 @@ from cuentas.decoradores import exigir_ingresos_o_propio, requiere_permiso
 from configuracion.moneda import formatear
 from mensajes import servicios as mensajes
 from rezagos import servicios as rezagos
+from rezagos.acciones import SIN_CREDITO_CARGO
 from solicitudes import motor
 from tarifas import servicios as tarifas
 from titulares import contactos
@@ -403,7 +404,7 @@ def cargo_manual(request, pk):
         unitario = datos.get("importe_unitario") or precio
         error_cantidad = tarifas.error_cargo(concepto, titular, datos["cantidad"])
         if not parametro("se_da_credito"):
-            formulario.add_error(None, "Este negocio no da crédito: no se pueden agregar cargos a cuenta.")
+            formulario.add_error(None, SIN_CREDITO_CARGO)
         elif error_cantidad:
             formulario.add_error("cantidad", error_cantidad)
         elif unitario != precio and not request.user.tiene_permiso_de_rol("aplicar_ajustes"):
