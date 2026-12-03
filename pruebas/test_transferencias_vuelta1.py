@@ -1,8 +1,13 @@
+import json
+
 import pytest
 
 from banco import conciliacion
 from banco.models import MovimientoBancario, ReglaPagador
 from cobros.models import Cargo, ConceptoCobro, Pago
+from configuracion import plantillas
+from rezagos import servicios as rezagos
+from rezagos.models import LimiteAdeudo
 from solicitudes import motor
 from solicitudes.models import Solicitud
 from transferencias import agenda, cep, presentacion, servicios
@@ -81,3 +86,16 @@ def test_lo_que_conciliacion_resuelve_actualiza_el_comprobante(escuela):
     assert elegido.estado == "aplicado" and elegido.titular == ana and elegido.resuelto_por == personas["sup"]
     assert descartado.estado == "devuelto" and "No era un pago" in descartado.motivo
     assert not any(fila["elegir"] for fila in presentacion.filas_para(personas["sup"]))
+
+
+def test_la_plantilla_exportada_conserva_el_limite_y_una_sin_credito_no_lo_borra(personas):
+    rezagos.guardar_credito({"da_credito": True, "limite_importe": 150000, "limite_dias": 30, "lista_dia": 3})
+    exportada = plantillas.a_json(plantillas.exportar())
+    assert '"limite_monto": 150000' in exportada
+    rezagos.guardar_credito({"da_credito": True, "limite_importe": 0, "limite_dias": 0, "lista_dia": 3})
+    plantillas.cargar_datos(json.loads(exportada), "prueba")
+    assert rezagos.credito_actual()["limite_importe"] == 150000 and rezagos.credito_actual()["limite_dias"] == 30
+    sin_clave = json.loads(exportada)
+    sin_clave["credito"] = {"da_credito": True}
+    plantillas.cargar_datos(sin_clave, "prueba")
+    assert LimiteAdeudo.actual().importe_maximo == 150000 and rezagos.credito_actual()["limite_dias"] == 30

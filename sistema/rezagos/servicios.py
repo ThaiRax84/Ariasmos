@@ -86,7 +86,8 @@ def credito_actual():
 
 
 def exportar_credito():
-    return {clave: valor for clave, valor in credito_actual().items() if clave != "limite_importe"}
+    actual = credito_actual()
+    return {"da_credito": actual["da_credito"], "limite_monto": actual["limite_importe"], "limite_dias": actual["limite_dias"], "lista_dia": actual["lista_dia"]}
 
 
 def foto_excepcion(excepcion):

@@ -42,7 +42,7 @@ TOPES_CAJA = {
     "maximo_retiros_periodo": 10000,
     "dias_retiro_sin_revisar": 365,
 }
-TOPES_CREDITO = {"limite_importe": 10 ** 12, "limite_dias": 3650, "lista_dia": 7}
+TOPES_CREDITO = {"limite_monto": 10 ** 12, "limite_dias": 3650, "lista_dia": 7}
 LOGICOS_INVENTARIO = ("modulo_inventario", "devoluciones_inventario")
 DIAS_INVENTARIO = {"dias_devolucion": 365, "dias_conteo_sin_aprobar": 60}
 TIPOS_CORTE = ("diario", "mayor", "cobranza")
@@ -227,7 +227,7 @@ def _credito(valor, ruta):
         credito["da_credito"] = _logico(valor["da_credito"], f"{ruta}.da_credito")
     for clave, maximo in TOPES_CREDITO.items():
         if clave in valor:
-            credito[clave] = _entero(valor[clave], f"{ruta}.{clave}", 0, maximo)
+            credito["limite_importe" if clave == "limite_monto" else clave] = _entero(valor[clave], f"{ruta}.{clave}", 0, maximo)
     return credito
 
 
