@@ -44,7 +44,7 @@ def _demas(permisos, voc):
         ("Topes del banco", "conciliacion:topes", "configurar_topes_banco" in permisos and not _ve_cola_del_banco(permisos), ("/banco/topes/",), ()),
         ("Transferencias", "transferencias:lista", "registrar_transferencias" in permisos, ("/transferencias/",), ()),
         ("Configuración", "configuracion:indice", "administrar_configuracion" in permisos, ("/configuracion/", "/actualizaciones/"), ()),
-        ("Recordatorios", "mensajes:recordatorios", "enviar_whatsapp" in permisos, ("/mensajes/recordatorios/",), ()),
+        ("Recordatorios", "mensajes:recordatorios", "enviar_whatsapp" in permisos and "ver_titulares" in permisos, ("/mensajes/recordatorios/",), ()),
         ("Mensajes", "mensajes:panel", "administrar_mensajes" in permisos, ("/mensajes/",), ("/mensajes/recordatorios/",)),
         ("Respaldos", "respaldos:panel", "administrar_respaldos" in permisos, ("/respaldos/",), ()),
         ("Auditoría", "auditoria:lista", "ver_auditoria" in permisos, ("/auditoria/",), ()),

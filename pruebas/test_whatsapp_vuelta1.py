@@ -232,3 +232,17 @@ def test_confirmar_marca_enviado_aunque_el_cargo_se_haya_pagado(sin_dias_vedados
     cliente(personas["op"]).post(reverse("mensajes:confirmar", args=[envio.pk]))
     envio.refresh_from_db()
     assert envio.estado == Envio.ENVIADO
+
+
+@pytest.mark.django_db
+def test_el_menu_ofrece_recordatorios_solo_con_enviar_y_ver_titulares():
+    from configuracion.contexto import menu
+    from configuracion.models import vocabulario
+
+    def textos(*permisos):
+        resultado = menu(set(permisos), vocabulario(), False, "/")
+        return {e["texto"] for e in resultado["visibles"] + resultado["mas"]}
+
+    assert "Recordatorios" in textos("enviar_whatsapp", "ver_titulares")
+    assert "Recordatorios" not in textos("enviar_whatsapp")
+    assert "Recordatorios" not in textos("ver_titulares")
