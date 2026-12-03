@@ -43,7 +43,7 @@ def test_p1_sin_certeza_de_la_cuenta_el_comprobante_queda_por_revisar_sin_pago(e
     personas, ana, *_ = escuela
     CuentaBancaria.objects.create(banco=Banco.objects.get(clave="014"), clabe=CLABE, beneficiario="Copia", contacto_dudas="5512345678")
     c = comprobante(escuela, "MBAN0100261201402", de(ana))
-    assert c.estado == "por_revisar" and "a qué cuenta del negocio llegó" in c.motivo
+    assert c.estado == "por_revisar" and "a qué cuenta del negocio llegó" in c.motivo and c.motivo.endswith("Cobrar · Transferencias.")
     assert c.movimiento is None and pagos() == 0 and not MovimientoBancario.objects.exists()
 
 
@@ -73,12 +73,11 @@ def comparaciones_de_las_filas(monkeypatch, cuenta, ana, otros, total, filas):
     llamadas = []
     real = grupos._se_parece
     monkeypatch.setattr(grupos, "_se_parece", lambda *args: llamadas.append(1) or real(*args))
-    via = grupos.via_de(Importacion.CARPETA, Importacion.ARCHIVO)
     inicio = time.monotonic()
     candidatos = grupos.cargar(cuenta.pk, [fila(dia, f"COLEGIATURA {ana.matricula}") for _ in range(2)])
     for _ in range(filas):
         propio = conciliacion._provisional(cuenta, fila(dia, f"COLEGIATURA {ana.matricula}", cuenta_pagador="9" * 18))
-        assert conciliacion.puede_aplicarse_solo(propio, ana, candidatos, via)
+        assert not conciliacion.puede_aplicarse_solo(propio, ana, candidatos)
     return time.monotonic() - inicio, len(llamadas)
 
 
@@ -111,18 +110,20 @@ def test_p3_con_mas_de_32766_grupos_candidatos_cargar_no_falla(escuela):
     assert len(candidatos.de_las_claves("abono", IMPORTE, dia, grupos._claves_de_titular(ana))) == 33003
 
 
-def test_p4_csv_diarios_sin_comprobante_se_aplican_los_pagos_de_otro_dia(escuela):
+def test_p4_csv_diarios_y_el_hermano_en_otro_archivo_quedan_detenidos_y_se_aplican_con_es_otro_pago(escuela):
     personas, ana, *_ = escuela
     dia = timezone.localdate()
-    csv(personas["sup"], fila(dia, de(ana)))
+    primero = unico(csv(personas["sup"], fila(dia, de(ana))))
     siguiente = unico(csv(personas["sup"], fila(dia + timedelta(days=1), de(ana))))
-    assert siguiente.estado == MovimientoBancario.APLICADO and pagos() == 2
+    assert siguiente.estado == MovimientoBancario.POR_IDENTIFICAR and siguiente.parecido_a == primero and pagos() == 1
     familia = Familia.objects.create(nombre="Hermanos")
     lola = titular_activo(personas["op"], personas["sup"], "Lola", familia)
     mica = titular_activo(personas["op"], personas["sup"], "Mica", familia)
-    csv(personas["sup"], fila(dia, de(lola)))
-    del_hermano = unico(csv(personas["sup"], fila(dia + timedelta(days=2), de(mica))))
-    assert del_hermano.estado == MovimientoBancario.APLICADO and pagos() == 4
+    del_hermano = unico(csv(personas["sup"], fila(dia + timedelta(days=60), de(lola))))
+    del_otro = unico(csv(personas["sup"], fila(dia + timedelta(days=62), de(mica))))
+    assert del_otro.estado == MovimientoBancario.POR_IDENTIFICAR and del_otro.parecido_a == del_hermano
+    conciliacion.confirmar(siguiente, ana, personas["sup"], es_otro_pago=True)
+    assert pagos() == 3
 
 
 def test_p4_el_mismo_archivo_otra_vez_con_otras_columnas_el_mismo_dia_sigue_deteniendose(escuela):
@@ -153,3 +154,61 @@ def test_p5_el_rastreo_del_comprobante_manda_aunque_la_fila_gemela_del_csv_coinc
     del_pdf = unico(pdf(personas["sup"], fila(dia, de(ana), rastreo="MBAN0100261201404")))
     assert del_pdf.estado == MovimientoBancario.MISMO and del_pdf.mismo_que == c.movimiento and not del_pdf.posible_duplicado
     assert pagos() == 1
+
+
+def reimportar(cuenta, tipo, *filas, usuario):
+    if tipo == "pdf":
+        return conciliacion.importar(cuenta, [{**f, "clase": "spei"} for f in filas], Importacion.ESTADO_PDF, "estado.pdf", "0" * 64, usuario, {"periodo_inicio": None, "periodo_fin": None})
+    return conciliacion.importar(cuenta, list(filas), Importacion.ARCHIVO, "movs.csv", "0" * 64, usuario, origen=Importacion.MANUAL, retener_excedente=False)
+
+
+def gemela(original, desactivar):
+    if desactivar:
+        CuentaBancaria.objects.filter(pk=original.pk).update(activa=False, principal=False)
+    return CuentaBancaria.objects.create(
+        banco=original.banco, clabe=original.clabe, beneficiario="Re-creada", contacto_dudas="5512345678", principal=desactivar, activa=True,
+    )
+
+
+@pytest.mark.parametrize("desactivar", [True, False])
+@pytest.mark.parametrize("tipo", ["pdf", "csv"])
+def test_s1_con_la_misma_clabe_en_otra_cuenta_el_estado_de_cuenta_ve_el_grupo_del_comprobante(escuela, tipo, desactivar):
+    personas, ana, *_ = escuela
+    c = comprobante(escuela, "MBAN0100261201405", de(ana))
+    assert c.estado == "aplicado"
+    nueva = gemela(c.movimiento.cuenta, desactivar)
+    movimiento = unico(reimportar(nueva, tipo, fila(c.movimiento.fecha, de(ana), rastreo="MBAN0100261201405" if tipo == "pdf" else ""), usuario=personas["sup"]))
+    assert movimiento.estado in (MovimientoBancario.MISMO, MovimientoBancario.POR_IDENTIFICAR) and pagos() == 1
+
+
+def test_s1_alta_y_edicion_rechazan_una_clabe_que_ya_tiene_otra_cuenta_activa_o_no(personas):
+    from banco.formularios import FormularioCuenta
+    from banco.servicios import ErrorCuenta, guardar_cuenta
+
+    original = cuenta_principal()
+    CuentaBancaria.objects.filter(pk=original.pk).update(activa=False, principal=False)
+    datos = {"tipo": "clabe", "clabe": CLABE, "beneficiario": "Otra", "referencia_en": "ambos", "contacto_dudas": "5512345678", "activa": "on"}
+    formulario = FormularioCuenta(datos)
+    assert not formulario.is_valid() and "Reactívala en vez de crear otra." in formulario.errors["clabe"][0] and "Esa CLABE ya está en la cuenta «" in formulario.errors["clabe"][0]
+    sana = FormularioCuenta({**datos, "clabe": "014180655501234568"}, cuenta=original)
+    assert sana.is_valid()
+    formulario.cleaned_data = {**datos, "referencia_en": "ambos"}
+    with pytest.raises(ErrorCuenta, match="Reactívala"):
+        guardar_cuenta(formulario, personas["dir"])
+
+
+def test_s3_el_mismo_rastreo_en_otra_importacion_de_la_misma_via_queda_como_posible_duplicado(escuela):
+    personas, ana, *_ = escuela
+    dia = timezone.localdate()
+    primero = unico(csv(personas["sup"], fila(dia, de(ana), rastreo="MBAN0100261201406")))
+    segundo = unico(csv(personas["sup"], fila(dia, de(ana), rastreo="MBAN0100261201406")))
+    assert segundo.estado == MovimientoBancario.POR_IDENTIFICAR and segundo.posible_duplicado and segundo.parecido_a == primero and pagos() == 1
+
+
+@pytest.mark.parametrize("dias", [1, 2])
+def test_s2_el_mismo_csv_con_fecha_valor_otro_dia_no_paga_dos_veces(escuela, dias):
+    personas, ana, *_ = escuela
+    dia = timezone.localdate()
+    primero = unico(csv(personas["sup"], fila(dia, de(ana))))
+    segundo = unico(csv(personas["sup"], fila(dia + timedelta(days=dias), de(ana))))
+    assert segundo.estado == MovimientoBancario.POR_IDENTIFICAR and segundo.parecido_a == primero and pagos() == 1
