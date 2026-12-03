@@ -24,6 +24,10 @@ Las llaves de prueba se generan al vuelo; no hay secretos ni datos reales.
 - `configurador/test_configurador.py` (`test_cambiar_a_no_borra_las_tarifas_guardadas`): al pasar a «no uso grupos» ahora se exige que el primer envío no borre ningún precio y que solo con `confirmar_borrado=1` se borren. Motivo: el aviso antes de borrar precios (contrato 18b, secciones 5 y 8). La prueba quedó más estricta.
 - `fase13/test_ver_ingresos.py` (`test_7_…`): la comparación de permisos se hace solo sobre los permisos que existían antes de la fase 13 (leídos del estado de las migraciones) más `ver_ingresos`. Motivo: cada fase que agrega permisos (18b: `registrar_transferencias`) rompía la igualdad exacta sin que cambiara nada de `ver_ingresos`. Sigue exigiendo que ningún permiso de entonces se pierda ni se gane.
 
+- 3 dic 2026, fase 18b, vuelta 3 (sección 12-bis). Lo ordenó el arquitecto.
+- `transferencias_vias/test_vias.py` (`test_v5_…_dias_despues`): con el mismo texto y fecha D+1 o D+3 la fila del estado de cuenta ya no se espera ligada: se espera detenida, con `parecido_a` = la raíz, y un solo pago. D+4 no cambia. Motivo: ligar en silencio con fecha distinta puede esconder un segundo pago real; solo se liga con certeza (rastreo igual, o misma fecha y mismo texto).
+- En V1, V2, V4, V6, V8 y V9 la regla B exige además el motivo de `texto_parecido` en el movimiento; en V8 `parecido_a` es la raíz más antigua; en V4 la decisión de la persona va por la ruta `conciliacion:confirmar` con `es_otro_pago=si`. El importe de las pruebas pasa a $1,000.00 (el adeudo de un alumno nuevo) para que la carpeta no retenga por excedente.
+
 ## Fase 18b (transferencias)
 
 Pruebas de ataque escritas contra `contrato-18b-transferencias.md` (sección 6, con los ajustes de la sección 7: solo recepción, sin `transferencias_whatsapp`), en `transferencias/test_transferencias.py`, una por ataque:
@@ -42,3 +46,26 @@ Pruebas de ataque escritas contra `contrato-18b-transferencias.md` (sección 6, 
 `cep.consultar` siempre se sustituye (`cep_falso`) y `threading.Timer` también: ninguna prueba sale a Internet ni espera.
 
     python -m pytest -q selladas/transferencias
+
+## Fase 18b, vuelta 3 (una transferencia, un solo registro)
+
+Pruebas de ataque escritas contra las secciones 12 y 12-bis del contrato antes de construir, en `transferencias_vias/test_vias.py`, una (o un grupo parametrizado) por caso:
+
+- V1 y V2: comprobante → PDF → CSV y PDF → comprobante → CSV, con el CSV de texto igual (se liga al grupo) y distinto (queda por identificar con `parecido_a` = raíz): un solo pago.
+- V3: CSV → PDF → comprobante tardío; si queda retenido se libera: un solo pago y el comprobante ligado al grupo.
+- V4: `liberar` un retenido cuyo gemelo ya se aplicó, en los dos sentidos: no paga otra vez.
+- V5: comprobante del día D y CSV de D+1 y D+3 (se detiene, aun con el mismo texto) y D+4 (se aplica); ventana de fábrica 3 y leída de `dias_tolerancia_transferencia`.
+- V6: pendiente sugerido (retenido) o propuesto a un hermano y comprobante del otro: nada se aplica solo, ni al liberar.
+- V7: familias distintas, mismo importe y día: los dos se aplican.
+- V8: dos transferencias de la misma familia con rastreos distintos: las dos se aplican; las filas del CSV sin rastreo quedan para revisar.
+- V9: ligar a mano contra un movimiento «no es cobro» se rechaza; contra una raíz con el pago cancelado o un grupo confirmado por el PDF se permite.
+- V10: mismo rastreo con otro importe, en los dos sentidos: posible duplicado sin pago.
+- V11: el mismo CSV en otra importación (con columna de descripción, carpeta contra manual y al revés): no hay segundo pago.
+- V12: raíz con el pago cancelado (conserva la sugerencia) y luego el CSV: no se aplica solo.
+- V13: misma cuenta del pagador que el CSV atribuiría a otra familia (por matrícula o por regla de pagador): no se aplica solo.
+- V14: aplicar a mano con parecido: sin `es_otro_pago=si` (ni desde la cola) no se aplica; con él sí.
+- V15: segundo pago real dos días después con el mismo texto: queda detenido y, con «es otro pago», la familia tiene dos pagos.
+
+`cep.consultar` y los temporizadores se sustituyen; las ayudas están en `transferencias_vias/ayudas.py`.
+
+    python -m pytest -q selladas/transferencias_vias -p no:randomly
