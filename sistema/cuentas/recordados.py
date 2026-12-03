@@ -49,7 +49,6 @@ def vigente(request, usuario):
         return None
     ahora = timezone.now()
     if recuerdo.vence <= ahora or recuerdo.creado + timedelta(days=dias) <= ahora:
-        recuerdo.delete()
         return None
     return recuerdo
 

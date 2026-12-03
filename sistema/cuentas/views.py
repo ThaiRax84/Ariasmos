@@ -86,6 +86,8 @@ def entrar(request):
                 registrar("inicio_sesion_fallido", objeto=usuario, datos={"motivo": "inactivo"}, request=request)
             elif (recuerdo := recordados.vigente(request, usuario)) is not None:
                 recordados.usar(recuerdo, request)
+                request.session.pop("pendiente_codigo", None)
+                request.session.pop("pendiente_codigo_en", None)
                 return _completar_inicio(request, usuario, con_reingreso=False)
             elif usuario.totp_confirmado:
                 request.session["pendiente_codigo"] = usuario.pk

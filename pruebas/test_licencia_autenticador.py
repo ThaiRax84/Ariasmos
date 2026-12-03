@@ -241,7 +241,7 @@ def test_equipo_recordado_salta_el_codigo_solo_en_su_usuario_y_su_equipo(jefa, r
     assert jefa.intentos_fallidos == 1
     EquipoRecordado.objects.update(vence=timezone.now() - timedelta(minutes=1))
     assert entrar_sin_saltar(equipo_con(c, valor), jefa)
-    assert not EquipoRecordado.objects.exists()
+    assert EquipoRecordado.objects.count() == 1
 
 
 def entrar_sin_saltar(c, usuario, galleta=None, contrasena=CONTRASENA):
@@ -324,6 +324,27 @@ def test_olvidar_equipos_pide_permiso_y_reingreso_y_cada_quien_olvida_los_suyos(
     assert EquipoRecordado.objects.filter(usuario=ajeno[0]).exists()
     assert cliente_web(admin).post(reverse("olvidar_equipos")).status_code == 302
     sin_recuerdos(*ajeno)
+
+
+def test_recuerdo_vencido_no_se_borra_al_consultarlo_y_se_renueva_al_recordar_de_nuevo(jefa):
+    c = cliente_web()
+    valor = entrar(c, jefa, recordar=True).cookies[recordados.COOKIE].value
+    EquipoRecordado.objects.update(vence=timezone.now() - timedelta(minutes=1))
+    assert entrar_sin_saltar(equipo_con(c, valor), jefa)
+    assert EquipoRecordado.objects.count() == 1
+    nuevo = entrar(equipo_con(c, None), jefa, recordar=True, desfase=1).cookies[recordados.COOKIE].value
+    assert EquipoRecordado.objects.count() == 1 and entra_sin_codigo(equipo_con(c, nuevo), jefa)
+
+
+def test_entrar_por_equipo_recordado_borra_el_paso_pendiente_del_codigo(jefa):
+    c = cliente_web()
+    valor = entrar(c, jefa, recordar=True).cookies[recordados.COOKIE].value
+    otro = equipo_con(c, None)
+    assert otro.post(reverse("entrar"), {"usuario": "jefa", "contrasena": CONTRASENA}).url == reverse("entrar_codigo")
+    assert "pendiente_codigo" in otro.session
+    otro.cookies[recordados.COOKIE] = valor
+    assert otro.post(reverse("entrar"), {"usuario": "jefa", "contrasena": CONTRASENA}).url == reverse("inicio")
+    assert "pendiente_codigo" not in otro.session and "pendiente_codigo_en" not in otro.session
 
 
 def test_toda_ruta_del_asistente_sin_licencia_redirige_directo_a_licencia(activador):
