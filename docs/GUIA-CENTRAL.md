@@ -48,13 +48,12 @@ Busca el negocio por su nombre (sin importar mayúsculas, o solo una parte si no
 ## Cambiar los datos de un negocio
 
 ```
-python manage.py manage "Infinite College" cupo 3
-python manage.py manage "Infinite College" nombre "Infinite Kids College"
-python manage.py manage "Infinite College" contacto "Dirección"
-python manage.py manage "Infinite College" plan base
+python manage.py manage "Infinite College" --cupo 3
+python manage.py manage "Infinite College" --nombre "Infinite Kids College" --contacto "Dirección"
+python manage.py manage "Infinite College" --plan base
 ```
 
-Busca el negocio igual que `peek`. `cupo` es cuántos equipos puede tener con licencia: no puede quedar por debajo de los que ya están en uso (cancela alguno primero). `nombre` no puede repetir el de otro negocio. El plan nuevo le llega al programa del cliente en su siguiente renovación. Cada cambio queda en la bitácora de Central con el valor de antes y el de después.
+Busca el negocio igual que `peek`. Las opciones son las mismas palabras que en `negocio_nuevo` (salvo `--cupo`, que allá se llama `--instalaciones`) y se pueden combinar: si una falla, no se cambia ninguna. `--cupo` es cuántos equipos puede tener con licencia: no puede quedar por debajo de los que ya están en uso (cancela alguno primero). `--nombre` no puede repetir el de otro negocio. El plan nuevo le llega al programa del cliente en su siguiente renovación. Cada cambio queda en la bitácora de Central con el valor de antes y el de después.
 
 ## Sacar un código de activación
 

@@ -1,38 +1,54 @@
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from emision import control, servicios
 
 from .peek import buscar, pago
 
+OPCIONES = {
+    "cupo": "Cuántos equipos puede tener con licencia",
+    "nombre": "Nombre nuevo del negocio",
+    "contacto": "Quién lo atiende",
+    "plan": "Plan del negocio",
+}
+
 
 class Command(BaseCommand):
-    help = "Cambia un dato de un negocio ya dado de alta: cupo, nombre, contacto o plan"
+    help = "Cambia datos de un negocio ya dado de alta: --cupo, --nombre, --contacto, --plan (uno o varios)"
 
     def add_arguments(self, parser):
         parser.add_argument(
             "negocio",
             help="Nombre del negocio (o parte de él), su identificador o last_id",
         )
-        parser.add_argument(
-            "campo", choices=tuple(servicios.CAMPOS_EDITABLES), help="Qué cambiar"
-        )
-        parser.add_argument("valor", help="El valor nuevo")
+        for campo, ayuda in OPCIONES.items():
+            parser.add_argument(f"--{campo}", help=ayuda)
 
     def handle(self, *args, **opciones):
+        cambios = {c: opciones[c] for c in OPCIONES if opciones[c] is not None}
+        if not cambios:
+            raise CommandError(
+                "Di qué cambiar: --cupo, --nombre, --contacto o --plan. Para solo ver, usa peek."
+            )
         negocio = buscar(opciones["negocio"])
-        campo = opciones["campo"]
         try:
-            antes, despues = servicios.editar_negocio(negocio, campo, opciones["valor"])
+            with transaction.atomic():
+                hechos = [
+                    (campo, *servicios.editar_negocio(negocio, campo, valor))
+                    for campo, valor in cambios.items()
+                ]
         except ValueError as error:
-            raise CommandError(str(error))
+            raise CommandError(f"{error} No se cambió nada.")
+        nombre_antes = negocio.nombre
         negocio.refresh_from_db()
         control.regenerar()
-        self.stdout.write(
-            f"Listo: {campo} de {negocio.nombre}: {antes or '(vacío)'} → {despues or '(vacío)'}."
-        )
-        if campo == "cupo":
+        for campo, antes, despues in hechos:
+            self.stdout.write(
+                f"Listo: {campo} de {nombre_antes}: {antes or '(vacío)'} → {despues or '(vacío)'}."
+            )
+        if "cupo" in cambios:
             self.stdout.write(f"Ahora: {pago(negocio)}")
-        if campo == "plan":
+        if "plan" in cambios:
             self.stdout.write(
                 "Su programa recibe el plan nuevo en su siguiente renovación."
             )
