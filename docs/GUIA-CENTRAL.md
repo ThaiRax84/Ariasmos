@@ -45,6 +45,17 @@ python manage.py peek "Infinite College" huella
 
 Busca el negocio por su nombre (sin importar mayúsculas, o solo una parte si no hay otro parecido), por su identificador o con `last_id`. Sin el segundo dato muestra todo: identificador, llave pública, último código (sacado de la base de Central) y si ya se usó o venció, pago, cupo y un renglón por equipo (`Nombre | huella | activada | en uso | renovó …`). Con `id`, `llave`, `licencia`, `pago` o `huella` muestra solo eso, listo para copiar. Si el nombre coincide con varios negocios, los lista y te pide el nombre completo. Con `todos` en lugar del nombre muestra lo mismo de todos los negocios: `peek todos huella` lista todos los equipos, uno por renglón; `peek todos pago` el pago de cada uno.
 
+## Cambiar los datos de un negocio
+
+```
+python manage.py manage "Infinite College" cupo 3
+python manage.py manage "Infinite College" nombre "Infinite Kids College"
+python manage.py manage "Infinite College" contacto "Dirección"
+python manage.py manage "Infinite College" plan base
+```
+
+Busca el negocio igual que `peek`. `cupo` es cuántos equipos puede tener con licencia: no puede quedar por debajo de los que ya están en uso (cancela alguno primero). `nombre` no puede repetir el de otro negocio. El plan nuevo le llega al programa del cliente en su siguiente renovación. Cada cambio queda en la bitácora de Central con el valor de antes y el de después.
+
 ## Sacar un código de activación
 
 ```

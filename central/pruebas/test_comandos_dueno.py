@@ -232,3 +232,75 @@ def test_peek_todos_con_cada_dato():
 
 def test_peek_todos_sin_negocios():
     assert correr("peek", "todos").strip() == "Todavía no hay negocios dados de alta."
+
+
+def test_manage_cambia_cupo_nombre_contacto_y_plan_y_lo_anota():
+    from emision.models import Bitacora
+
+    escuela = alta("Infinite College")
+    assert "equipos 0 de 3" in correr("manage", "Infinite College", "cupo", "3")
+    correr("manage", "infinite", "nombre", "Infinite Kids College")
+    correr("manage", "Infinite Kids College", "contacto", "Dirección")
+    assert "siguiente renovación" in correr(
+        "manage", str(escuela.pk), "plan", "completo"
+    )
+    escuela.refresh_from_db()
+    assert (
+        escuela.instalaciones_permitidas,
+        escuela.nombre,
+        escuela.contacto,
+        escuela.plan,
+    ) == (
+        3,
+        "Infinite Kids College",
+        "Dirección",
+        "completo",
+    )
+    assert (
+        Bitacora.objects.filter(accion="negocio_editado", negocio=escuela).count() == 4
+    )
+    assert "Infinite Kids College: [ID:" in Path(
+        settings.RUTA_LICENCIAS_EN_ALTA
+    ).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("campo", "valor", "mensaje"),
+    [
+        ("cupo", "0", "no puede quedar en 0"),
+        ("cupo", "tres", "número entero"),
+        ("nombre", "  ", "no puede quedar vacío"),
+        ("nombre", "gimnasio", "otro negocio con ese nombre"),
+        ("contacto", "x" * 201, "hasta 200"),
+    ],
+)
+def test_manage_rechaza_sin_cambiar_nada(campo, valor, mensaje):
+    escuela = alta("Infinite College")
+    alta("Gimnasio")
+    with pytest.raises(CommandError, match=mensaje):
+        correr("manage", str(escuela.pk), campo, valor)
+    escuela.refresh_from_db()
+    assert (escuela.instalaciones_permitidas, escuela.nombre, escuela.contacto) == (
+        1,
+        "Infinite College",
+        "",
+    )
+
+
+def test_manage_no_baja_el_cupo_por_debajo_de_los_equipos_en_uso():
+    from emision.models import Instalacion
+
+    escuela = alta("Infinite College")
+    correr("manage", "Infinite College", "cupo", "2")
+    for huella in ("a", "b"):
+        Instalacion.objects.create(
+            negocio=escuela, huella=huella * 64, llave_publica="x", activada=True
+        )
+    with pytest.raises(CommandError, match="tiene 2 equipos en uso"):
+        correr("manage", "Infinite College", "cupo", "1")
+
+
+def test_manage_campo_desconocido():
+    alta("Infinite College")
+    with pytest.raises(CommandError):
+        correr("manage", "Infinite College", "huella", "x")
