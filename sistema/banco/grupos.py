@@ -219,9 +219,11 @@ _VACIO = frozenset()
 
 
 # Se cargan una sola vez por archivo y se indexan: cada fila mira solo los grupos que pueden importarle.
+# El rastreo y el parecido miran todas las cuentas del negocio; el texto solo las `cuentas_propias` (la de la fila y las que comparten su CLABE).
 class Candidatos:
-    def __init__(self, grupos, de_otro_importe, dias):
+    def __init__(self, grupos, de_otro_importe, dias, cuentas_propias):
         self.dias = dias
+        self.cuentas_propias = cuentas_propias
         self._de_otro_importe = de_otro_importe
         self._por_fecha = defaultdict(lambda: defaultdict(set))
         self._por_clave = defaultdict(set)
@@ -290,7 +292,7 @@ def cargar(cuenta_id, filas):
     importes = [f.importe for f in filas]
     por_fecha = Q(fecha__range=(min(cerca), max(cerca)))
     por_rastreo = ~Q(rastreo="") & Q(importe__range=(min(importes), max(importes)))
-    vistos = MovimientoBancario.objects.filter(cuenta_id__in=_cuentas_con_la_clabe(cuenta_id)).filter(por_fecha | por_rastreo).values_list("pk", "mismo_que_id", "sentido", "importe", "fecha", "rastreo", "importacion_id")
+    vistos = MovimientoBancario.objects.filter(por_fecha | por_rastreo).values_list("pk", "mismo_que_id", "sentido", "importe", "fecha", "rastreo", "importacion_id")
     ids, de_otro_importe = set(), defaultdict(list)
     for pk, raiz, sentido, importe, fecha, rastreo, importacion_id in vistos:
         rastreo = _rastreo(rastreo)
@@ -298,7 +300,7 @@ def cargar(cuenta_id, filas):
             ids.add(raiz or pk)
         if rastreo in rastreos and fecha in cerca:
             de_otro_importe[rastreo].append((importe, fecha, importacion_id))
-    return Candidatos(_armar(ids), de_otro_importe, ventana())
+    return Candidatos(_armar(ids), de_otro_importe, ventana(), set(_cuentas_con_la_clabe(cuenta_id)))
 
 
 def de_movimiento(movimiento):
@@ -316,7 +318,7 @@ def _liga_por_texto(grupo, fila, via, titular):
 def _ligan_por_texto(candidatos, fila, via, titular, filas_iguales):
     if via[0] or titular is None or filas_iguales != 1 or not any(fila.texto):
         return set()
-    return {g for g in candidatos.con_texto_el_mismo_dia(fila) if _liga_por_texto(g, fila, via, titular)}
+    return {g for g in candidatos.con_texto_el_mismo_dia(fila) if g.raiz.cuenta_id in candidatos.cuentas_propias and _liga_por_texto(g, fila, via, titular)}
 
 
 def buscar_el_mismo(candidatos, datos, via, importacion_id=None, titular=None, filas_iguales=1):
