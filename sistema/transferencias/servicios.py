@@ -192,7 +192,7 @@ def _aplicar(c, resultado):
     _guardar_lo_comprobado(c, resultado)
     emparejamiento = emparejar.emparejar(c.monto_centavos, resultado.referencia, resultado.concepto, c.cuenta_ordenante, _datos_de_emparejar())
     try:
-        importacion = llegadas.recibir(ORIGEN, [llegadas.Aviso(**resultado.como_aviso())])
+        importacion = llegadas.recibir(ORIGEN, [llegadas.Aviso(**resultado.como_aviso())], aplicar=emparejamiento.aplicar)
     except (llegadas.ErrorLlegada, conciliacion.ErrorConciliacion) as error:
         return _cerrar(c, POR_REVISAR, f"El pago está comprobado, pero no se pudo registrar: {error}")
     movimiento = importacion.lista.select_related("pago__titular").first()

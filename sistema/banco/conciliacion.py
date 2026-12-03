@@ -723,7 +723,7 @@ def _retener(movimiento, motivos, resultado, extra):
     MovimientoBancario.objects.filter(pk=movimiento.pk).update(**cambios)
 
 
-def importar(cuenta, movimientos, adaptador, nombre, sha256, usuario, resumen=None, request=None, origen=Importacion.MANUAL, retener_excedente=True):
+def importar(cuenta, movimientos, adaptador, nombre, sha256, usuario, resumen=None, request=None, origen=Importacion.MANUAL, retener_excedente=True, sin_aplicar=False):
     resumen = resumen or {}
     if origen == Importacion.MANUAL and usuario is None:
         raise ErrorConciliacion("Una importación manual necesita a la persona que la hace.")
@@ -761,6 +761,10 @@ def importar(cuenta, movimientos, adaptador, nombre, sha256, usuario, resumen=No
                 cuentas["posibles_duplicados"] += 1
                 continue
             resultado, extra = destino(datos, cuenta)
+            if sin_aplicar and resultado == "deposito":
+                resultado, extra = identificacion.SIN_PISTA, None
+            elif sin_aplicar and resultado == identificacion.AUTOMATICA:
+                resultado = identificacion.SUGERIDA
             estado = MovimientoBancario.INFORMATIVO if resultado == "informativo" else MovimientoBancario.POR_IDENTIFICAR
             movimiento = MovimientoBancario.objects.create(
                 cuenta=cuenta, importacion=importacion, estado=estado,

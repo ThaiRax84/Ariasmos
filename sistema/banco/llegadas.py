@@ -85,7 +85,7 @@ def _movimiento(cuenta, origen, aviso):
     }
 
 
-def recibir(origen, avisos, cuenta=None):
+def recibir(origen, avisos, cuenta=None, aplicar=True):
     from . import conciliacion
 
     cuenta = cuenta or origen.cuenta or CuentaBancaria.principal_activa()
@@ -96,7 +96,7 @@ def recibir(origen, avisos, cuenta=None):
         return None
     nombre = lectura.nombre_saneado(f"aviso-{origen.clave}")
     sha256 = hashlib.sha256("\n".join(m["huella"] for m in movimientos).encode()).hexdigest()
-    return conciliacion.importar(cuenta, movimientos, Importacion.ARCHIVO, nombre, sha256, None, None, origen=Importacion.AVISO, retener_excedente=origen.retener_excedente)
+    return conciliacion.importar(cuenta, movimientos, Importacion.ARCHIVO, nombre, sha256, None, None, origen=Importacion.AVISO, retener_excedente=origen.retener_excedente, sin_aplicar=not aplicar)
 
 
 def consultar_todos():
