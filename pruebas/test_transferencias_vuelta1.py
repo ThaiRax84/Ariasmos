@@ -1,10 +1,11 @@
 import pytest
 
+from banco import conciliacion
 from banco.models import MovimientoBancario, ReglaPagador
 from cobros.models import Cargo, ConceptoCobro, Pago
 from solicitudes import motor
 from solicitudes.models import Solicitud
-from transferencias import agenda, cep, servicios
+from transferencias import agenda, cep, presentacion, servicios
 from transferencias.models import Comprobante
 
 from .libro_ayudas import preparar_conceptos, titular_activo
@@ -64,3 +65,19 @@ def test_un_error_al_comprobar_no_frena_a_los_demas_y_pasa_al_siguiente_intento(
         agenda.vencidos(primero.proxima_consulta)
         primero.refresh_from_db()
     assert primero.estado == "por_revisar"
+
+
+def test_lo_que_conciliacion_resuelve_actualiza_el_comprobante(escuela):
+    personas, ana, responder, consultas = escuela
+    responder(abono(concepto="colegiatura"))
+    elegido = servicios.registrar("recepcion", datos(), personas["op"])
+    responder(abono(clave="MBAN01002612010099999999", concepto="colegiatura"))
+    descartado = servicios.registrar("recepcion", datos(clave="MBAN01002612010099999999"), personas["op"])
+    assert elegido.estado == descartado.estado == "por_revisar"
+    conciliacion.confirmar(elegido.movimiento, ana, personas["sup"])
+    conciliacion.no_es_cobro(descartado.movimiento, "No era un pago", personas["sup"])
+    elegido.refresh_from_db()
+    descartado.refresh_from_db()
+    assert elegido.estado == "aplicado" and elegido.titular == ana and elegido.resuelto_por == personas["sup"]
+    assert descartado.estado == "devuelto" and "No era un pago" in descartado.motivo
+    assert not any(fila["elegir"] for fila in presentacion.filas_para(personas["sup"]))

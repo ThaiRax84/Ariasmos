@@ -635,8 +635,10 @@ def aplicar(movimiento, titular, usuario, request=None):
         if hechos != 1:
             raise ErrorConciliacion("El movimiento ya está resuelto.")
         from . import llegadas
+        from transferencias import servicios as transferencias
 
         llegadas.transferencia_aplicada(pago)
+        transferencias.resuelto_en_conciliacion(fresco, usuario, titular=titular)
         if fresco.retencion and fresco.liberado_en is None and usuario is not None:
             MovimientoBancario.objects.filter(pk=fresco.pk, liberado_en__isnull=True).update(liberado_por=usuario, liberado_en=timezone.now())
     return pago
@@ -866,6 +868,8 @@ def proponer(movimiento, titular, usuario, request=None):
 
 
 def no_es_cobro(movimiento, motivo, usuario, request=None):
+    from transferencias import servicios as transferencias
+
     motivo = " ".join(str(motivo or "").split())[:300]
     if not motivo:
         raise ErrorConciliacion("Escribe el motivo.")
@@ -873,6 +877,7 @@ def no_es_cobro(movimiento, motivo, usuario, request=None):
         hechos = MovimientoBancario.objects.filter(pk=movimiento.pk, estado=MovimientoBancario.POR_IDENTIFICAR).update(estado=MovimientoBancario.NO_COBRO, nota=motivo, resuelto_por=usuario, resuelto_en=timezone.now())
         if hechos != 1:
             raise ErrorConciliacion("El movimiento ya está resuelto.")
+        transferencias.resuelto_en_conciliacion(movimiento, usuario, nota=motivo)
         registrar("movimiento_no_cobro", usuario=usuario, objeto=movimiento, datos={"importe": movimiento.importe, "motivo": motivo}, request=request)
 
 

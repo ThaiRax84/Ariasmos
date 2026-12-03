@@ -122,6 +122,15 @@ def tras_fallo(pendiente, ahora):
     return c
 
 
+def resuelto_en_conciliacion(movimiento, usuario, titular=None, nota=""):
+    if titular is not None:
+        cambios = {"estado": APLICADO, "titular": titular, "motivo": f"Se aplicó a {titular.nombre_completo} desde Conciliación."}
+    else:
+        cambios = {"estado": DEVUELTO, "motivo": f"Se descartó en Conciliación: {nota}"}
+    cambios["motivo"] = cambios["motivo"][:200]
+    Comprobante.objects.filter(movimiento=movimiento, estado=POR_REVISAR).update(resuelto_por=usuario, resuelto_en=timezone.now(), proxima_consulta=None, **cambios)
+
+
 def _cuentas_del_negocio():
     return tuple(CuentaBancaria.objects.filter(activa=True, tipo=CuentaBancaria.CLABE).values_list("clabe", flat=True))
 
