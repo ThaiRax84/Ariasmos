@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Atajo del dueño: `central <comando>` corre un comando de Central; `central update` la actualiza.
+set -euo pipefail
+
+AQUI="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+REPO="$(dirname "$AQUI")"
+PY="${CENTRAL_PYTHON:-$HOME/venv-central/bin/python}"
+SERVICIO="${CENTRAL_SERVICIO:-central}"
+RESPALDOS="${CENTRAL_RESPALDOS:-$HOME/respaldos}"
+
+paso() { printf '\n== %s\n' "$1"; }
+
+respaldar() {
+    local base="$CENTRAL_INSTANCIA/central.sqlite3"
+    local copia="$RESPALDOS/central-antes-de-actualizar-$(date +%F-%H%M%S).sqlite3"
+    mkdir -p "$RESPALDOS"
+    "$PY" -c 'import sqlite3, sys
+origen = sqlite3.connect(sys.argv[1]); destino = sqlite3.connect(sys.argv[2])
+origen.backup(destino); destino.close(); origen.close()' "$base" "$copia"
+    chmod 600 "$copia"
+    echo "Respaldo de la base: $copia"
+}
+
+actualizar() {
+    : "${CENTRAL_INSTANCIA:?Falta la variable CENTRAL_INSTANCIA (la carpeta de datos de Central).}"
+    local antes despues
+    antes="$(git -C "$REPO" rev-parse --short HEAD)"
+
+    paso "1 de 5. Respaldo de la base"
+    respaldar
+
+    paso "2 de 5. Bajar el código nuevo"
+    git -C "$REPO" pull --ff-only
+    despues="$(git -C "$REPO" rev-parse --short HEAD)"
+    if [ "$antes" = "$despues" ] && [ "${1:-}" != "--forzar" ]; then
+        echo "Central ya estaba al día ($antes). No se reinició nada."
+        return 0
+    fi
+
+    paso "3 de 5. Librerías"
+    "$PY" -m pip install --quiet --disable-pip-version-check -r "$AQUI/requirements.txt"
+
+    paso "4 de 5. Cambios de la base (las llaves no se tocan)"
+    local salida
+    salida="$("$PY" "$AQUI/manage.py" inicializar_central --carpeta "$CENTRAL_INSTANCIA")"
+    printf '%s\n' "$salida" | sed -n '1p'
+
+    paso "5 de 5. Reiniciar el servicio"
+    if [ -n "${CENTRAL_REINICIO:-}" ]; then
+        bash -c "$CENTRAL_REINICIO"
+    else
+        sudo systemctl restart "$SERVICIO"
+        sleep 2
+        systemctl is-active --quiet "$SERVICIO" || {
+            echo "Central NO arrancó. Mira: sudo journalctl -u $SERVICIO -n 50 --no-pager"
+            echo "La base de antes está en $RESPALDOS."
+            return 1
+        }
+    fi
+    echo
+    echo "Central actualizada: $antes → $despues. Comprueba con: central negocios"
+}
+
+main() {
+    if [ "${1:-}" = "update" ]; then
+        shift
+        actualizar "$@"
+    else
+        exec "$PY" "$AQUI/manage.py" "$@"
+    fi
+}
+
+# Todo el archivo se lee antes de correr: `git pull` puede reemplazarlo a medio camino.
+main "$@"
+exit
