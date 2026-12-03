@@ -580,6 +580,11 @@ fieldset.recargo legend { font-weight: 800; padding: 0 6px; }
 .insignia { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; flex: none; border-radius: 16px; background: var(--wa-fondo); color: var(--wa); }
 .insignia .icono { width: 30px; height: 30px; }
 .insignia.ocre { background: var(--ocre-fondo); color: #7A5A0B; }
+.licencia-lista { display: flex; align-items: center; gap: 14px; }
+.licencia-lista div { display: flex; flex-direction: column; }
+.licencia-lista strong { font-size: 22px; }
+.licencia-lista span:not(.insignia) { color: var(--suave); }
+.insignia.vino { background: var(--vino-fondo); color: var(--vino); }
 .encabezado.con-insignia { align-items: center; }
 .ayuda-q { position: relative; display: inline-block; }
 .ayuda-q > summary { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; cursor: pointer; list-style: none; }

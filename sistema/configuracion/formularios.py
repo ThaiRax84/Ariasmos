@@ -9,6 +9,7 @@ from cobros.formularios import MAXIMO_ABSURDO, CampoImporte, CampoImportePositiv
 from cobros.libro import ErrorLibro, validar_orden
 from cobros.models import ConceptoCobro, ReglaRecargo
 from cuentas.formularios import ContrasenaNueva
+from licencias.formularios import FormularioCodigoDeActivacion
 from nucleo.dinero import ErrorImporte, a_centavos
 from proyecto.captura import CampoContrasena, CampoGuiadoTexto, CampoUsuario
 from proyecto.carpetas import con_carpetas
@@ -345,8 +346,10 @@ class FormularioAsistenteInicio(ConPlegables, forms.Form):
     archivo = forms.FileField(label="Archivo de plantilla (JSON de hasta 256 KB)", required=False)
     inventario = forms.BooleanField(label="Llevar inventario de los artículos que vende el negocio; se puede cambiar después en Configuración", required=False)
 
-    def __init__(self, *args, plantillas=None, **kwargs):
+    def __init__(self, *args, plantillas=None, ficha=False, **kwargs):
         super().__init__(*args, **kwargs)
+        if ficha:
+            del self.fields["token"]
         self.zona_actual = (self.initial or {}).get("zona_horaria") or ""
         self.fields["zona_horaria"] = CampoZona(actual=self.zona_actual, widget=forms.Select(attrs={"data-buscar-zona": "", "data-proponer-local": ""}))
         self.fields["plantilla"].choices = list((plantillas or {}).items()) + [(IMPORTAR, "Importar un archivo de plantilla (una propia en JSON)")]
@@ -369,6 +372,16 @@ class FormularioAsistenteInicio(ConPlegables, forms.Form):
         if datos.get("plantilla") == IMPORTAR and not datos.get("archivo"):
             self.add_error("archivo", "Elige el archivo de plantilla que quieres importar.")
         return datos
+
+
+class FormularioAsistenteLicencia(FormularioCodigoDeActivacion):
+    token = CampoContrasena(label="Token de instalación", max_length=200, autocompletar="off", help_text="Lo mostró el instalador (el comando inicializar) al terminar.")
+    field_order = ["token", "codigo"]
+
+    def __init__(self, *args, ficha=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if ficha:
+            del self.fields["token"]
 
 
 class FormularioRevisarPlantilla(forms.Form):

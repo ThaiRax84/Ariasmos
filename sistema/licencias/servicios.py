@@ -34,6 +34,7 @@ class Situacion:
     motivo: str
     vence: datetime | None
     limite: datetime | None
+    negocio: str = ""
 
 
 def _clave_secreta():
@@ -128,11 +129,12 @@ def _de_licencia(fila, vigente):
     vence = licencia.momento_de(vigente["vence"])
     limite = vence + timedelta(days=vigente["dias_gracia"])
     t = _efectivo(fila)
+    negocio = vigente["negocio"]
     if t <= vence:
-        return Situacion("vigente", "", vence, limite)
+        return Situacion("vigente", "", vence, limite, negocio)
     if t <= limite:
-        return Situacion("gracia", "", vence, limite)
-    return Situacion("solo_consulta", "vencida", vence, limite)
+        return Situacion("gracia", "", vence, limite, negocio)
+    return Situacion("solo_consulta", "vencida", vence, limite, negocio)
 
 
 def _sin_licencia(fila):

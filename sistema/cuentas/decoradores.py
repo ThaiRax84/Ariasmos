@@ -23,6 +23,10 @@ def requiere_sesion(vista):
     return envoltura
 
 
+def _pide_reingreso(reingreso, request):
+    return reingreso is True or (reingreso == "escritura" and request.method not in ("GET", "HEAD", "OPTIONS"))
+
+
 def requiere_permiso(*permisos, reingreso=False):
     def decorador(vista):
         @wraps(vista)
@@ -32,7 +36,7 @@ def requiere_permiso(*permisos, reingreso=False):
             if not any(request.user.tiene_permiso(p) for p in permisos):
                 registrar("acceso_denegado", request=request, datos={"ruta": request.path, "permisos": list(permisos)})
                 raise PermissionDenied
-            if reingreso and not reingreso_vigente(request):
+            if _pide_reingreso(reingreso, request) and not reingreso_vigente(request):
                 destino = request.get_full_path() if request.method == "GET" else request.path
                 return redirect(reverse("confirmar") + "?" + urlencode({"siguiente": destino}))
             return vista(request, *args, **kwargs)

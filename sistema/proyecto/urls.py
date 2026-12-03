@@ -31,4 +31,5 @@ urlpatterns = [
     path("mensajes/", include("mensajes.urls")),
     path("transferencias/", include("transferencias.urls")),
     path("facturas/", include("facturas.urls")),
+    path("licencia/", include("licencias.urls")),
 ]

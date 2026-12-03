@@ -13,6 +13,7 @@ LIBRES = {
     "dispositivo_pendiente",
     "respaldos:respaldar",
     "respaldos:probar",
+    "licencias:estado",
 }
 TEXTO = (
     "La licencia de Ariasmos venció, por eso el programa está en modo de solo consulta.\n"
@@ -20,7 +21,7 @@ TEXTO = (
     "pero no se pueden registrar cobros ni otros movimientos.\n"
     "Para volver a trabajar con normalidad, ponte en contacto con quien te dio el programa "
     "y pídele que ponga al corriente tu licencia. Si te dio un código de activación nuevo, "
-    "actívalo con el comando licencia_activar."
+    "actívalo en la pantalla de licencia (/licencia/)."
 )
 
 

@@ -5,6 +5,7 @@ from . import asistente
 app_name = "asistente"
 
 urlpatterns = [
+    path("licencia/", asistente.licencia, name="licencia"),
     path("", asistente.inicio, name="inicio"),
     path("revisar/", asistente.revisar, name="revisar"),
     path("personalizar/", asistente.personalizar, name="personalizar"),

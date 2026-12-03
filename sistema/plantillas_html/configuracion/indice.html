@@ -34,6 +34,7 @@
   <a class="acceso" href="{% url 'configuracion:padron_subir' %}"><span class="acceso-titulo">Importar o actualizar {{ voc.padron_min }} desde una hoja</span></a>
   <a class="acceso" href="{% url 'cortes:destinos' %}"><span class="acceso-titulo">Destinos de cortes</span><span class="acceso-detalle">A qué carpeta se mandan los cortes</span></a>
   <a class="acceso" href="{% url 'actualizaciones:configurar' %}"><span class="acceso-titulo">Actualizaciones del programa</span><span class="acceso-detalle">Buscar, avisar y descargar versiones firmadas</span></a>
-  <a class="acceso" href="{% url 'configuracion:exportar' %}"><span class="acceso-titulo">Guardar configuración como plantilla</span><span class="acceso-detalle">Para usarla en otro negocio</span></a>
+  {% if "administrar_licencia" in permisos %}<a class="acceso" href="{% url 'licencias:estado' %}"><span class="acceso-titulo">Licencia</span><span class="acceso-detalle">Cómo está y activar un código nuevo</span></a>
+  {% endif %}<a class="acceso" href="{% url 'configuracion:exportar' %}"><span class="acceso-titulo">Guardar configuración como plantilla</span><span class="acceso-detalle">Para usarla en otro negocio</span></a>
 </nav>
 {% endblock %}

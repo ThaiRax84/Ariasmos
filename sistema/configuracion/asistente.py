@@ -26,6 +26,9 @@ from cuentas import qr, secretos
 from cuentas import servicios as cuentas_servicios
 from cuentas.formularios import FormularioCodigo
 from cuentas.models import CodigoUsado, Usuario
+from licencias import activacion as licencia_activacion
+from licencias import servicios as licencias
+from licencias.formularios import FormularioCodigoDeActivacion
 from cortes.models import TIPOS as TIPOS_CORTE
 from cortes.models import DefinicionCorte, Destino, ReglaDestino
 from nucleo import sobre, totp
@@ -43,6 +46,7 @@ from .formularios import (
     FormularioAsistenteCortes,
     FormularioAsistenteGrupos,
     FormularioAsistenteInicio,
+    FormularioAsistenteLicencia,
     FormularioAsistenteUsuario,
     FormularioCajaCortes,
     FormularioDenominacionesMoneda,
@@ -138,6 +142,7 @@ def _token_valido(token):
 
 
 PASOS = (
+    ("Para empezar", "licencia", "Licencia"),
     ("Tu negocio", "inicio", "Negocio y plantilla"),
     ("Tu negocio", "marca", "Marca y colores"),
     ("Lo que cobras", "personalizar", "Palabras y conceptos"),
@@ -151,15 +156,14 @@ PASOS = (
     ("Seguridad y arranque", "usuario", "Primer usuario"),
     ("Seguridad y arranque", "codigo", "Autenticador"),
 )
-NOMBRES_PASOS = tuple(nombre for _, _, nombre in PASOS)
-TOTAL_PASOS = len(PASOS)
-PASO = {ruta: numero for numero, (_, ruta, _) in enumerate(PASOS, start=1)}
-BLOQUES = {bloque: tuple(ruta for _, ruta, _ in pasos) for bloque, pasos in groupby(PASOS, key=itemgetter(0))}
-ANTERIOR = {ruta: PASOS[numero - 2][1] for ruta, numero in PASO.items() if numero > 2}
+SIN_ATRAS = ("licencia", "inicio", "marca")
+ANTERIOR = {ruta: PASOS[numero - 1][1] for numero, (_, ruta, _) in enumerate(PASOS) if ruta not in SIN_ATRAS}
+CLAVE_FICHA = "ficha_del_instalador"
 RESERVADOS = {"csrfmiddlewaretoken", "ficha_envio", "token", "contrasena1", "contrasena2", "clave_canal", "codigo", "atras", "omitir", "accion", "seguir", "guardada"}
 
 
 INTROS = {
+    "licencia": "",
     "inicio": "Dinos cómo se llama tu negocio y a qué se parece. Todo se puede cambiar después.",
     "marca": "Sube tu logo y te proponemos los colores. Puedes cambiarlos o saltar este paso.",
     "personalizar": "Así se llaman las cosas en tu negocio y esto es lo que cobras. Cambia lo que no te sirva.",
@@ -186,16 +190,38 @@ def _clave_de_intro(request, ruta):
     return "conceptos_por_grupo" if ruta == "conceptos" and _estado(request).get("por_grupo") else ruta
 
 
+def _situacion_licencia(request):
+    if not hasattr(request, "situacion_licencia"):
+        request.situacion_licencia = licencias.situacion()
+    return request.situacion_licencia
+
+
+def _licencias_encendidas(request):
+    return _situacion_licencia(request).estado != "libre"
+
+
+def _licencia_pendiente(request):
+    return _situacion_licencia(request).estado not in ("libre", "vigente", "gracia")
+
+
+def _ficha_validada(request):
+    return bool(request.session.get(CLAVE_FICHA))
+
+
 def _contexto_pasos(request, ruta):
-    actual = PASO[ruta]
-    bloque = PASOS[actual - 1][0]
+    pasos = PASOS if _licencias_encendidas(request) else PASOS[1:]
+    numeros = {r: numero for numero, (_, r, _) in enumerate(pasos, start=1)}
+    bloques_de = {bloque: tuple(r for _, r, _ in grupo) for bloque, grupo in groupby(pasos, key=itemgetter(0))}
+    nombres = {r: nombre for _, r, nombre in pasos}
+    actual = numeros[ruta]
+    bloque = pasos[actual - 1][0]
     enlazar = _autorizado(request)
     bloques = [
-        {"nombre": nombre, "pasos": [{"numero": PASO[r], "nombre": NOMBRES_PASOS[PASO[r] - 1], "enlace": f"asistente:{r}" if enlazar and PASO[r] < actual and r != "inicio" else ""} for r in rutas]}
-        for nombre, rutas in BLOQUES.items()
+        {"nombre": nombre, "pasos": [{"numero": numeros[r], "nombre": nombres[r], "enlace": f"asistente:{r}" if enlazar and numeros[r] < actual and r not in ("licencia", "inicio") else ""} for r in rutas]}
+        for nombre, rutas in bloques_de.items()
     ]
     intro = con_vocabulario(INTROS[_clave_de_intro(request, ruta)], _textos(request))
-    return {"paso": actual, "bloque": bloque, "paso_bloque": BLOQUES[bloque].index(ruta) + 1, "total_bloque": len(BLOQUES[bloque]), "bloques": bloques, "anterior": ANTERIOR.get(ruta, ""), "intro": intro}
+    return {"paso": actual, "bloque": bloque, "paso_bloque": bloques_de[bloque].index(ruta) + 1, "total_bloque": len(bloques_de[bloque]), "bloques": bloques, "anterior": ANTERIOR.get(ruta, ""), "intro": intro}
 
 
 def _paso(request, plantilla, formulario, ruta, titulo, **extra):
@@ -252,15 +278,54 @@ def _datos_de(origen, contenido):
     return esquema.desde_bytes(contenido) if contenido is not None else plantillas.leer(origen)
 
 
+def _ficha_aceptada(request, formulario):
+    if _ficha_validada(request):
+        return True
+    if _token_valido(formulario.cleaned_data["token"]):
+        request.session[CLAVE_FICHA] = True
+        return True
+    registrar("asistente_token_invalido", request=request)
+    messages.error(request, "El token de instalación no es correcto.")
+    return False
+
+
+def _activar_licencia(request, formulario):
+    licencia_activacion.activar(request, formulario.cleaned_data["codigo"].strip())
+    request.situacion_licencia = licencias.situacion()
+    return not _licencia_pendiente(request)
+
+
+@sensitive_post_parameters("token", "codigo")
+def licencia(request):
+    _disponible(request)
+    if not _licencias_encendidas(request):
+        return redirect("asistente:inicio")
+    situacion = _situacion_licencia(request)
+    formulario = None
+    if _licencia_pendiente(request):
+        formulario = FormularioAsistenteLicencia(request.POST if request.method == "POST" else None, ficha=_ficha_validada(request))
+    limitada = request.method == "POST" and formulario is not None and licencia_activacion.frenada(request)
+    if request.method == "POST" and formulario is not None and not limitada and formulario.is_valid() and _ficha_aceptada(request, formulario) and _activar_licencia(request, formulario):
+        return redirect("asistente:licencia")
+    vence = timezone.localtime(situacion.vence) if situacion.vence else None
+    respuesta = _paso(request, "asistente/licencia.html", formulario, "licencia", "Activa tu licencia", situacion=situacion, vence=vence, insignia="vino", icono="escudo")
+    if limitada:
+        respuesta.status_code = 429
+    return respuesta
+
+
 def inicio(request):
     negocio = _disponible(request)
+    if _licencia_pendiente(request):
+        return redirect("asistente:licencia")
     if request.method == "GET" and _autorizado(request) and _fila(request).plantilla_aplicada:
         return redirect(_paso_guardado(request))
     inicial = {"nombre": negocio.nombre, "zona_horaria": negocio.zona_horaria, "moneda": negocio.moneda, "plantilla": negocio.plantilla} if negocio else {"zona_horaria": zonas.de_la_computadora(), "plantilla": "generico"}
     datos_post = request.POST if request.method == "POST" else None
-    formulario = FormularioAsistenteInicio(datos_post, request.FILES if request.method == "POST" else None, plantillas=plantillas.disponibles(con_descripcion=True), initial=inicial)
+    ficha = _ficha_validada(request)
+    formulario = FormularioAsistenteInicio(datos_post, request.FILES if request.method == "POST" else None, plantillas=plantillas.disponibles(con_descripcion=True), initial=inicial, ficha=ficha)
     if request.method == "POST" and formulario.is_valid():
-        if not _token_valido(formulario.cleaned_data["token"]):
+        if not ficha and not _token_valido(formulario.cleaned_data["token"]):
             registrar("asistente_token_invalido", request=request)
             messages.error(request, "El token de instalación no es correcto.")
             return _paso(request, "asistente/paso.html", formulario, "inicio", "Datos del negocio y plantilla")
@@ -356,7 +421,7 @@ def revisar(request):
 
 def _exigir_autorizado(request, paso=None, requiere_plantilla=True):
     negocio = _disponible(request)
-    if negocio is None or not _autorizado(request) or (requiere_plantilla and not _fila(request).plantilla_aplicada):
+    if negocio is None or _licencia_pendiente(request) or not _autorizado(request) or (requiere_plantilla and not _fila(request).plantilla_aplicada):
         return None
     if paso:
         _guardar_paso(request, paso)
@@ -364,6 +429,8 @@ def _exigir_autorizado(request, paso=None, requiere_plantilla=True):
 
 
 def _sin_acceso(request):
+    if _licencia_pendiente(request):
+        return redirect("asistente:licencia")
     por_revisar = _autorizado(request) and _fila(request).estado.get("pendiente")
     return redirect("asistente:revisar" if por_revisar else "asistente:inicio")
 

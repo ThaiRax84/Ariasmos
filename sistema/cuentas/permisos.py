@@ -21,6 +21,7 @@ PERMISOS = {
     "administrar_roles": "Administrar roles y permisos",
     "administrar_politicas": "Administrar políticas de aprobación",
     "administrar_configuracion": "Administrar configuración",
+    "administrar_licencia": "Administrar la licencia del programa",
     "ver_auditoria": "Ver auditoría",
     "administrar_respaldos": "Administrar respaldos",
     "retirar_efectivo": "Retirar efectivo de su caja para gastos",

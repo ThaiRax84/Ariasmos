@@ -112,6 +112,7 @@
         "administrar_roles",
         "administrar_politicas",
         "administrar_configuracion",
+        "administrar_licencia",
         "administrar_facturas",
         "administrar_mensajes",
         "configurar_transferencias",

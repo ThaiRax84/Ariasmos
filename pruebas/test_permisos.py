@@ -26,7 +26,7 @@ ROLES = ("Operación", "Supervisión", "Dirección")
 
 PUBLICAS = {
     "entrar", "entrar_codigo", "activar", "dispositivo_pendiente", "asistente:inicio", "asistente:revisar", "asistente:personalizar", "asistente:grupos", "asistente:conceptos", "asistente:marca",
-    "asistente:vista_marca", "asistente:logo", "asistente:credito", "asistente:pago", "asistente:caja", "asistente:reglas", "asistente:cortes", "asistente:usuario", "asistente:codigo",
+    "asistente:vista_marca", "asistente:logo", "asistente:credito", "asistente:pago", "asistente:caja", "asistente:reglas", "asistente:cortes", "asistente:usuario", "asistente:codigo", "asistente:licencia",
 }
 
 SOLO_SESION = {"ir", "pulso", "ultimo", "rezagos:lista", "inicio", "primeros_pasos", "marca_vista_css", "marca_css", "marca_logo", "salir", "confirmar", "totp", "contrasena", "autorizaciones", "revisar_autorizacion", "aviso_enterado", "actualizaciones:descargar"}
@@ -226,6 +226,7 @@ MATRIZ = {
     "facturas:perfil_titular": ("hacer_facturas",),
     "facturas:abrir": ("hacer_facturas",),
     "facturas:configurar": ("administrar_facturas",),
+    "licencias:estado": ("administrar_licencia",),
 }
 
 EXIGEN_INGRESOS = {"facturas:sin_factura", "conciliacion:cola", "conciliacion:movimiento", "conciliacion:proponer", "conciliacion:importaciones", "conciliacion:importacion", "conciliacion:revisada", "conciliacion:liberar"}
