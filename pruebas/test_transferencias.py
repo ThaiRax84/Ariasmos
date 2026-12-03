@@ -1,5 +1,5 @@
 import re
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import pytest
 from django.urls import reverse
@@ -9,7 +9,6 @@ from banco.models import MovimientoBancario
 from cobros.models import Pago
 from configuracion.trabajador import TAREAS
 from transferencias import agenda, cep, servicios
-from transferencias.models import Comprobante
 
 from .conftest import cliente
 from .banco_ayudas import CLABE, cuenta_principal

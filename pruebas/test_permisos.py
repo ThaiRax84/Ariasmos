@@ -26,7 +26,7 @@ ROLES = ("Operación", "Supervisión", "Dirección")
 
 PUBLICAS = {
     "entrar", "entrar_codigo", "activar", "dispositivo_pendiente", "asistente:inicio", "asistente:revisar", "asistente:personalizar", "asistente:grupos", "asistente:conceptos", "asistente:marca",
-    "asistente:vista_marca", "asistente:logo", "asistente:pago", "asistente:caja", "asistente:reglas", "asistente:cortes", "asistente:usuario", "asistente:codigo",
+    "asistente:vista_marca", "asistente:logo", "asistente:credito", "asistente:pago", "asistente:caja", "asistente:reglas", "asistente:cortes", "asistente:usuario", "asistente:codigo",
 }
 
 SOLO_SESION = {"ir", "pulso", "ultimo", "rezagos:lista", "inicio", "primeros_pasos", "marca_vista_css", "marca_css", "marca_logo", "salir", "confirmar", "totp", "contrasena", "autorizaciones", "revisar_autorizacion", "aviso_enterado", "actualizaciones:descargar"}

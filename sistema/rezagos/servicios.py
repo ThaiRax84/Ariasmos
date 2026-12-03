@@ -67,7 +67,7 @@ def guardar_credito(credito, usuario=None, request=None):
     with transaction.atomic():
         Parametro.objects.update_or_create(clave="se_da_credito", defaults={"valor": "1" if da_credito else "0"})
         Parametro.objects.update_or_create(clave="dia_semana_cobranza", defaults={"valor": str(credito["lista_dia"] if da_credito else 0)})
-        if da_credito:
+        if da_credito and (credito["limite_importe"] or credito["limite_dias"] or LimiteAdeudo.objects.exists()):
             guardar_limites(
                 {"modo_importe": _modo(credito["limite_importe"]), "importe_maximo": credito["limite_importe"], "modo_dias": _modo(credito["limite_dias"]), "dias_maximos": credito["limite_dias"]},
                 usuario,

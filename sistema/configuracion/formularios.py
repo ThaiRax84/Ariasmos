@@ -553,8 +553,11 @@ class FormularioAsistenteCredito(ConDependencias, forms.Form):
     lista_adeudos = forms.BooleanField(label="Hacer una lista de quién te debe", required=False)
     lista_dia = forms.ChoiceField(label="Cada semana, el día", choices=DIAS_DE_LISTA, required=False)
 
-    def __init__(self, *args, valores, textos=None, **kwargs):
+    def __init__(self, *args, valores=None, textos=None, **kwargs):
+        from rezagos.servicios import credito_actual
+
         super().__init__(*args, **kwargs)
+        valores = valores or credito_actual()
         textos = textos if textos is not None else vocabulario()
         self.fields["da_credito"].label = con_vocabulario("¿Tus {titulares_min} te pueden quedar a deber?", textos)
         self.initial.update(

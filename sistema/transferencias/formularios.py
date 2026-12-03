@@ -13,7 +13,7 @@ CLAVE_VALIDA = re.compile(r"[A-Z0-9]{6,30}")
 class FormularioTransferencia(forms.Form):
     clave_rastreo = forms.CharField(label="Clave de rastreo", max_length=60, help_text="Viene en el comprobante. Puedes pegarla tal cual.")
     monto = CampoImportePositivo(label="Monto", help_text="Lo que dice el comprobante. El programa aplica lo que comprueba.")
-    emisor = forms.ChoiceField(label="Banco que envió", required=False, help_text="Solo si el comprobante lo dice y el programa no lo reconoce.")
+    emisor = forms.ChoiceField(label="Banco que envió", required=False, help_text="El que dice el comprobante. Déjalo así para que el programa lo deduzca.")
     fecha = forms.DateField(label="Fecha de la transferencia", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
 
     def __init__(self, *args, **kwargs):
