@@ -360,7 +360,9 @@ def revertir_pago(pago, motivo, ejecutor, turno=None, autorizador=None, solicitu
         if pago.movimiento_id:
             from transferencias import servicios as transferencias
 
-            MovimientoBancario.objects.filter(pk=pago.movimiento_id, pago=pago).update(estado=MovimientoBancario.POR_IDENTIFICAR, pago=None, resuelto_por=None, resuelto_en=None)
+            MovimientoBancario.objects.filter(pk=pago.movimiento_id, pago=pago).update(
+                estado=MovimientoBancario.POR_IDENTIFICAR, pago=None, sugerencia=pago.titular.matricula, resuelto_por=None, resuelto_en=None
+            )
             transferencias.pago_cancelado(pago.movimiento_id)
         reversion = ReversionPago.objects.create(pago=pago, motivo=motivo[:300], turno=turno if pago.medio == Pago.EFECTIVO else None, ejecutada_por=ejecutor, autorizada_por=autorizador, solicitud=solicitud)
         if piezas and pago.medio == Pago.EFECTIVO:

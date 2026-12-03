@@ -253,7 +253,7 @@ class MovimientoBancario(models.Model):
     traslado = models.OneToOneField("caja.Traslado", null=True, blank=True, on_delete=models.PROTECT, related_name="movimiento")
     sugerencia = models.CharField(max_length=12, blank=True)
     alternativas = models.JSONField(default=list, blank=True)
-    motivo = models.CharField(max_length=40, blank=True)
+    motivo = models.CharField(max_length=255, blank=True)
     coincide_importe = models.BooleanField(default=False)
     propuesta = models.ForeignKey("titulares.Titular", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     propuesta_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
