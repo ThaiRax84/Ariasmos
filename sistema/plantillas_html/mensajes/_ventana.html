@@ -11,13 +11,22 @@
       {% if enlace %}<a class="boton secundario" href="{{ enlace }}" data-mandar>{% include "comun/_icono.html" with nombre="wa" %}<span>Mandar otra vez</span></a>{% endif %}
     </div>
   </div>
+  {% elif cancelado %}
+  <div class="ventana-cuerpo">
+    <div class="ventana-texto">
+      <h2 id="ventana-titulo">No se puede mandar</h2>
+      <p>El pago se canceló. Ese recibo ya no se manda por WhatsApp.</p>
+    </div>
+  </div>
+  <div class="ventana-acciones"><a class="boton secundario" href="{{ volver }}" data-cerrar-ventana>Volver</a></div>
   {% else %}
   <div class="ventana-cuerpo">
     {% if con_imagen %}<img class="miniatura-wa" src="{% url 'mensajes:imagen' envio.pk %}" alt="{{ objeto }}, tal como le llega a {{ contacto.nombre }}" width="150">{% endif %}
     <div class="ventana-texto">
       <div>
-        <h2 id="ventana-titulo" data-titulo data-copiado="{{ cosa }} copiado">{% if con_imagen %}{{ cosa }} listo{% else %}Mensaje listo{% endif %}</h2>
-        <p class="ayuda" data-linea data-copiado="WhatsApp ya está en el chat de {{ contacto.nombre }}.">Abre WhatsApp en el chat de {{ contacto.nombre }}.</p>
+        <h2 id="ventana-titulo" data-titulo{% if titulo_copiado %} data-copiado="{{ titulo_copiado }}"{% endif %}>{{ titulo_listo }}</h2>
+        <p class="ayuda" data-linea data-copiado="WhatsApp ya está en el chat de {{ contacto.nombre }}." data-fallo="No se abrió WhatsApp. Inténtalo de nuevo.">Abre WhatsApp en el chat de {{ contacto.nombre }}.</p>
+        {% if sin_enlace %}<p class="ayuda" role="alert">{{ sin_enlace }}</p>{% endif %}
       </div>
       <ul class="pasos-teclas">
         {% if con_imagen %}<li><span class="verbo">Pega</span><kbd class="tecla">Ctrl</kbd> + <kbd class="tecla despues">V</kbd>{% include "comun/_ayuda.html" with titulo="cómo pegar" texto="Haz clic en el cuadro donde se escribe el mensaje y presiona Ctrl y V al mismo tiempo." %}</li>{% endif %}
@@ -31,7 +40,7 @@
     {% if enlace %}<a class="boton whatsapp" href="{{ enlace }}" data-mandar data-sin-js>{% include "comun/_icono.html" with nombre="wa" %}<span>Abrir WhatsApp</span></a>{% endif %}
     {% if con_imagen %}<a class="boton secundario" href="{% url 'mensajes:imagen' envio.pk %}" download data-descargar>{% include "comun/_icono.html" with nombre="descargar" %}<span>Descargar imagen</span></a>
     <button class="boton secundario" type="button" data-copiar hidden>{% include "comun/_icono.html" with nombre="copiar" %}<span>Copiar otra vez</span></button>{% endif %}
-    {% if enlace %}<a href="{{ enlace }}" data-abrir data-reabrir hidden>No se abrió WhatsApp</a>{% endif %}
+    {% if enlace %}<a class="boton secundario" href="{{ enlace }}" data-abrir data-reabrir hidden><span>No se abrió WhatsApp. Intentar de nuevo</span></a>{% endif %}
   </div>
   {% endif %}
 </section>

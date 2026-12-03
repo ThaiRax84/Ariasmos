@@ -2,6 +2,7 @@
   "use strict";
 
   var AGENTE_PRINCIPAL = /\bAriasmos\/\d+\.\d+\.\d+ principal\b/;
+  var ESPERA_MS = 5000;
   var pendientes = {};
   var contador = 0;
   var escuchando = false;
@@ -78,6 +79,19 @@
     mensaje.id = id;
     pendientes[id] = alResponder;
     window.chrome.webview.postMessage(mensaje);
+    return id;
+  }
+
+  function pedirResultado(mensaje, alResponder) {
+    var reloj = null;
+    var id = pedir(mensaje, function (respuesta) {
+      clearTimeout(reloj);
+      alResponder(respuesta.ok === true);
+    });
+    reloj = setTimeout(function () {
+      delete pendientes[id];
+      alResponder(false);
+    }, ESPERA_MS);
   }
 
   function recibir(evento) {
@@ -145,11 +159,11 @@
   }
 
   function abrirWhatsapp(direccion, alResponder) {
-    pedir({ tipo: "abrir_whatsapp", url: direccion }, function (respuesta) { alResponder(respuesta.ok === true); });
+    pedirResultado({ tipo: "abrir_whatsapp", url: direccion }, alResponder);
   }
 
   function copiarImagen(datos, alResponder) {
-    pedir({ tipo: "copiar_imagen", datos: datos }, function (respuesta) { alResponder(respuesta.ok === true); });
+    pedirResultado({ tipo: "copiar_imagen", datos: datos }, alResponder);
   }
 
   var A = window.Ariasmos = window.Ariasmos || {};

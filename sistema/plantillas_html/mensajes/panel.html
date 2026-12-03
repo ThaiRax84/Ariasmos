@@ -40,6 +40,7 @@
     </div>
     {% endfor %}
   </section>
-  <div class="acciones"><button class="boton grande" type="submit">Guardar</button></div>
+  <div class="acciones"><button class="boton grande" type="submit">Guardar</button>{% if con_prueba %}<button class="boton secundario" type="submit" form="prueba-wa">{% include "comun/_icono.html" with nombre="wa" %}<span>Mandarme una prueba</span></button>{% endif %}</div>
 </form>
+{% if con_prueba %}<form id="prueba-wa" method="post" action="{% url 'mensajes:prueba' %}" data-preparar>{% csrf_token %}</form>{% endif %}
 {% endblock %}
