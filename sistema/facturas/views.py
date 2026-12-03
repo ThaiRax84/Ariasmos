@@ -106,14 +106,20 @@ def _pantalla_del_recibo(request, recibo, formulario=None, folio=None):
     if formulario is None and faltas:
         formulario = _formulario_de_perfil(None, perfil, perfiles.dato_escolar(titular), colegiaturas)
     filas = presentacion.filas_para_copiar(perfil, recibo, colegiaturas) if perfil else []
+    revertido = perfiles.revertido(recibo)
+    motivo = perfiles.motivo_sin_factura(recibo)
+    facturada = solicitud is not None and solicitud.estado == "facturada"
+    marcable = perfil is not None and not facturada and not revertido and not motivo
     contexto = {
         "recibo": recibo,
         "titular": titular,
         "solicitud": solicitud,
         "perfil": perfil,
         "dueno": servicios.dueno_de(titular),
-        "revertido": perfiles.revertido(recibo),
-        "motivo": perfiles.motivo_sin_factura(recibo),
+        "revertido": revertido,
+        "motivo": motivo,
+        "marcable": marcable,
+        "con_casilla": marcable and colegiaturas,
         "propio": perfiles.propio_sin_uso(titular) if perfil is None else None,
         "hay_programa": bool(parametro("facturas_programa")),
         "faltas": faltas,
@@ -123,6 +129,7 @@ def _pantalla_del_recibo(request, recibo, formulario=None, folio=None):
         "efectivo": colegiaturas and recibo.pago.medio == Pago.EFECTIVO,
         "filas": filas,
         "todo": presentacion.todo_en_lineas(filas),
+        "todo_sin_escolar": presentacion.todo_en_lineas([fila for fila in filas if not fila.escolar]),
     }
     return render(request, "facturas/recibo.html", contexto)
 

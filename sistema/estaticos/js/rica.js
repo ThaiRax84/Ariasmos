@@ -441,6 +441,9 @@
 
   function copiar(boton) {
     var texto = boton.getAttribute("data-copiar") || "";
+    var sinEscolar = boton.getAttribute("data-copiar-sin-escolar");
+    var casilla = boton.closest("form") && boton.closest("form").querySelector('[name="sin_datos_escolares"]');
+    if (sinEscolar !== null && casilla && casilla.checked) { texto = sinEscolar; }
     var bien = function () {
       aviso(boton.getAttribute("data-copiado") || "");
       boton.dispatchEvent(new CustomEvent("copiado", { bubbles: true }));

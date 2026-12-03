@@ -136,11 +136,10 @@ def test_toda_dependencia_dibujada_nombra_un_campo_del_mismo_formulario_con_valo
             continue
         pantalla = Pantalla()
         pantalla.feed(respuesta.content.decode())
-        todos = {nombre: opciones for f in pantalla.formularios for nombre, opciones in f["nombres"].items()}
         for formulario in pantalla.formularios:
             for atributos in formulario["dependientes"]:
                 control = atributos["data-depende-de"]
-                ambito = todos if formulario is pantalla.formularios[0] else formulario["nombres"]
+                ambito = formulario["nombres"]
                 assert control in ambito, (ruta, control)
                 for clave in ("data-mostrar-si", "data-ocultar-si"):
                     if clave in atributos and ambito[control]:

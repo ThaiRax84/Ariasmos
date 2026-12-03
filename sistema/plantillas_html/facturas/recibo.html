@@ -21,12 +21,15 @@
       {% if perfil %}<a href="{% if perfil.familia_id %}{% url 'facturas:perfil_familia' perfil.familia_id %}{% else %}{% url 'facturas:perfil_titular' perfil.titular_id %}{% endif %}?recibo={{ recibo.pk }}">Editar datos</a>{% endif %}
     </div>
     {% if perfil %}
-    <ul class="filas-copiar">
-      {% for fila in filas %}<li class="fila-copiar"{% if fila.escolar %} data-depende-de="sin_datos_escolares" data-ocultar-si="on"{% endif %}><span>{{ fila.etiqueta }}</span><strong>{{ fila.mostrado }}</strong><button class="boton chico secundario solo-con-js" type="button" hidden data-copiar="{{ fila.copia }}" data-copiado="{{ fila.etiqueta }} copiado" data-no-copiado="No se pudo copiar. Selecciónalo y cópialo a mano." data-copiado-texto="Copiado ✓">Copiar</button></li>{% endfor %}
-    </ul>
-    <button class="boton chico secundario solo-con-js" type="button" hidden data-copiar="{{ todo }}" data-copiado="Datos copiados" data-no-copiado="No se pudo copiar. Selecciónalo y cópialo a mano." data-copiado-texto="Copiado ✓">{% include "comun/_icono.html" with nombre="copiar" %}<span>Copiar todo</span></button>
+    <form class="pila" id="datos-para-copiar" novalidate>
+      {% if con_casilla %}{% include "facturas/_campo.html" with campo=folio.sin_datos_escolares %}{% endif %}
+      <ul class="filas-copiar">
+        {% for fila in filas %}<li class="fila-copiar"{% if fila.escolar and con_casilla %} data-depende-de="sin_datos_escolares" data-ocultar-si="on"{% endif %}><span>{{ fila.etiqueta }}</span><strong>{{ fila.mostrado }}</strong><button class="boton chico secundario solo-con-js" type="button" hidden data-copiar="{{ fila.copia }}" data-copiado="{{ fila.etiqueta }} copiado" data-no-copiado="No se pudo copiar. Selecciónalo y cópialo a mano." data-copiado-texto="Copiado ✓">Copiar</button></li>{% endfor %}
+      </ul>
+      <button class="boton chico secundario solo-con-js" type="button" hidden data-copiar="{{ todo }}"{% if con_casilla %} data-copiar-sin-escolar="{{ todo_sin_escolar }}"{% endif %} data-copiado="Datos copiados" data-no-copiado="No se pudo copiar. Selecciónalo y cópialo a mano." data-copiado-texto="Copiado ✓">{% include "comun/_icono.html" with nombre="copiar" %}<span>Copiar todo</span></button>
+      {% for falta in faltas %}<p class="mensaje warning" role="status"{% if falta.escolar and con_casilla %} data-depende-de="sin_datos_escolares" data-ocultar-si="on"{% endif %}>{{ falta.mensaje }}</p>{% endfor %}
+    </form>
     {% endif %}
-    {% for falta in faltas %}{% if perfil %}<p class="mensaje warning" role="status"{% if falta.escolar %} data-depende-de="sin_datos_escolares" data-ocultar-si="on"{% endif %}>{{ falta.mensaje }}</p>{% endif %}{% endfor %}
     {% if propio %}
     <form method="post" class="pila">
       {% csrf_token %}
@@ -51,7 +54,7 @@
       <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="deshacer"><button class="boton secundario" type="submit">Deshacer</button></form>
     </div>
   </section>
-  {% elif perfil and not revertido and not motivo %}
+  {% elif marcable %}
   <section class="panel" aria-label="Hacer la factura">
     <div class="fila">
       {% if hay_programa %}<a class="boton" href="{% url 'facturas:abrir' %}" target="_blank" rel="noopener noreferrer">{% include "comun/_icono.html" with nombre="externo" %}<span>Abrir programa de facturas</span></a>
@@ -67,7 +70,6 @@
         {{ folio.folio_fiscal }}
         {% for e in folio.folio_fiscal.errors %}<p class="error">{{ e }}</p>{% endfor %}
       </div>
-      {% if colegiaturas %}{% include "facturas/_campo.html" with campo=folio.sin_datos_escolares %}{% endif %}
     </form>
     <div class="acciones">
       <button class="boton grande" type="submit" form="marcar-factura">{% include "comun/_icono.html" with nombre="palomita" %}<span>Marcar como facturada</span></button>

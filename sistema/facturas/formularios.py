@@ -129,7 +129,7 @@ class FormularioPerfil(forms.Form):
 
 class FormularioFolio(forms.Form):
     folio_fiscal = forms.CharField(label="Folio fiscal", max_length=60, required=False)
-    sin_datos_escolares = forms.BooleanField(label="Esta factura no es de colegiatura", required=False)
+    sin_datos_escolares = forms.BooleanField(label="Esta factura no es de colegiatura", required=False, widget=forms.CheckboxInput(attrs={"form": "marcar-factura"}))
 
     def clean_folio_fiscal(self):
         folio = (self.cleaned_data["folio_fiscal"] or "").strip()
