@@ -40,7 +40,7 @@
     {% if enlace %}<a class="boton whatsapp" href="{{ enlace }}" data-mandar data-sin-js>{% include "comun/_icono.html" with nombre="wa" %}<span>Abrir WhatsApp</span></a>{% endif %}
     {% if con_imagen %}<a class="boton secundario" href="{% url 'mensajes:imagen' envio.pk %}" download data-descargar>{% include "comun/_icono.html" with nombre="descargar" %}<span>Descargar imagen</span></a>
     <button class="boton secundario" type="button" data-copiar hidden>{% include "comun/_icono.html" with nombre="copiar" %}<span>Copiar otra vez</span></button>{% endif %}
-    {% if enlace %}<a class="boton secundario" href="{{ enlace }}" data-abrir data-reabrir hidden><span>No se abrió WhatsApp. Intentar de nuevo</span></a>{% endif %}
+    {% if enlace %}<a class="boton secundario" href="{{ enlace }}" data-abrir data-reabrir hidden><span>¿No se abrió? Intentar de nuevo</span></a>{% endif %}
   </div>
   {% endif %}
 </section>

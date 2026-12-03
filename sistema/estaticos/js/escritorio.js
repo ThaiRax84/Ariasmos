@@ -82,16 +82,17 @@
     return id;
   }
 
-  function pedirResultado(mensaje, alResponder) {
+  function pedirResultado(mensaje, alResponder, espera) {
+    var vencido = false;
     var reloj = null;
-    var id = pedir(mensaje, function (respuesta) {
+    pedir(mensaje, function (respuesta) {
       clearTimeout(reloj);
-      alResponder(respuesta.ok === true);
+      alResponder(respuesta.ok === true, vencido);
     });
     reloj = setTimeout(function () {
-      delete pendientes[id];
-      alResponder(false);
-    }, ESPERA_MS);
+      vencido = true;
+      alResponder(false, false);
+    }, espera === undefined ? ESPERA_MS : espera);
   }
 
   function recibir(evento) {
@@ -158,12 +159,12 @@
     Array.prototype.forEach.call(campos, function (campo) { prepararCarpeta(campo, principal); });
   }
 
-  function abrirWhatsapp(direccion, alResponder) {
-    pedirResultado({ tipo: "abrir_whatsapp", url: direccion }, alResponder);
+  function abrirWhatsapp(direccion, alResponder, espera) {
+    pedirResultado({ tipo: "abrir_whatsapp", url: direccion }, alResponder, espera);
   }
 
-  function copiarImagen(datos, alResponder) {
-    pedirResultado({ tipo: "copiar_imagen", datos: datos }, alResponder);
+  function copiarImagen(datos, alResponder, espera) {
+    pedirResultado({ tipo: "copiar_imagen", datos: datos }, alResponder, espera);
   }
 
   var A = window.Ariasmos = window.Ariasmos || {};
