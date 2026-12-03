@@ -23,7 +23,7 @@ from proyecto import tablero
 from solicitudes import motor
 
 from .conftest import cliente, nuevo_usuario
-from .libro_ayudas import piezas_de, preparar_conceptos, titular_activo, turno_de
+from .libro_ayudas import piezas_de, preparar_conceptos, titular_activo, turno_de, turno_surtido
 
 CSS_EN_LINEA = re.compile(r"<style|\sstyle=|\son[a-z]+=|<script(?![^>]*\ssrc=)", re.I)
 
@@ -156,7 +156,7 @@ def test_custodia_agregada_coincide_con_el_servicio(movimientos):
     fijar("tope_retiro_individual", 1000000)
     fijar("tope_retiros_periodo", 10000000)
     fijar("maximo_retiros_periodo", 50)
-    turno = turno_de(personas["op"])
+    turno = turno_surtido(personas["op"])
     libro.registrar_pago(ana, 200000, Pago.EFECTIVO, personas["op"], turno=turno)
     assert retiros.registrar_retiro(personas["op"], 3000, MotivoRetiro.objects.first(), piezas=piezas_de(3000)).retiro is not None
     turno_sup = turno_de(personas["sup"], "Caja 2")
@@ -173,7 +173,7 @@ def test_retiros_de_la_semana(movimientos):
     fijar("tope_retiro_individual", 1000000)
     fijar("tope_retiros_periodo", 10000000)
     fijar("maximo_retiros_periodo", 50)
-    turno = turno_de(personas["op"])
+    turno = turno_surtido(personas["op"])
     libro.registrar_pago(ana, 200000, Pago.EFECTIVO, personas["op"], turno=turno)
     motivo = MotivoRetiro.objects.first()
     retiros.registrar_retiro(personas["op"], 1000, motivo, piezas=piezas_de(1000))

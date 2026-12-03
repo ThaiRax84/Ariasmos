@@ -19,7 +19,7 @@ from solicitudes.models import Solicitud
 
 from .banco_ayudas import cuenta_principal, estado, pdf, spei
 from .conftest import cliente
-from .libro_ayudas import cobro_en_piezas, preparar_conceptos, titular_activo, turno_de, verificar_sumas
+from .libro_ayudas import cobro_en_piezas, preparar_conceptos, surtir_caja, titular_activo, turno_de, verificar_sumas
 
 class Formularios(HTMLParser):
     def __init__(self, ruta):
@@ -148,6 +148,7 @@ def test_retiro_reenviado_no_retira_dos_veces(base):
         fijar(clave, valor)
     turno = turno_de(personas["op"])
     libro.registrar_pago(ana, 200000, Pago.EFECTIVO, personas["op"], turno=turno, piezas=cobro_en_piezas(200000))
+    surtir_caja(turno, personas["op"])
     motivo = MotivoRetiro.objects.get(nombre="Compra de insumos")
     op = cliente(personas["op"])
     ruta = reverse("caja:retiro_nuevo")

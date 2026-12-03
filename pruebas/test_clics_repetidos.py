@@ -65,7 +65,7 @@ def escenario(transactional_db):
 
 
 def _turno_con_efectivo(escenario):
-    turno = abrir_turno(escenario["op"], escenario["caja"], 0, piezas={"100000": 2})
+    turno = abrir_turno(escenario["op"], escenario["caja"], 0, piezas={"100000": 2, "10000": 2})
     libro.registrar_pago(escenario["ana"], 50000, Pago.EFECTIVO, escenario["op"], turno=turno, piezas={"recibidas": {"50000": 1}, "cambio": {}})
     return turno
 
@@ -78,7 +78,7 @@ def test_abrir_turno_con_diez_clics(escenario):
 
 
 def test_cobrar_con_diez_clics(escenario):
-    abrir_turno(escenario["op"], escenario["caja"], 0, piezas={"10000": 5})
+    abrir_turno(escenario["op"], escenario["caja"], 0, piezas={"10000": 5, "50000": 1})
     datos = {CAMPO: ficha(), "paso": "confirmar", "ficha": secrets.token_urlsafe(24), "importe": "50000", "r_100000": "1", "c_50000": "1"}
     al_mismo_tiempo(cliente(escenario["op"]), reverse("cobros:cobrar", args=[escenario["ana"].pk]), datos)
     assert Pago.objects.count() == 1
@@ -115,7 +115,7 @@ def test_vender_con_diez_clics(escenario):
     cuaderno = Articulo.objects.create(clave="CUA-1", nombre="Cuaderno", precio=5000, concepto=libros)
     conteo = inventario.subir_conteo({cuaderno.pk: 20}, escenario["op"], Conteo.PANTALLA)
     motor.aprobar(conteo.solicitud, escenario["sup"])
-    abrir_turno(escenario["op"], escenario["caja"], 0, piezas={"1000": 5})
+    abrir_turno(escenario["op"], escenario["caja"], 0, piezas={"1000": 5, "10000": 1})
     datos = {CAMPO: ficha(), "paso": "confirmar", "ficha": secrets.token_urlsafe(24), f"cantidad_{cuaderno.pk}": "2", "r_20000": "1", "c_10000": "1"}
     al_mismo_tiempo(cliente(escenario["op"]), reverse("inventario:vender_publico"), datos)
     assert Venta.objects.count() == 1
@@ -134,7 +134,7 @@ def test_retirar_con_diez_clics(escenario):
 
 def test_cerrar_turno_con_diez_clics(escenario):
     turno = _turno_con_efectivo(escenario)
-    datos = {CAMPO: ficha(), "d_100000": "2", "d_50000": "1", "nota": ""}
+    datos = {CAMPO: ficha(), "d_100000": "2", "d_50000": "1", "d_10000": "2", "nota": ""}
     al_mismo_tiempo(cliente(escenario["op"]), reverse("caja:cerrar", args=[turno.pk]), datos)
     assert Arqueo.objects.count() == 1
     assert Turno.objects.get(pk=turno.pk).estado == Turno.CERRADO
