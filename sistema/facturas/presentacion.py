@@ -5,7 +5,7 @@ from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from cobros.models import Pago, Recibo
-from configuracion.models import hoy_negocio, zona_negocio
+from configuracion.models import con_vocabulario, hoy_negocio, zona_negocio
 from configuracion.moneda import formatear
 
 from . import catalogos, perfiles
@@ -92,7 +92,7 @@ def filas_para_copiar(perfil, recibo, colegiaturas):
     filas += [("Concepto", concepto, concepto), ("Importe", formatear(pago.importe), importe_plano(pago.importe)), ("Forma de pago", pago.get_medio_display(), pago.get_medio_display())]
     dato = perfiles.dato_escolar(pago.titular) if colegiaturas else None
     if dato is not None and dato.curp:
-        filas.append(("CURP del alumno", dato.curp, dato.curp))
+        filas.append((con_vocabulario("CURP del {titular_min}"), dato.curp, dato.curp))
     if dato is not None and dato.nivel is not None:
         nivel = f"{dato.nivel.nombre} · {dato.nivel.rvoe}" if dato.nivel.rvoe else dato.nivel.nombre
         filas.append(("Nivel y RVOE", nivel, nivel))

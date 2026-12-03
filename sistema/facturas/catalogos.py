@@ -25,7 +25,7 @@ REGIMENES = (
 
 USOS = (
     ("G01", "Adquisición de mercancías"),
-    ("G02", "Devoluciones, descuentos o bonificaciones"),
+    ("G02", "Devoluciones o bonificaciones"),
     ("G03", "Gastos en general"),
     ("I01", "Construcciones"),
     ("I02", "Mobiliario y equipo de oficina por inversiones"),

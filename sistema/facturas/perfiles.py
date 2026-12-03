@@ -1,6 +1,6 @@
 from django.core.exceptions import ObjectDoesNotExist
 
-from configuracion.models import parametro
+from configuracion.models import con_vocabulario, parametro
 
 from .models import PerfilFiscal
 
@@ -44,9 +44,9 @@ def _faltas_escolares(titular):
     dato = dato_escolar(titular)
     faltas = []
     if dato is None or not dato.curp:
-        faltas.append(Falta("CURP", "Falta la CURP del alumno."))
+        faltas.append(Falta("CURP", con_vocabulario("Falta la CURP del {titular_min}.")))
     if dato is None or dato.nivel is None:
-        faltas.append(Falta("Nivel", "Falta el nivel del alumno."))
+        faltas.append(Falta("Nivel", con_vocabulario("Falta el nivel del {titular_min}.")))
     elif not dato.nivel.rvoe:
         faltas.append(Falta(f"Clave RVOE de {dato.nivel.nombre}", f"Falta la clave RVOE de {dato.nivel.nombre}: captúrala en Facturas · Configuración."))
     return faltas

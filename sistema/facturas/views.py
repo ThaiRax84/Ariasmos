@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.cache import add_never_cache_headers
 
 from cobros.models import Pago, Recibo
-from configuracion.models import parametro, zona_negocio
+from configuracion.models import con_vocabulario, parametro, zona_negocio
 from cuentas.decoradores import requiere_ingresos, requiere_permiso
 from cuentas.permisos import ve_ingresos
 from nucleo.exportar import neutralizar
@@ -219,7 +219,7 @@ def perfil_familia(request, pk):
     if formulario.is_bound and formulario.is_valid():
         servicios.guardar_perfil(familia, formulario.datos_limpios, request.user, request)
         return _terminar_perfil(request)
-    return _pantalla_de_perfil(request, formulario, f"Datos fiscales de la familia {familia.nombre}")
+    return _pantalla_de_perfil(request, formulario, con_vocabulario("Datos fiscales de la {familia_min} ") + familia.nombre)
 
 
 @requiere_permiso(HACE)
@@ -231,7 +231,7 @@ def perfil_titular(request, pk):
     if formulario.is_bound and formulario.is_valid():
         servicios.guardar_datos_de_titular(titular, formulario.datos_limpios, request.user, request)
         return _terminar_perfil(request)
-    return _pantalla_de_perfil(request, formulario, f"Datos fiscales de {titular.nombre_completo}" if dueno is titular else f"Datos fiscales de la familia {dueno.nombre}")
+    return _pantalla_de_perfil(request, formulario, f"Datos fiscales de {titular.nombre_completo}" if dueno is titular else con_vocabulario("Datos fiscales de la {familia_min} ") + dueno.nombre)
 
 
 @requiere_permiso(HACE)

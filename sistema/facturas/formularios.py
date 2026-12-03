@@ -2,6 +2,7 @@ import re
 
 from django import forms
 
+from configuracion.models import con_vocabulario
 from proyecto.dependencias import depende
 
 from . import catalogos, identificadores
@@ -15,7 +16,7 @@ FOLIO_FISCAL = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-F
 AYUDAS = {
     "rfc": "13 letras y números si es persona, 12 si es empresa.",
     "codigo_postal": "El de su domicilio ante el SAT, que puede no ser el de su casa.",
-    "regimen": "Viene en sus documentos del SAT. En familias, lo más común es Sueldos y salarios.",
+    "regimen": "Viene en sus documentos del SAT. Lo más común es Sueldos y salarios.",
 }
 AYUDA_REQUIERE = "Si hoy dice que no, se le piden los datos después, al cobrar."
 AYUDA_RVOE = "La autorización oficial de la escuela. Una por cada nivel que impartes."
@@ -46,7 +47,7 @@ def campos_fiscales(colegiaturas, regimen=""):
         "correo": forms.EmailField(label="Correo", max_length=254, required=False),
     }
     if colegiaturas:
-        campos["curp"] = forms.CharField(label="CURP del alumno", max_length=30, required=False, widget=forms.TextInput(attrs={"autocomplete": "off", "spellcheck": "false"}))
+        campos["curp"] = forms.CharField(label=con_vocabulario("CURP del {titular_min}"), max_length=30, required=False, widget=forms.TextInput(attrs={"autocomplete": "off", "spellcheck": "false"}))
         campos["nivel"] = forms.ModelChoiceField(label="Nivel", queryset=NivelEscolar.objects.none(), required=False, empty_label="Elige…")
         campos["curp"].escolar = campos["nivel"].escolar = True
     campos["revisado"] = forms.BooleanField(label="Ya lo revisé", required=False)
@@ -147,12 +148,13 @@ def direccion_de_programa(texto):
 
 
 class FormularioConfiguracion(forms.Form):
-    facturas_programa = forms.CharField(label="Dirección del programa de facturas", max_length=MAXIMO_PROGRAMA + 100, required=False, widget=forms.TextInput(attrs={"placeholder": "https://", "autocomplete": "off"}))
-    facturas_colegiaturas = forms.BooleanField(label="Pedir CURP, nivel y clave RVOE del alumno", required=False)
+    facturas_programa = forms.CharField(label="Enlace del programa de facturas", max_length=MAXIMO_PROGRAMA + 100, required=False, widget=forms.TextInput(attrs={"placeholder": "https://", "autocomplete": "off"}))
+    facturas_colegiaturas = forms.BooleanField(label="", required=False)
 
     def __init__(self, *args, niveles, **kwargs):
         super().__init__(*args, **kwargs)
         self.niveles = list(niveles)
+        self.fields["facturas_colegiaturas"].label = con_vocabulario("Pedir CURP, nivel y clave RVOE del {titular_min}")
         for nivel in self.niveles:
             self.fields[f"rvoe_{nivel.pk}"] = forms.CharField(label=f"Clave RVOE de {nivel.nombre}", max_length=40, required=False, initial=nivel.rvoe)
             self.fields[f"rvoe_{nivel.pk}"].ayuda = AYUDA_RVOE

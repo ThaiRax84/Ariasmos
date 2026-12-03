@@ -91,8 +91,8 @@ PARAMETROS = {
     "transferencias_reintentos": ("5,30,120", "Minutos desde el aviso en que se vuelve a revisar una transferencia que todavía no se refleja (de 1 a 3 valores crecientes, cada uno de 1 a 1440, separados por comas)"),
     "se_da_credito": (1, "1 si los clientes pueden quedar a deber (ventas y cargos a cuenta); 0 si todo se paga en el momento"),
     "facturas_activas": (1, "1 para preparar facturas; 0 para ocultarlas por completo"),
-    "facturas_colegiaturas": (0, "1 para pedir CURP, nivel y clave RVOE del alumno al preparar facturas de colegiaturas; 0 para no pedirlos"),
-    "facturas_programa": ("", "Dirección https:// del programa con el que el negocio hace sus facturas (vacía si no se usa)"),
+    "facturas_colegiaturas": (0, "1 para pedir CURP, nivel y clave RVOE del {titular_min} al preparar facturas de colegiaturas; 0 para no pedirlos"),
+    "facturas_programa": ("", "Enlace https:// del programa con el que el negocio hace sus facturas (vacía si no se usa)"),
     "porcentaje_existencia_baja": (20, "Porcentaje de su nivel de referencia (existencia tras su última entrada o conteo aprobado) en o bajo el cual un artículo tiene existencia baja"),
 }
 
