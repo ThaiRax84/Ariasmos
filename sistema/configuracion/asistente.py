@@ -56,7 +56,7 @@ from .formularios import (
     valores_caja,
     valores_reglas,
 )
-from .grupos import guardar_grupos, guardar_tarifas, quitar_tarifas, reiniciar_grupos
+from .grupos import aviso_de_borrado, guardar_grupos, guardar_tarifas, precios_que_se_pierden, quitar_tarifas, reiniciar_grupos
 from .resumen import resumir
 from .models import VOCABULARIO_BASE, AvanceAsistente, Negocio, Parametro, Vocabulario, con_vocabulario, hoy_negocio, parametro, vocabulario
 
@@ -422,22 +422,30 @@ def grupos(request):
     if request.method == "POST" and request.POST.get("accion") == "otro":
         _rellenar(formulario, request.POST)
     elif request.method == "POST" and formulario.is_valid():
-        _olvidar(request, "grupos")
         return _guardar_grupos(request, formulario)
-    rotulos = {"lista_titulo": con_vocabulario("Tus {agrupaciones_min}", textos), "agregar": con_vocabulario("Agregar {agrupacion_min}", textos)}
+    return _pantalla_grupos(request, formulario)
+
+
+def _pantalla_grupos(request, formulario, aviso=None):
+    textos = _textos(request)
+    rotulos = {"lista_titulo": con_vocabulario("Tus {agrupaciones_min}", textos), "agregar": con_vocabulario("Agregar {agrupacion_min}", textos), "aviso": aviso}
     return _paso(request, "asistente/grupos.html", formulario, "grupos", con_vocabulario("Cobro por {agrupacion_min}", textos), **rotulos)
 
 
 def _guardar_grupos(request, formulario):
     por_grupo = formulario.cleaned_data["por_grupo"] == "si"
     nombres = formulario.nombres() if por_grupo else []
+    perdidos = precios_que_se_pierden(nombres, por_grupo)
+    if perdidos and request.POST.get("confirmar_borrado") != "1":
+        return _pantalla_grupos(request, formulario, aviso_de_borrado(perdidos, nombres))
+    _olvidar(request, "grupos")
     with transaction.atomic():
         if por_grupo:
             guardar_grupos(nombres)
         else:
             quitar_tarifas()
         _guardar_estado(request, por_grupo=por_grupo)
-        registrar("asistente_grupos", datos={"por_grupo": por_grupo, "nombres": nombres}, request=request)
+        registrar("asistente_grupos", datos={"por_grupo": por_grupo, "nombres": nombres, "precios_borrados": sum(n for _, n in perdidos)}, request=request)
     return _seguir(request, "conceptos")
 
 

@@ -84,7 +84,8 @@ def test_igual_para_todos_repinta_sin_guardar_y_pasar_a_no_borra_las_tarifas():
     assert not TarifaAgrupacion.objects.exists()
     c.post(reverse("asistente:conceptos"), {**datos, f"importe_{conceptos[0].pk}_{agrupaciones[1].pk}": "700"})
     assert TarifaAgrupacion.objects.count() == 2
-    assert enviar_grupos(c, por_grupo="no").url == reverse("asistente:conceptos")
+    assert enviar_grupos(c, por_grupo="no").status_code == 200 and TarifaAgrupacion.objects.count() == 2
+    assert c.post(reverse("asistente:grupos"), {"por_grupo": "no", "confirmar_borrado": "1"}).url == reverse("asistente:conceptos")
     assert not TarifaAgrupacion.objects.exists() and Agrupacion.objects.count() == 2
     sin_grupos = {f"importe_{k.pk}": "100" for k in conceptos}
     assert c.post(reverse("asistente:conceptos"), sin_grupos).url == reverse("asistente:credito")

@@ -6,6 +6,8 @@ from configuracion.models import Parametro, parametro
 from inventario import servicios as inventario
 from inventario.models import Venta
 from rezagos.models import ILIMITADO, VALOR, LimiteAdeudo
+from tarifas.models import TarifaAgrupacion
+from titulares.models import Agrupacion
 
 from .conftest import cliente
 from .test_configurador import instalar_hasta_grupos
@@ -38,3 +40,22 @@ def test_sin_credito_el_servidor_rechaza_ventas_y_cargos_a_cuenta(base):  # noqa
     antes = Cargo.objects.count()
     respuesta = sup.post(reverse("cobros:cargo_manual", args=[ana.pk]), {"concepto": ConceptoCobro.objects.get(nombre="Libros").pk, "cantidad": 1})
     assert respuesta.status_code == 200 and "no da crédito" in respuesta.content.decode() and Cargo.objects.count() == antes
+
+
+@pytest.mark.django_db
+def test_quitar_un_grupo_con_precios_avisa_y_solo_borra_al_confirmar():
+    c = instalar_hasta_grupos()
+    ruta = reverse("asistente:grupos")
+    c.post(ruta, {"por_grupo": "si", "grupo_1": "Grupo norte", "grupo_2": "Grupo sur"})
+    concepto = ConceptoCobro.objects.first()
+    for grupo in Agrupacion.objects.all():
+        TarifaAgrupacion.objects.create(concepto=concepto, agrupacion=grupo, importe_centavos=1000)
+    cambio = {"por_grupo": "si", "grupo_1": "Grupo Norte A", "grupo_2": "Grupo sur"}
+    aviso = c.post(ruta, cambio)
+    pagina = aviso.content.decode()
+    assert aviso.status_code == 200 and "¿Cambiar «Grupo norte» por «Grupo Norte A»?" in pagina and "Se borra el precio" in pagina
+    assert TarifaAgrupacion.objects.count() == 2 and Agrupacion.objects.filter(nombre="Grupo norte").exists()
+    assert c.post(ruta, {**cambio, "grupo_1": "GRUPO NORTE", "grupo_2": "grupo sur"}).url == reverse("asistente:conceptos")
+    assert TarifaAgrupacion.objects.count() == 2
+    assert c.post(ruta, {**cambio, "confirmar_borrado": "1"}).url == reverse("asistente:conceptos")
+    assert TarifaAgrupacion.objects.count() == 1 and not Agrupacion.objects.filter(nombre="Grupo norte").exists()

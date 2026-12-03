@@ -3,6 +3,14 @@
 <form method="post" class="pila" novalidate>
   {% csrf_token %}
   <button type="submit" class="envio-por-omision" tabindex="-1" aria-hidden="true">Continuar</button>
+  {% if aviso %}
+  <section class="panel alerta" role="alert" aria-labelledby="aviso-borrado">
+    <h2 id="aviso-borrado">{{ aviso.titulo }}</h2>
+    <p>{{ aviso.texto }}</p>
+    {% if aviso.cambio %}<p>Si solo quieres corregir mayúsculas o acentos, no se borra nada.</p>{% endif %}
+    <div class="acciones"><a class="boton secundario" href="{% url 'asistente:grupos' %}">No cambiar</a><button class="boton" type="submit" name="confirmar_borrado" value="1">Cambiar y borrar precios</button></div>
+  </section>
+  {% endif %}
   {% if formulario.non_field_errors %}<div class="errores" role="alert">{% for e in formulario.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
   <fieldset class="panel opciones-grupo">
     <legend class="solo-lectores">{{ formulario.por_grupo.label }}</legend>
