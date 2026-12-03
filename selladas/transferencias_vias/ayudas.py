@@ -44,12 +44,12 @@ def fijar(clave, valor):
 
 # ---------- Comprobantes (vía «comprobante») ----------
 
-def abono(clave=CLAVE, monto=IMPORTE, concepto="", referencia="", dia=None):
+def abono(clave=CLAVE, monto=IMPORTE, concepto="", referencia="", dia=None, cuenta=CUENTA_PAGADOR):
     """Lo que respondería Banxico para una transferencia confirmada. `dia` pasado: abono a las 10:00 de ese día."""
     momento = datetime.now(ZONA) - timedelta(minutes=5) if dia is None or dia >= hoy() else datetime.combine(dia, time(10, 0), tzinfo=ZONA)
     return cep.Resultado(
         cep.CONFIRMADO, clave_rastreo=clave, referencia=referencia, abono=momento, monto=monto, concepto=concepto,
-        ordenante=cep.Cuenta(nombre="Persona ficticia", banco="BBVA", cuenta=CUENTA_PAGADOR), beneficiario=cep.Cuenta(cuenta=CLABE),
+        ordenante=cep.Cuenta(nombre="Persona ficticia", banco="BBVA", cuenta=cuenta), beneficiario=cep.Cuenta(cuenta=CLABE),
     )
 
 

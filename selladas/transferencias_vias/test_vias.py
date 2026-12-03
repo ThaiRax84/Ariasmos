@@ -1,4 +1,4 @@
-"""Fase 18b, vuelta 3: una transferencia, un solo registro (contrato, secciones 12 y 12-bis, casos V1 a V15).
+"""Fase 18b, vuelta 3: una transferencia, un solo registro (contrato, secciones 12, 12-bis, 12-ter y 12-quater, casos V1 a V20).
 
 Cada prueba comprueba lo que importa: cuántos pagos vivos quedan y a quién, si el segundo (o tercer) movimiento
 quedó ligado al grupo (`MISMO`, `mismo_que = raíz`) o por identificar sin pago, y el estado del comprobante.
@@ -17,6 +17,7 @@ from .ayudas import (
     CLAVE, CUENTA_PAGADOR, IMPORTE, OTRA_CLAVE, abono, aplicar_a_mano, aplicar_en_cola, csv_uno, del_comprobante, detenido, familia, fijar,
     fijar_topes, hoy, importar_carpeta, importar_csv, importar_pdf, ligado, pagos, pdf_uno, recibir, spei,
 )
+from .ayudas import cliente, reverse
 
 APLICADO = "aplicado"
 POR_REVISAR = "por_revisar"
@@ -55,7 +56,8 @@ def test_v1_comprobante_luego_pdf_luego_csv_un_solo_pago(escuela, texto_csv):
     fila = csv_uno(escuela.sup, referencia, concepto)
     assert pagos() == Counter({"Ana": 1}), f"la tercera vía aplicó otra vez: {fila.estado}"
     if texto_csv == "mismo":
-        assert ligado(fila, raiz), "regla A: referencia y concepto iguales a los del grupo, aunque el grupo ya esté confirmado por el PDF"
+        # 12-quater: la fila coincide por texto con el PDF (otro estado de cuenta), no con el comprobante; misma fecha, Ana y fila única.
+        assert ligado(fila, raiz), "regla A.2 entre estados de cuenta: texto igual al del PDF del grupo, aunque el grupo ya esté confirmado"
     else:
         assert parecido(fila, raiz) and fila.sugerencia == ana.matricula
     c.refresh_from_db()
@@ -78,7 +80,7 @@ def test_v2_pdf_luego_comprobante_luego_csv_un_solo_pago(escuela, texto_csv):
     fila = csv_uno(escuela.sup, referencia, concepto)
     assert pagos() == Counter({"Ana": 1}), f"el CSV aplicó otra vez: {fila.estado}"
     if texto_csv == "mismo":
-        assert ligado(fila, raiz), "regla A: misma fecha y mismo texto que la raíz"
+        assert ligado(fila, raiz), "regla A.2 entre estados de cuenta: misma fecha y mismo texto que el PDF raíz"
     else:
         assert parecido(fila, raiz) and fila.sugerencia == ana.matricula
 
@@ -185,6 +187,22 @@ def test_v5_la_ventana_se_lee_del_parametro(escuela):
     from configuracion.models import parametro
 
     assert parametro("dias_tolerancia_transferencia") == 0
+
+
+@pytest.mark.parametrize("ventana,dias,se_liga", [(3, 5, True), (0, 1, True), (3, 7, True), (3, 8, False)])
+def test_v5_mismo_rastreo_liga_hasta_7_dias_sin_depender_de_la_ventana(escuela, ventana, dias, se_liga):
+    """12-ter A.1: con la misma clave de rastreo se liga a 7 días o menos, sea cual sea la ventana; a 8 queda posible duplicado."""
+    ana = escuela.ana
+    fijar("dias_tolerancia_transferencia", ventana)
+    dia = hoy() - timedelta(days=dias)
+    recibir(escuela, abono(**colegiatura(ana), dia=dia), dia=dia)
+    raiz = del_comprobante()
+    oficial = pdf_uno(escuela.sup, concepto="texto del banco", rastreo=CLAVE)
+    assert pagos() == Counter({"Ana": 1}), f"mismo rastreo a {dias} días se aplicó otra vez: {oficial.estado}"
+    if se_liga:
+        assert ligado(oficial, raiz)
+    else:
+        assert detenido(oficial) and oficial.posible_duplicado and oficial.parecido_a_id == raiz.pk
 
 
 # ---------- V6. Pendiente sugerido o propuesto a un hermano y comprobante del otro: no se aplica solo ----------
@@ -392,10 +410,8 @@ def test_v12_raiz_con_pago_cancelado_y_luego_el_csv(escuela, texto_csv):
     referencia, concepto = (ana.matricula, "colegiatura") if texto_csv == "mismo" else otro_texto(ana)
     fila = csv_uno(sup, referencia, concepto)
     assert not pagos(), f"tras cancelar el pago, el CSV de la misma transferencia se aplicó solo: {fila.estado}"
-    if texto_csv == "mismo":
-        assert ligado(fila, raiz), "regla A: misma fecha y mismo texto"
-    else:
-        assert parecido(fila, raiz)
+    # 12-quater: por texto nunca se liga en silencio con un comprobante; la raíz cancelada conserva la sugerencia y detiene.
+    assert parecido(fila, raiz) and fila.mismo_que_id is None
 
 
 # ---------- V13. Misma cuenta del pagador, el CSV lo atribuiría a OTRA familia: no se aplica solo ----------
@@ -468,3 +484,153 @@ def test_v15_segundo_pago_real_dos_dias_despues_no_se_liga_en_silencio(escuela, 
     aplicar_a_mano(sup, fila, ana, es_otro_pago=True)
     fila.refresh_from_db()
     assert fila.estado == MovimientoBancario.APLICADO and pagos() == Counter({"Ana": 2}), "el segundo pago real queda acreditado"
+
+
+# ---------- V16. Comprobante con la matrícula de otra familia, corregido a mano, y luego el CSV ----------
+
+@pytest.mark.parametrize("como", ["se_aplico_al_otro", "quedo_por_revisar"])
+def test_v16_comprobante_corregido_a_mano_y_csv_con_la_matricula_equivocada(escuela, como):
+    ana, sup = escuela.ana, escuela.sup
+    beto = escuela.alumno("Beto")
+    familia(ana)
+    familia(beto)
+    if como == "quedo_por_revisar":  # la cuenta del pagador es confiable de Ana: la matrícula de Beto la contradice
+        fijar("aplicar_solo_por_pagador", 1)
+        from django.utils import timezone
+
+        ReglaPagador.objects.create(cuenta_pagador=CUENTA_PAGADOR, titular=ana, familia_id=ana.familia_id, confirmaciones=9, ultima_vez=timezone.now())
+    c = recibir(escuela, abono(referencia=beto.matricula, concepto="colegiatura"))
+    raiz = del_comprobante()
+    if raiz.estado == MovimientoBancario.APLICADO:
+        assert como == "se_aplico_al_otro" and raiz.pago.titular == beto
+        libro.revertir_pago(raiz.pago, "Era de Ana: escribió mal la matrícula", sup)
+    assert detenido(raiz)
+    aplicar_a_mano(sup, raiz, ana, es_otro_pago=True)  # la persona lo corrige a la familia correcta
+    assert pagos() == Counter({"Ana": 1})
+
+    fila = csv_uno(sup, beto.matricula, "colegiatura")
+    assert pagos() == Counter({"Ana": 1}), f"la misma transferencia se aplicó sola a la otra familia: {fila.estado}"
+    assert parecido(fila, raiz), "la matrícula de Beto en el texto del comprobante es una identidad del grupo"
+
+
+# ---------- V17. Dos transferencias reales iguales de la misma familia el mismo día ----------
+
+@pytest.mark.parametrize("primero", ["csv_de_la_manana", "comprobante"])
+def test_v17_dos_transferencias_iguales_de_la_misma_familia_el_mismo_dia(escuela, primero):
+    ana, sup = escuela.ana, escuela.sup
+    if primero == "csv_de_la_manana":
+        raiz = csv_uno(sup, ana.matricula, "colegiatura")
+        c = recibir(escuela, abono(referencia=ana.matricula, concepto="colegiatura"))
+        nuevo = del_comprobante()
+        assert c.estado == POR_REVISAR and c.motivo == conciliacion.texto_parecido(raiz)
+    else:
+        c = recibir(escuela, abono(referencia=ana.matricula, concepto="colegiatura"))
+        raiz = del_comprobante()
+        nuevo = csv_uno(sup, ana.matricula, "colegiatura")  # CSV parcial: solo trae la otra transferencia
+    assert pagos() == Counter({"Ana": 1})
+    assert nuevo.mismo_que_id is None, "por texto nunca se liga en silencio con un comprobante: se escondería un pago real"
+    assert parecido(nuevo, raiz)
+
+    aplicar_a_mano(sup, nuevo, ana, es_otro_pago=True)  # la persona sabe que son dos
+    assert pagos() == Counter({"Ana": 2})
+    c.refresh_from_db()
+    assert c.estado == APLICADO and c.titular == ana
+
+
+# ---------- V18. 30 familias, concepto genérico, 10 con comprobante, CSV con las 30 ----------
+
+def rastreo_de(i):
+    return f"MBAN0100261203{i:010d}"
+
+
+def pagador_de(i):
+    return f"0121800{i + 1:011d}"
+
+
+def test_v18_treinta_familias_diez_con_comprobante(escuela):
+    sup = escuela.sup
+    alumnos = [escuela.ana] + [escuela.alumno(f"Familia{i:02d}") for i in range(1, 30)]
+    for alumno in alumnos:
+        familia(alumno)
+    raices = {}
+    for i in range(10):
+        c = recibir(escuela, abono(clave=rastreo_de(i), referencia=alumnos[i].matricula, concepto="colegiatura", cuenta=pagador_de(i)), clave=rastreo_de(i))
+        assert c.estado == APLICADO and c.titular == alumnos[i]
+        raices[alumnos[i].matricula] = del_comprobante(rastreo_de(i))
+    assert sum(pagos().values()) == 10
+
+    archivo = importar_csv(sup, [(hoy(), a.matricula, "colegiatura", IMPORTE) for a in alumnos])
+    filas = list(archivo.lista.all())
+    aplicadas = [f for f in filas if f.estado == MovimientoBancario.APLICADO]
+    detenidas = [f for f in filas if f.estado == MovimientoBancario.POR_IDENTIFICAR]
+    assert len(aplicadas) == 20 and len(detenidas) == 10, f"{len(aplicadas)} aplicadas solas y {len(detenidas)} detenidas"
+    assert {f.referencia for f in aplicadas} == {a.matricula for a in alumnos[10:]}
+    for f in detenidas:
+        assert f.pago_id is None and f.mismo_que_id is None
+        assert f.parecido_a_id == raices[f.referencia].pk, "cada fila detenida apunta al grupo de SU familia"
+    ajenos = [f.pk for f in filas if f.parecido_a_id and (f.referencia not in raices or f.parecido_a_id != raices[f.referencia].pk)]
+    assert not ajenos, f"filas con aviso hacia un grupo de otra familia: {ajenos}"
+    assert sum(pagos().values()) == 30 and set(pagos().values()) == {1}
+
+    for f in detenidas:
+        cliente(sup).post(reverse("conciliacion:mismo", args=[f.pk]))  # «Es el mismo movimiento»
+        assert ligado(f, raices[f.referencia])
+    assert sum(pagos().values()) == 30 and set(pagos().values()) == {1}, "tras resolver: 30 pagos, nunca 40"
+
+
+# ---------- V19. Raíz «no es cobro» y después el estado de cuenta o un comprobante ----------
+
+def test_v19_no_es_cobro_y_luego_el_pdf_con_el_mismo_rastreo_se_liga_sin_pago(escuela):
+    ana, sup = escuela.ana, escuela.sup
+    recibir(escuela, abono(**colegiatura(ana)))
+    raiz = del_comprobante()
+    libro.revertir_pago(raiz.pago, "La devolvimos", sup)
+    conciliacion.no_es_cobro(MovimientoBancario.objects.get(pk=raiz.pk), "Devuelta al papá", sup)
+    oficial = pdf_uno(sup, concepto=f"SPEI {ana.matricula}", rastreo=CLAVE)
+    assert ligado(oficial, raiz) and not pagos()
+
+
+def test_v19_no_es_cobro_y_luego_el_csv_con_la_misma_matricula_se_detiene(escuela):
+    ana, sup = escuela.ana, escuela.sup
+    recibir(escuela, abono(**colegiatura(ana)))
+    raiz = del_comprobante()
+    libro.revertir_pago(raiz.pago, "La devolvimos", sup)
+    conciliacion.no_es_cobro(MovimientoBancario.objects.get(pk=raiz.pk), "Devuelta al papá", sup)
+    fila = csv_uno(sup, *otro_texto(ana))
+    assert not pagos(), f"la transferencia «no es cobro» se aplicó sola por el CSV: {fila.estado}"
+    assert parecido(fila, raiz)
+
+
+def test_v19_no_es_cobro_y_luego_el_comprobante_con_esa_clave(escuela):
+    ana, sup = escuela.ana, escuela.sup
+    raiz = pdf_uno(sup, referencia=ana.matricula, concepto="colegiatura", rastreo=CLAVE)
+    libro.revertir_pago(raiz.pago, "La devolvimos", sup)
+    conciliacion.no_es_cobro(MovimientoBancario.objects.get(pk=raiz.pk), "Devuelta al papá", sup)
+    c = recibir(escuela, abono(**colegiatura(ana)))
+    assert not pagos()
+    assert c.estado == POR_REVISAR and c.motivo == 'Ese movimiento se marcó como "no es cobro" en Conciliación.'
+
+
+# ---------- V20. Un alumno que cambia de familia entre una vía y la otra ----------
+
+@pytest.mark.parametrize("quien", ["el_del_pago", "el_del_texto"])
+def test_v20_alumno_que_cambia_de_familia_entre_vias(escuela, quien):
+    from titulares.models import Familia, Titular
+
+    ana, sup = escuela.ana, escuela.sup
+    beto = escuela.alumno("Beto")
+    familia(ana, beto)
+    c = recibir(escuela, abono(**colegiatura(ana)))
+    raiz = del_comprobante()
+    if quien == "el_del_pago":  # la persona lo aplicó al hermano y después el hermano cambia de familia
+        libro.revertir_pago(raiz.pago, "Era para Beto", sup)
+        aplicar_a_mano(sup, raiz, beto, es_otro_pago=True)
+        Titular.objects.filter(pk=beto.pk).update(familia=Familia.objects.create(nombre="Familia ficticia nueva"))
+        esperado = Counter({"Beto": 1})
+    else:  # Ana cambia de familia después de pagar
+        Titular.objects.filter(pk=ana.pk).update(familia=Familia.objects.create(nombre="Familia ficticia nueva"))
+        esperado = Counter({"Ana": 1})
+    assert pagos() == esperado
+    fila = csv_uno(sup, *otro_texto(ana))
+    assert pagos() == esperado, f"una transferencia, dos pagos: {pagos()}"
+    assert parecido(fila, raiz)
