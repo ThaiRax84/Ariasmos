@@ -259,7 +259,7 @@ def aplicar_varios(request):
 @requiere_permiso(*VEN_COLA)
 @requiere_ingresos
 def movimiento(request, pk):
-    objeto = get_object_or_404(MovimientoBancario.objects.select_related("cuenta__banco", "propuesta", "propuesta_por", "pago__titular", "pago__recibo", "traslado__origen", "resuelto_por"), pk=pk)
+    objeto = get_object_or_404(MovimientoBancario.objects.select_related("cuenta__banco", "propuesta", "propuesta_por", "pago__titular", "pago__recibo", "traslado__origen", "resuelto_por", "parecido_a__pago__recibo", "parecido_a__importacion"), pk=pk)
     concilia = request.user.tiene_permiso(CONCILIA)
     sugeridos = [t for t in (Titular.objects.filter(matricula=m).first() for m in ([objeto.sugerencia] if objeto.sugerencia else []) + list(objeto.alternativas or [])) if t]
     consulta = request.GET.get("q", "").strip()[:60]
@@ -276,6 +276,7 @@ def movimiento(request, pk):
         "movimiento": objeto,
         "concilia": concilia,
         "sugeridos": sugeridos,
+        "parecido": conciliacion.texto_parecido(objeto.parecido_a) if objeto.parecido_a_id else "",
         "q": consulta,
         "orden": orden,
         "encontrados": encontrados,
@@ -326,6 +327,12 @@ def no_cobro(request, pk):
         messages.error(request, "Escribe el motivo.")
         return redirect("conciliacion:movimiento", pk=pk)
     return _resolver(request, pk, lambda m: conciliacion.no_es_cobro(m, formulario.cleaned_data["motivo"], request.user, request))
+
+
+@requiere_permiso(CONCILIA)
+@require_POST
+def mismo(request, pk):
+    return _resolver(request, pk, lambda m: conciliacion.ligar_a_mano(m, request.user, request))
 
 
 @requiere_permiso(CONCILIA)

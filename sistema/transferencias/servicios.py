@@ -131,6 +131,20 @@ def resuelto_en_conciliacion(movimiento, usuario, titular=None, nota=""):
     Comprobante.objects.filter(movimiento=movimiento, estado=POR_REVISAR).update(resuelto_por=usuario, resuelto_en=timezone.now(), proxima_consulta=None, **cambios)
 
 
+def ligado_en_conciliacion(movimiento, otro, usuario):
+    cambios = {"movimiento": otro, "resuelto_por": usuario, "resuelto_en": timezone.now(), "proxima_consulta": None}
+    if otro.estado == MovimientoBancario.APLICADO:
+        titular = otro.pago.titular
+        cambios.update(estado=APLICADO, titular=titular, motivo=f"Se ligó a un pago ya aplicado a {titular.nombre_completo}."[:200])
+    Comprobante.objects.filter(movimiento=movimiento, estado=POR_REVISAR).update(**cambios)
+
+
+def pago_cancelado(movimiento_id):
+    Comprobante.objects.filter(movimiento_id=movimiento_id, estado=APLICADO).update(
+        estado=POR_REVISAR, titular=None, motivo="El pago se canceló", resuelto_por=None, resuelto_en=None
+    )
+
+
 def _cuentas_del_negocio():
     return tuple(CuentaBancaria.objects.filter(activa=True, tipo=CuentaBancaria.CLABE).values_list("clabe", flat=True))
 
@@ -221,7 +235,7 @@ def _aplicar(c, resultado):
         importacion = llegadas.recibir(ORIGEN, [llegadas.Aviso(**resultado.como_aviso())], aplicar=emparejamiento.aplicar)
     except (llegadas.ErrorLlegada, conciliacion.ErrorConciliacion) as error:
         return _cerrar(c, POR_REVISAR, f"El pago está comprobado, pero no se pudo registrar: {error}")
-    movimiento = importacion.lista.select_related("pago__titular").first()
+    movimiento = importacion.lista.select_related("pago__titular", "mismo_que__pago__titular", "parecido_a__pago__recibo", "parecido_a__importacion").first()
     if movimiento is None:
         return _cerrar(c, YA_REGISTRADO, "Esa transferencia ya estaba registrada. No se aplicó otra vez.")
     c.movimiento = movimiento
@@ -232,14 +246,26 @@ def _aplicar(c, resultado):
 def _desenlace(c, emparejamiento, movimiento):
     voc = vocabulario()
     if movimiento.estado == MovimientoBancario.MISMO:
-        return YA_REGISTRADO, "Esta transferencia ya aparece en el estado de cuenta del banco. No se aplicó otra vez."
+        return _ya_existia(c, emparejamiento, movimiento.mismo_que)
     if movimiento.estado != MovimientoBancario.APLICADO:
+        if movimiento.parecido_a_id:
+            return POR_REVISAR, conciliacion.texto_parecido(movimiento.parecido_a)
         return POR_REVISAR, _revision(emparejamiento, movimiento, voc)
     titular = c.titular = movimiento.pago.titular
     if not emparejamiento.aplicar or emparejamiento.alumno.id != titular.pk:
         return POR_REVISAR, f"El pago se aplicó a {titular.nombre_completo}, pero los datos no lo confirman. Revisa que sea correcto."
     _aprender(c, emparejamiento)
     return APLICADO, con_vocabulario(emparejamiento.motivo, voc)
+
+
+def _ya_existia(c, emparejamiento, existente):
+    c.movimiento = existente
+    if existente.estado != MovimientoBancario.APLICADO:
+        return POR_REVISAR, "Esta transferencia ya aparece en el estado de cuenta y no se aplicó otra vez. Revísalo en Conciliación."
+    titular = c.titular = existente.pago.titular
+    if emparejamiento.aplicar and emparejamiento.alumno.id != titular.pk:
+        return POR_REVISAR, f"Ya se había aplicado a {titular.nombre_completo}, pero los datos del comprobante apuntan a otra persona. Revisa que sea correcto."
+    return APLICADO, f"Esta transferencia ya estaba registrada y se aplicó a {titular.nombre_completo}. No se aplicó otra vez."
 
 
 def _revision(emparejamiento, movimiento, voc):

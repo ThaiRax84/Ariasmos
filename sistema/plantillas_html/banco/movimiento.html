@@ -25,6 +25,13 @@
   </dl>
   {% if sugeridos %}<p>Sugerencias: {% for t in sugeridos %}<strong>{{ t.matricula_formateada }}</strong> {{ t.nombre_completo }}{% if not forloop.last %} · {% endif %}{% endfor %}{% if movimiento.coincide_importe %} (el importe coincide con lo que debe){% endif %}</p>{% endif %}
 </section>
+{% if parecido and movimiento.estado == "por_identificar" %}
+<section class="panel">
+  <h2>Puede ser la misma transferencia</h2>
+  <p>{{ parecido }}</p>
+  {% if concilia %}<form method="post" action="{% url 'conciliacion:mismo' movimiento.pk %}" class="formulario">{% csrf_token %}<button class="boton secundario" type="submit">Es el mismo movimiento</button></form>{% endif %}
+</section>
+{% endif %}
 {% if movimiento.estado == "por_identificar" %}
 <section class="panel">
   <h2>Buscar a quién pertenece</h2>
