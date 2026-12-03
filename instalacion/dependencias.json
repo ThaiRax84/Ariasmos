@@ -16,6 +16,13 @@
     "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.4/caddy_2.11.4_windows_amd64.zip",
     "sha256": "1708333f79e274c7697285afe6d592ab39314e0b131e9ec6bea08ad27df62ebf"
   },
+  "pypdfium2": {
+    "version": "5.14.0",
+    "url": "https://files.pythonhosted.org/packages/00/dc/ca7874924c9cfd701ad53f89529968523790e70473e0b71e834668316148/pypdfium2-5.14.0-py3-none-win_amd64.whl",
+    "sha256": "149fd5c6397b8df8bf7911a93506eff0be874f877afe7ac936cf5d37d21a6a06",
+    "licencia": "Apache-2.0 o BSD-3-Clause (PDFium y sus componentes llevan sus propias licencias dentro de la rueda)",
+    "nota": "Se instala con pip desde requisitos-windows.txt (verificada por ese hash); este registro fija la misma rueda y su licencia."
+  },
   "webview2": {
     "version": "evergreen",
     "url": "https://go.microsoft.com/fwlink/p/?LinkId=2124703",

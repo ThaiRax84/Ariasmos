@@ -44,3 +44,5 @@ Con la Fase 4a cambiaron los permisos de las plantillas (OperaciÃ³n ya no trae Â
 ## Licencia
 
 Este programa es propietario: todos los derechos reservados. Consulta el archivo [`LICENSE`](LICENSE).
+
+Licencias de terceros: las fuentes llevan su licencia en `sistema/estaticos/fuentes/`. `pypdfium2` (convierte el recibo en imagen) se usa bajo Apache-2.0 o BSD-3-Clause; PDFium y sus componentes llevan sus licencias dentro de la rueda, y `instalacion/dependencias.json` la fija con su licencia.

@@ -9,6 +9,7 @@ reportlab==5.1.0
 pillow==12.3.0
 charset-normalizer==3.5.1
 pypdf==7.0.1
+pypdfium2==5.14.0
 segno==1.6.6
 cryptography==50.0.1
 cffi==2.1.1
