@@ -39,18 +39,21 @@ class FormularioPanel(forms.Form):
                 required=False,
                 max_length=variables.LARGO_MAXIMO_TEXTO,
                 widget=forms.Textarea(attrs={"rows": 3, "placeholder": "Sin texto"}),
-                initial=plantilla.texto,
+                initial=variables.para_mostrar(plantilla.texto),
             )
             self.fields[f"imagen_{plantilla.clave}"] = forms.FileField(
                 label="Subir imagen", required=False
             )
+
+    def _texto_de(self, plantilla):
+        return variables.desde_mostrado(self.cleaned_data[f"texto_{plantilla.clave}"])
 
     def cambios(self):
         quitar = self.cleaned_data["quitar"]
         return [
             (
                 p,
-                self.cleaned_data[f"texto_{p.clave}"],
+                self._texto_de(p),
                 self.cleaned_data[f"imagen_{p.clave}"],
                 p.clave == quitar,
             )

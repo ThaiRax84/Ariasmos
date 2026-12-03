@@ -152,7 +152,10 @@
     pedir({ tipo: "copiar_imagen", datos: datos }, function (respuesta) { alResponder(respuesta.ok === true); });
   }
 
-  window.Ariasmos = Object.freeze({ enPrincipal: enPrincipal, abrirWhatsapp: abrirWhatsapp, copiarImagen: copiarImagen });
+  var A = window.Ariasmos = window.Ariasmos || {};
+  A.enPrincipal = enPrincipal;
+  A.abrirWhatsapp = abrirWhatsapp;
+  A.copiarImagen = copiarImagen;
 
   document.addEventListener("DOMContentLoaded", function () {
     prepararNavegacion();

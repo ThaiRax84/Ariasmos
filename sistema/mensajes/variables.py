@@ -44,6 +44,14 @@ def para_mostrar(texto):
     )
 
 
+def desde_mostrado(texto):
+    claves = {etiqueta.lower(): clave for clave, etiqueta in botones()}
+    return PATRON.sub(
+        lambda hallada: f"[{claves.get(hallada.group(1).strip().lower(), hallada.group(1))}]",
+        texto,
+    )
+
+
 def usadas(texto):
     return list(dict.fromkeys(PATRON.findall(texto)))
 

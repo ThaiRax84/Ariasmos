@@ -12,7 +12,7 @@ from auditoria.models import Evento
 from cobros import libro, recibo_imagen
 from cobros.models import ConceptoCobro, Pago
 from configuracion import trabajador
-from mensajes import avisos, enlace
+from mensajes import avisos, enlace, variables
 from mensajes.models import Aviso, Envio, PlantillaMensaje
 from titulares.models import CampoContacto, Contacto
 from titulares.servicios import crear_titular
@@ -165,7 +165,7 @@ def test_el_panel_valida_la_imagen_y_la_guarda_ya_reducida(personas):
     web = cliente(personas["dir"])
     base = {"modo": "web"}
     for plantilla in PlantillaMensaje.objects.all():
-        base[f"texto_{plantilla.clave}"] = plantilla.texto
+        base[f"texto_{plantilla.clave}"] = variables.para_mostrar(plantilla.texto)
     malo = web.post(reverse("mensajes:panel"), {**base, f"imagen_{atraso.clave}": SimpleUploadedFile("x.png", b"no soy imagen")})
     assert malo.status_code == 200
     bueno = web.post(reverse("mensajes:panel"), {**base, f"imagen_{atraso.clave}": SimpleUploadedFile("x.png", _png(3000))})
