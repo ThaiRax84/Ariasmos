@@ -208,6 +208,8 @@ def _hermanos_con_un_solo_cupo(personas):
     aviso = _aviso()
     cargo_a, cargo_b = _cargo(mayor, atraso=9), _cargo(menor, atraso=6)
     assert b"whatsapp://send" in _preparar_aviso(personas["op"], aviso, cargo_a).content
+    (fila,) = avisos.pendientes(timezone.now())
+    assert fila["situacion"] == avisos.POR_MANDAR and fila["preparado"]
     libro.registrar_pago(mayor, 100000, "banco", personas["op"])
     return aviso, cargo_b
 
