@@ -100,3 +100,70 @@ def test_archivo_de_control_un_renglon_por_negocio_con_su_ultimo_codigo(archivo_
     assert primero != segundo and len(segundo) == 23
     if os.name == "posix":
         assert stat.S_IMODE(archivo_limpio.stat().st_mode) == 0o600
+
+
+def codigo_de(salida):
+    return salida.split(": ")[1].split()[0]
+
+
+def test_peek_muestra_todo_del_negocio_por_nombre():
+    from emision.models import Instalacion
+
+    escuela = alta("Infinite College")
+    alta("Gimnasio")
+    correr("registrar_pago", str(escuela.pk), "--hasta", "2027-12-31")
+    codigo = codigo_de(correr("codigo_activacion", str(escuela.pk)))
+    Instalacion.objects.create(
+        negocio=escuela, huella="f" * 64, llave_publica="x", activada=True
+    )
+    salida = correr("peek", "infinite college").splitlines()
+    publica = base64.b64encode(llave.publica()).decode("ascii")
+    assert salida[:5] == [
+        "Infinite College",
+        f"ID: {escuela.pk}",
+        f"llave_pública: {publica}",
+        salida[3],
+        "pago: pagado hasta 31/12/2027 | equipos 1 de 1",
+    ]
+    assert salida[3].startswith(f"licencia: {codigo} (sin usar, vence el ")
+    assert salida[5:] == [
+        "Equipos:",
+        f"Infinite College | {'f' * 64} | activada | en uso | renovó nunca",
+    ]
+
+
+@pytest.mark.parametrize("que", ["id", "llave", "licencia", "pago", "huella"])
+def test_peek_un_solo_dato(que):
+    escuela = alta("Infinite College")
+    salida = correr("peek", "Infinite", que).strip()
+    esperado = {
+        "id": str(escuela.pk),
+        "llave": base64.b64encode(llave.publica()).decode("ascii"),
+        "licencia": "sin anotar",
+        "pago": "sin pago registrado | equipos 0 de 1",
+        "huella": "Ningún equipo se ha activado todavía.",
+    }[que]
+    assert salida == esperado
+
+
+def test_peek_con_nombre_ambiguo_o_inexistente():
+    alta("Escuela Norte")
+    alta("Escuela Sur")
+    with pytest.raises(CommandError, match="Escuela Norte, Escuela Sur"):
+        correr("peek", "escuela")
+    with pytest.raises(CommandError, match="ningún negocio"):
+        correr("peek", "Panadería")
+
+
+def test_peek_por_identificador_y_codigo_usado():
+    from emision import servicios
+    from emision.models import CodigoActivacion
+
+    escuela = alta("Infinite College")
+    codigo = codigo_de(correr("codigo_activacion", "last_id"))
+    CodigoActivacion.objects.filter(resumen=servicios.resumen_de(codigo)).update(
+        usado=escuela.creado
+    )
+    assert correr("peek", str(escuela.pk), "licencia").startswith(
+        f"{codigo} (usado el "
+    )

@@ -36,6 +36,15 @@ python manage.py registrar_pago last_id --hasta 2027-12-31
 python manage.py codigo_activacion last_id
 ```
 
+## Ver los datos de un negocio
+
+```
+python manage.py peek "Infinite College"
+python manage.py peek "Infinite College" huella
+```
+
+Busca el negocio por su nombre (sin importar mayúsculas, o solo una parte si no hay otro parecido), por su identificador o con `last_id`. Sin el segundo dato muestra todo: identificador, llave pública, último código anotado y si ya se usó o venció, pago, cupo y un renglón por equipo (`Nombre | huella | activada | en uso | renovó …`). Con `id`, `llave`, `licencia`, `pago` o `huella` muestra solo eso, listo para copiar. Si el nombre coincide con varios negocios, los lista y te pide el nombre completo.
+
 ## Sacar un código de activación
 
 ```

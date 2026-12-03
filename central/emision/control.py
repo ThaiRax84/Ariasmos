@@ -39,3 +39,14 @@ def anotar(negocio, codigo=SIN_CODIGO):
         lineas.append(nueva)
     _escribir(ruta, lineas)
     return ruta
+
+
+def codigo_anotado(negocio):
+    ruta = Path(settings.RUTA_LICENCIAS_EN_ALTA)
+    if not ruta.exists():
+        return None
+    for linea in ruta.read_text(encoding="utf-8").splitlines():
+        if _es_de(linea, negocio) and linea.endswith("]"):
+            codigo = linea.rsplit("licencia: ", 1)[-1][:-1]
+            return None if codigo == SIN_CODIGO else codigo
+    return None
