@@ -27,7 +27,33 @@ Si corres `inicializar_central` otra vez sobre la misma carpeta, no cambia la co
 python manage.py negocio_nuevo --nombre "Nombre del negocio" --contacto "Quien lo atiende" --instalaciones 1
 ```
 
-Imprime el identificador del negocio. `--instalaciones` es cuántos equipos puede activar. Para ver a todos: `python manage.py negocios` (pago, equipos, última renovación y versión).
+Imprime el identificador del negocio y lo anota en `Licencias_en_alta.txt` (ver abajo). `--instalaciones` es cuántos equipos puede activar. Para ver a todos: `python manage.py negocios` (pago, equipos, última renovación y versión).
+
+**Atajo `last_id`.** En `registrar_pago` y `codigo_activacion` puedes escribir `last_id` en lugar del identificador: Central usa el último negocio dado de alta. Solo funciona si ese alta tiene menos de 24 horas; si no, se niega y te muestra el identificador para que lo escribas.
+
+```
+python manage.py registrar_pago last_id --hasta 2027-12-31
+python manage.py codigo_activacion last_id
+```
+
+## Ver los datos de un negocio
+
+```
+python manage.py peek "Infinite College"
+python manage.py peek "Infinite College" huella
+```
+
+Busca el negocio por su nombre (sin importar mayúsculas, o solo una parte si no hay otro parecido), por su identificador o con `last_id`. Sin el segundo dato muestra todo: identificador, llave pública, último código (sacado de la base de Central) y si ya se usó o venció, pago, cupo y un renglón por equipo (`Nombre | huella | activada | en uso | renovó …`). Con `id`, `llave`, `licencia`, `pago` o `huella` muestra solo eso, listo para copiar. Si el nombre coincide con varios negocios, los lista y te pide el nombre completo. Con `todos` en lugar del nombre muestra lo mismo de todos los negocios: `peek todos huella` lista todos los equipos, uno por renglón; `peek todos pago` el pago de cada uno.
+
+## Cambiar los datos de un negocio
+
+```
+python manage.py manage "Infinite College" --cupo 3
+python manage.py manage "Infinite College" --nombre "Infinite Kids College" --contacto "Dirección"
+python manage.py manage "Infinite College" --plan base
+```
+
+Busca el negocio igual que `peek`. Las opciones son las mismas palabras que en `negocio_nuevo` (salvo `--cupo`, que allá se llama `--instalaciones`) y se pueden combinar: si una falla, no se cambia ninguna. `--cupo` es cuántos equipos puede tener con licencia: no puede quedar por debajo de los que ya están en uso (cancela alguno primero). `--nombre` no puede repetir el de otro negocio. El plan nuevo le llega al programa del cliente en su siguiente renovación. Cada cambio queda en la bitácora de Central con el valor de antes y el de después.
 
 ## Sacar un código de activación
 
@@ -35,7 +61,7 @@ Imprime el identificador del negocio. `--instalaciones` es cuántos equipos pued
 python manage.py codigo_activacion <identificador>
 ```
 
-El código se muestra una sola vez y vence a los 7 días. Sirve para un solo equipo: si la activación se interrumpe a medias, ese mismo equipo puede repetirla con el mismo código mientras no venza; otro equipo no puede usarlo. Entrégaselo al cliente.
+El código se muestra una sola vez y vence a los 7 días. Central lo guarda cifrado en su base (con la misma clave que protege los tokens de Twilio), así que `peek` lo puede mostrar después. Además, cada vez que das de alta un negocio o sacas un código, Central reescribe desde su base el archivo `Licencias_en_alta.txt` de su carpeta: un renglón por negocio con su nombre, identificador, llave pública y último código (`Nombre: [ID: …, llave_pública: …, licencia: …]`). Es solo una copia para tu control: si se borra, no se pierde nada. Solo lo puede leer el usuario del servidor y lleva códigos sin cifrar; no lo compartas mientras no venzan. Los códigos sacados antes de este cambio aparecen como «sacado antes del 03/12/2026», porque de ellos Central solo guardó una huella.
 
 ## Registrar un pago
 

@@ -23,6 +23,7 @@ PROVEEDOR_MENSAJES = "simulado"
 _carpeta = Path(tempfile.mkdtemp(prefix="central-pruebas-"))
 atexit.register(shutil.rmtree, _carpeta, ignore_errors=True)
 RUTA_LLAVE_LICENCIAS = str(_carpeta / "llave-licencias.pem")
+RUTA_LICENCIAS_EN_ALTA = str(_carpeta / "Licencias_en_alta.txt")
 Path(RUTA_LLAVE_LICENCIAS).write_bytes(
     Ed25519PrivateKey.generate().private_bytes(
         Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()

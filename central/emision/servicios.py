@@ -5,10 +5,9 @@ from datetime import datetime, time, timedelta, timezone
 
 from django.db import transaction
 from django.db.models import F
-
 from nucleo import licencia
 
-from . import ajustes, llave, reloj
+from . import ajustes, control, llave, reloj
 from .models import Bitacora, CodigoActivacion, Instalacion, Negocio
 
 ALFABETO = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -61,12 +60,60 @@ def crear_negocio(nombre, contacto="", plan="base", modulos=(), instalaciones=1)
     return negocio
 
 
+CAMPOS_EDITABLES = {
+    "cupo": "instalaciones_permitidas",
+    "nombre": "nombre",
+    "contacto": "contacto",
+    "plan": "plan",
+}
+
+
+def _valor_de(negocio, campo, texto):
+    if campo == "cupo":
+        try:
+            cupo = int(texto)
+        except ValueError:
+            raise ValueError("El cupo es un número entero, por ejemplo 3.")
+        en_uso = Instalacion.objects.filter(negocio=negocio, revocada=False).count()
+        if cupo < max(en_uso, 1):
+            raise ValueError(
+                f"El cupo no puede quedar en {cupo}: tiene {en_uso} equipos en uso. Cancela alguno primero."
+            )
+        return cupo
+    texto = texto.strip()
+    largo = Negocio._meta.get_field(CAMPOS_EDITABLES[campo]).max_length
+    if campo in ("nombre", "plan") and not texto:
+        raise ValueError(f"El {campo} no puede quedar vacío.")
+    if len(texto) > largo:
+        raise ValueError(f"El {campo} admite hasta {largo} caracteres.")
+    if (
+        campo == "nombre"
+        and Negocio.objects.filter(nombre__iexact=texto).exclude(pk=negocio.pk).exists()
+    ):
+        raise ValueError("Ya hay otro negocio con ese nombre.")
+    return texto
+
+
+def editar_negocio(negocio, campo, texto):
+    atributo = CAMPOS_EDITABLES[campo]
+    with transaction.atomic():
+        negocio = Negocio.objects.select_for_update().get(pk=negocio.pk)
+        valor = _valor_de(negocio, campo, texto)
+        antes = getattr(negocio, atributo)
+        Negocio.objects.filter(pk=negocio.pk).update(**{atributo: valor})
+        anotar("negocio_editado", negocio, campo=campo, antes=antes, despues=valor)
+    return antes, valor
+
+
 def crear_codigo(negocio):
     crudo = "".join(secrets.choice(ALFABETO) for _ in range(LARGO_CODIGO))
     vence = reloj.ahora() + timedelta(days=ajustes.valor("dias_codigo"))
     with transaction.atomic():
         CodigoActivacion.objects.create(
-            negocio=negocio, resumen=resumen_de(crudo), vence=vence
+            negocio=negocio,
+            resumen=resumen_de(crudo),
+            cifrado=control.cifrar_codigo(crudo),
+            vence=vence,
         )
         anotar("codigo_creado", negocio, vence=licencia.texto_de(vence))
     return "-".join(

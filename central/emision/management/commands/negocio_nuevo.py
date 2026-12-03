@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand, CommandError
 
-from emision import servicios
+from emision import control, servicios
 
 
 class Command(BaseCommand):
@@ -32,3 +32,4 @@ class Command(BaseCommand):
         self.stdout.write(
             "Con ese identificador puedes sacar su código de activación y registrar sus pagos."
         )
+        self.stdout.write(f"Quedó anotado en {control.regenerar()}")
