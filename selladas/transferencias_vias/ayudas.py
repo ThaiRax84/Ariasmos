@@ -29,7 +29,7 @@ CLAVE = "MBAN01002612010012345678"
 OTRA_CLAVE = "MBAN01002612010087654321"
 EMISOR = "40012"
 ZONA = cep.ZONA_BANXICO
-IMPORTE = 250000  # $2,500.00 en centavos
+IMPORTE = 100000  # $1,000.00 en centavos: igual al adeudo de un alumno nuevo, así la carpeta no retiene por excedente
 CUENTA_PAGADOR = "012180011223344558"
 _huellas = itertools.count(1)
 
@@ -72,12 +72,18 @@ def del_comprobante(clave=CLAVE):
 
 # ---------- Estados de cuenta (vías «PDF del mes» y «archivo CSV») ----------
 
-def importar_csv(usuario, filas):
-    """filas: [(dia, referencia, concepto, importe_en_centavos)]; se sube por la vista de Conciliación."""
-    texto = "fecha,referencia,concepto,importe\n" + "".join(f"{d:%d/%m/%Y},{r},{c},{i // 100}.{i % 100:02d}\n" for d, r, c, i in filas)
+def importar_csv(usuario, filas, descripcion=None):
+    """filas: [(dia, referencia, concepto, importe_en_centavos)]; se sube por la vista de Conciliación.
+    Con `descripcion`, el archivo trae una quinta columna con ese texto y se asigna como descripción (cambia la huella)."""
+    extra = f",{descripcion}" if descripcion is not None else ""
+    texto = "fecha,referencia,concepto,importe" + (",descripcion" if descripcion is not None else "") + "\n"
+    texto += "".join(f"{d:%d/%m/%Y},{r},{c},{i // 100}.{i % 100:02d}{extra}\n" for d, r, c, i in filas)
     c = cliente(usuario)
     r = c.post(reverse("conciliacion:importar"), {"archivo": SimpleUploadedFile("movimientos.csv", texto.encode()), "cuenta": cuenta_principal().pk})
-    r2 = c.post(r.url, {"fecha": "0", "referencia": "1", "concepto": "2", "importe": "3"})
+    columnas = {"fecha": "0", "referencia": "1", "concepto": "2", "importe": "3"}
+    if descripcion is not None:
+        columnas["descripcion"] = "4"
+    r2 = c.post(r.url, columnas)
     assert r2.status_code == 302, r2.content.decode()[-1500:]
     c.post(r2.url)
     importacion = Importacion.objects.order_by("-id").first()
@@ -85,8 +91,8 @@ def importar_csv(usuario, filas):
     return importacion
 
 
-def csv_uno(usuario, referencia, concepto, dia=None, importe=IMPORTE):
-    return importar_csv(usuario, [(dia or hoy(), referencia, concepto, importe)]).lista.get()
+def csv_uno(usuario, referencia, concepto, dia=None, importe=IMPORTE, descripcion=None):
+    return importar_csv(usuario, [(dia or hoy(), referencia, concepto, importe)], descripcion).lista.get()
 
 
 def importar_pdf(usuario, movimientos):
@@ -103,16 +109,33 @@ def pdf_uno(usuario, referencia="", concepto="", rastreo=CLAVE, importe=IMPORTE)
     return importar_pdf(usuario, [spei(hoy().day, importe, referencia=referencia, concepto=concepto, rastreo=rastreo)]).lista.get()
 
 
-def importar_carpeta(concepto, dia=None, importe=IMPORTE, referencia=""):
+def importar_carpeta(concepto, dia=None, importe=IMPORTE, referencia="", cuenta_pagador=""):
     """Un CSV que deja la carpeta vigilada (vía archivo CSV, igual que el que se sube a mano)."""
     numero = next(_huellas)
     fila = {
         "fecha": (dia or hoy()).isoformat(), "folio": "", "descripcion": "ABONO", "importe": importe, "saldo": None, "sentido": "abono", "clase": "archivo",
-        "hora": "", "banco_origen": "", "cuenta_pagador": "", "nombre_pagador": "", "rastreo": "", "referencia": referencia,
+        "hora": "", "banco_origen": "", "cuenta_pagador": cuenta_pagador, "nombre_pagador": "", "rastreo": "", "referencia": referencia,
         "concepto": concepto, "huella": f"carpeta-vias-{numero}",
     }
     sha = hashlib.sha256(f"carpeta-vias-{numero}".encode()).hexdigest()
     return conciliacion.importar(CuentaBancaria.principal_activa(), [fila], Importacion.ARCHIVO, "carpeta.csv", sha, None, origen=Importacion.CARPETA)
+
+
+def aplicar_a_mano(usuario, movimiento, titular, es_otro_pago=False):
+    """Quien concilia aplica un movimiento a un titular por la ruta de Conciliación que ya existe."""
+    envio = {"matricula": titular.matricula}
+    if es_otro_pago:
+        envio["es_otro_pago"] = "si"
+    respuesta = cliente(usuario).post(reverse("conciliacion:confirmar", args=[movimiento.pk]), envio)
+    assert respuesta.status_code < 500, respuesta.status_code
+    return respuesta
+
+
+def aplicar_en_cola(usuario, movimiento):
+    """«Aplicar los elegidos» de la cola de Conciliación (otra forma de aplicar a mano, sin «es otro pago»)."""
+    respuesta = cliente(usuario).post(reverse("conciliacion:aplicar_varios"), {"movimiento": [movimiento.pk]})
+    assert respuesta.status_code < 500, respuesta.status_code
+    return respuesta
 
 
 # ---------- Lo que se comprueba ----------
