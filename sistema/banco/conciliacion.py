@@ -78,7 +78,7 @@ def _leer_pdf(lineas, cuenta):
 
 def movimientos_de_pdf(lineas, cuenta=None):
     adaptador, estado = _leer_pdf(lineas, cuenta)
-    encontrada = CuentaBancaria.objects.filter(tipo=CuentaBancaria.CLABE, clabe=estado.clabe).select_related("banco").first()
+    encontrada = CuentaBancaria.objects.filter(tipo=CuentaBancaria.CLABE, clabe=estado.clabe).select_related("banco").order_by("-activa", "pk").first()
     if encontrada is None:
         raise ErrorConciliacion("El estado de cuenta no es de una cuenta bancaria registrada del negocio (la CLABE no coincide).")
     if cuenta is not None and encontrada.pk != cuenta.pk:
@@ -542,8 +542,8 @@ def texto_parecido(otro):
     return f"Puede ser la misma transferencia que ya se registró {via}{recibo}. Si es la misma, márcala como el mismo movimiento; si es otro pago, aplícala."
 
 
-def puede_aplicarse_solo(movimiento, titular, candidatos=None, via=None):
-    return parecido(movimiento, titular, candidatos, via) is None
+def puede_aplicarse_solo(movimiento, titular, candidatos=None):
+    return parecido(movimiento, titular, candidatos) is None
 
 
 def _detener_por_parecido(movimiento, otro, decision):
@@ -698,7 +698,7 @@ def vista_previa(cuenta, movimientos, adaptador=None):
             if grupo is not None or dudoso:
                 cuentas["otra_via" if grupo is not None else "posibles_duplicados"] += 1
                 continue
-        if resultado == identificacion.AUTOMATICA and not puede_aplicarse_solo(_provisional(cuenta, movimiento), _titular(decision.matricula), candidatos, via_de(Importacion.MANUAL, adaptador)):
+        if resultado == identificacion.AUTOMATICA and not puede_aplicarse_solo(_provisional(cuenta, movimiento), _titular(decision.matricula), candidatos):
             resultado = identificacion.SUGERIDA
         cuentas[resultado] += 1
     return {
