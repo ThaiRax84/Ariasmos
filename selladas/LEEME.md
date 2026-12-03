@@ -18,3 +18,12 @@ Las llaves de prueba se generan al vuelo; no hay secretos ni datos reales.
 - 26 nov 2026, fase 17. Lo ordenó el arquitecto; Máximo lo ve en el PR.
 - `configurador/test_configurador.py`: los envíos de importes por grupo llevan también el «Precio general» (`importe_<concepto>`) y se espera que quede en `ConceptoCobro.importe_centavos`. Motivo: el ataque mostró que sin precio general quien no tiene grupo, o cuya casilla quedó vacía, recibía cargos de $0; el diseño cambió (vuelta 2, H2). Lo que comprueban las pruebas (casillas inválidas no guardan nada, ajenas se ignoran, tarifas exactas) no cambió.
 - `fase13/test_ver_ingresos.py` (`test_7_…`): la migración de WhatsApp (14a) agrega `enviar_whatsapp` a los papeles que registran pagos en efectivo; la prueba migra hasta la última migración y ahora lo cuenta. Lo que comprueba de `ver_ingresos` no cambió.
+
+## Fase 20 (facturas)
+
+- `facturas/` sella los ataques B1–B10 de `contrato-20-facturas.md` (sección 6), escritos antes del código: hoy fallan por importación.
+- Lo del programa de escritorio (sección 4) no se sella aquí.
+- Los nombres de campos se leen del HTML del formulario; si no aparecen, se usan los del modelo del contrato (`rfc`, `nombre`, `codigo_postal`, `regimen`, `uso`, `correo`, `curp`, `nivel`, `folio_fiscal`, `accion`), `requiere_factura` (`si`/`no`), `revisado` y `facturas_programa`. En el alta, el nombre fiscal se busca como campo con «fiscal» y «nombre» (supuesto: `nombre_fiscal`).
+- RFC y CURP son los ejemplos públicos de comprobación; ningún dato real. Ninguna prueba sale a Internet.
+
+    python -m pytest -q selladas/facturas
