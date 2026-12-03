@@ -55,15 +55,35 @@ def _completar_inicio(request, usuario, con_reingreso=True):
     if con_reingreso:
         servicios.marcar_reingreso(request)
     registrar("inicio_sesion", usuario=usuario, objeto=usuario, datos={"dispositivo": request.dispositivo.pk if request.dispositivo else None}, request=request)
-    if servicios.tiene_avisos(usuario):
+    con_avisos = servicios.tiene_avisos(usuario)
+    if con_avisos:
         messages.warning(request, "Hay avisos sobre tu código de autorización. Revísalos.")
+    return _destino_de_entrada(request, con_avisos, siguiente)
+
+
+def _destino_de_entrada(request, con_avisos, siguiente):
+    if con_avisos:
         return redirect("autorizaciones")
     return redirect(_destino_seguro(request, siguiente))
 
 
+def _ya_dentro(request):
+    if request.method != "POST":
+        return redirect("inicio")
+    return _destino_de_entrada(request, servicios.tiene_avisos(request.user), request.session.get("siguiente_tras_entrar"))
+
+
+def _codigo_pendiente(request):
+    pendiente = request.session.get("pendiente_codigo")
+    if not pendiente or timezone.now().timestamp() - request.session.get("pendiente_codigo_en", 0) > SEGUNDOS_PASO_CODIGO:
+        request.session.pop("pendiente_codigo", None)
+        return None
+    return pendiente
+
+
 def entrar(request):
     if request.user.is_authenticated:
-        return redirect("inicio")
+        return _ya_dentro(request)
     formulario = FormularioEntrar(request.POST if request.method == "POST" else None)
     if request.method == "GET" and request.GET.get("siguiente"):
         request.session["siguiente_tras_entrar"] = request.GET["siguiente"]
@@ -100,10 +120,10 @@ def entrar(request):
 
 
 def entrar_codigo(request):
-    pendiente = request.session.get("pendiente_codigo")
-    marca = request.session.get("pendiente_codigo_en", 0)
-    if not pendiente or timezone.now().timestamp() - marca > SEGUNDOS_PASO_CODIGO:
-        request.session.pop("pendiente_codigo", None)
+    if request.user.is_authenticated:
+        return _ya_dentro(request)
+    pendiente = _codigo_pendiente(request)
+    if not pendiente:
         return redirect("entrar")
     usuario = get_object_or_404(Usuario, pk=pendiente, activo=True)
     formulario = FormularioCodigoDeEntrada(request.POST if request.method == "POST" else None, dias=recordados.dias_vigentes())
@@ -132,9 +152,16 @@ def entrar_codigo(request):
 MENSAJE_ACTIVACION = "Usuario o código de activación no válidos, o la cuenta está bloqueada temporalmente."
 
 
+def _activacion_repetida(request):
+    pendiente = _codigo_pendiente(request)
+    return bool(pendiente) and Usuario.objects.filter(pk=pendiente, usuario__iexact=request.POST.get("usuario", "")).exists()
+
+
 def activar(request):
     if request.user.is_authenticated:
-        return redirect("inicio")
+        return _ya_dentro(request)
+    if request.method == "POST" and _activacion_repetida(request):
+        return redirect("entrar_codigo")
     formulario = FormularioActivacion(request.POST if request.method == "POST" else None)
     if request.method == "POST":
         if servicios.limite_intentos_superado(request):

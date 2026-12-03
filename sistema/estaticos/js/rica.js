@@ -1255,7 +1255,7 @@
     var entrada = $("input[type='file']", formulario);
     if (!entrada || !evento.dataTransfer || !evento.dataTransfer.files.length) { return; }
     entrada.files = evento.dataTransfer.files;
-    if (formulario.requestSubmit) { formulario.requestSubmit(); } else { formulario.submit(); }
+    A.enviarFormulario(formulario);
   });
 
   document.addEventListener("ariasmos:contenido", function (evento) { prepararCola(evento.target); });
@@ -1427,7 +1427,7 @@
     guardar.addEventListener("click", function () {
       var formulario = estado.formulario;
       if (!formulario) { return; }
-      if (formulario.requestSubmit) { formulario.requestSubmit(); } else { formulario.submit(); }
+      A.enviarFormulario(formulario);
     });
     estado.barra = caja;
     return caja;

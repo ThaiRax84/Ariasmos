@@ -740,6 +740,13 @@ def reglas(request):
     return _paso(request, "asistente/paso.html", formulario, "reglas", "Reglas del negocio (opcional)", omitir=True)
 
 
+def _guardar_destino(request, datos):
+    destino, _ = Destino.objects.get_or_create(nombre="Carpeta de cortes", ruta=datos["carpeta_entrega"])
+    for tipo, _ in TIPOS_CORTE:
+        ReglaDestino.objects.update_or_create(destino=destino, tipo=tipo, defaults={"entregar": True, "nivel": datos[f"nivel_{tipo}"]})
+    registrar("destino_guardado", objeto=destino, datos={"origen": "asistente", "niveles": {t: datos[f"nivel_{t}"] for t, _ in TIPOS_CORTE}}, request=request)
+
+
 @sensitive_post_parameters("clave_canal")
 def cortes(request):
     negocio = _exigir_autorizado(request, "cortes")
@@ -761,10 +768,7 @@ def cortes(request):
         datos = formulario.cleaned_data
         with transaction.atomic():
             if datos["carpeta_entrega"]:
-                destino = Destino.objects.create(nombre="Carpeta de cortes", ruta=datos["carpeta_entrega"])
-                for tipo, _ in TIPOS_CORTE:
-                    ReglaDestino.objects.create(destino=destino, tipo=tipo, entregar=True, nivel=datos[f"nivel_{tipo}"])
-                registrar("destino_guardado", objeto=destino, datos={"origen": "asistente", "niveles": {t: datos[f"nivel_{t}"] for t, _ in TIPOS_CORTE}}, request=request)
+                _guardar_destino(request, datos)
             for tipo, _ in TIPOS_CORTE:
                 DefinicionCorte.objects.filter(tipo=tipo).update(nivel=datos[f"nivel_{tipo}"])
             if datos["carpeta_respaldo"]:
