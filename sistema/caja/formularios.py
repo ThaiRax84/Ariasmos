@@ -91,6 +91,12 @@ class FormularioArqueo(forms.Form):
             self.fields[f"d_{denominacion.valor}"] = forms.IntegerField(label=f"Piezas de {denominacion}", min_value=0, max_value=100000, required=False, initial=0)
         self.fields["nota"] = forms.CharField(label=self.etiqueta_nota, max_length=500, required=self.nota_requerida, widget=forms.Textarea(attrs={"rows": 2}))
 
+    def clean(self):
+        datos = super().clean()
+        if self.denominaciones and not any(f"d_{d.valor}" in self.data for d in self.denominaciones):
+            raise forms.ValidationError("Captura el conteo; pon 0 donde no haya.")
+        return datos
+
     def conteo(self):
         return {str(d.valor): self.cleaned_data.get(f"d_{d.valor}") or 0 for d in self.denominaciones}
 
