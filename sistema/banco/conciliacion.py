@@ -648,12 +648,13 @@ def aprender(cuenta_pagador, titular):
     regla = ReglaPagador.objects.filter(cuenta_pagador=cuenta_pagador).first()
     ahora = timezone.now()
     if regla is None:
-        return ReglaPagador.objects.create(cuenta_pagador=cuenta_pagador, titular=titular, confirmaciones=1, ultima_vez=ahora)
+        return ReglaPagador.objects.create(cuenta_pagador=cuenta_pagador, titular=titular, familia_id=titular.familia_id, confirmaciones=1, ultima_vez=ahora)
     if regla.titular_id == titular.pk:
         regla.confirmaciones += 1
     else:
         regla.titular = titular
         regla.confirmaciones = 1
+    regla.familia_id = titular.familia_id
     regla.ultima_vez = ahora
     regla.activa = True
     regla.save()
@@ -697,7 +698,7 @@ def senales_de_saldo(cuenta, importacion, movimientos):
     return []
 
 
-def senales_de_movimiento(movimiento, titular, repetida, hoy):
+def senales_de_movimiento(movimiento, titular, repetida, hoy, retener_excedente=True):
     motivos = []
     if titular.estado != Titular.ACTIVO:
         motivos.append("titular_inactivo")
@@ -710,8 +711,7 @@ def senales_de_movimiento(movimiento, titular, repetida, hoy):
         motivos.append("fuera_de_estado")
     if repetida:
         motivos.append("matricula_repetida")
-    adeudo = sum(p.saldo for p in libro.pendientes_de(libro.miembros_de(titular)))
-    if movimiento.importe > adeudo:
+    if retener_excedente and movimiento.importe > sum(p.saldo for p in libro.pendientes_de(libro.miembros_de(titular))):
         motivos.append("excede_adeudo")
     return motivos
 
@@ -723,7 +723,7 @@ def _retener(movimiento, motivos, resultado, extra):
     MovimientoBancario.objects.filter(pk=movimiento.pk).update(**cambios)
 
 
-def importar(cuenta, movimientos, adaptador, nombre, sha256, usuario, resumen=None, request=None, origen=Importacion.MANUAL):
+def importar(cuenta, movimientos, adaptador, nombre, sha256, usuario, resumen=None, request=None, origen=Importacion.MANUAL, retener_excedente=True):
     resumen = resumen or {}
     if origen == Importacion.MANUAL and usuario is None:
         raise ErrorConciliacion("Una importación manual necesita a la persona que la hace.")
@@ -801,7 +801,7 @@ def importar(cuenta, movimientos, adaptador, nombre, sha256, usuario, resumen=No
             titular = _titular(extra.matricula)
             if vigilado:
                 vistas[titular.pk] += 1
-                motivos = senales_de_movimiento(movimiento, titular, vistas[titular.pk] > 1, hoy)
+                motivos = senales_de_movimiento(movimiento, titular, vistas[titular.pk] > 1, hoy, retener_excedente)
                 if motivos:
                     _retener(movimiento, motivos, resultado, extra)
                     cuentas["retenidos"] += 1

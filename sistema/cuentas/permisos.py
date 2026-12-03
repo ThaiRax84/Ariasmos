@@ -39,6 +39,8 @@ PERMISOS = {
     "configurar_rezagos": "Configurar las reglas de rezago y sus acciones",
     "enviar_whatsapp": "Mandar recibos por WhatsApp",
     "administrar_mensajes": "Administrar los mensajes por WhatsApp",
+    "registrar_transferencias": "Registrar transferencias con su clave de rastreo",
+    "configurar_transferencias": "Configurar las transferencias",
 }
 
 OPCIONES = list(PERMISOS.items())

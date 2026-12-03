@@ -33,6 +33,7 @@ class Origen:
     nombre: str
     cuenta: object = None
     extra: dict = field(default_factory=dict)
+    retener_excedente: bool = True
 
     def consultar(self):
         return []
@@ -95,7 +96,7 @@ def recibir(origen, avisos, cuenta=None):
         return None
     nombre = lectura.nombre_saneado(f"aviso-{origen.clave}")
     sha256 = hashlib.sha256("\n".join(m["huella"] for m in movimientos).encode()).hexdigest()
-    return conciliacion.importar(cuenta, movimientos, Importacion.ARCHIVO, nombre, sha256, None, None, origen=Importacion.AVISO)
+    return conciliacion.importar(cuenta, movimientos, Importacion.ARCHIVO, nombre, sha256, None, None, origen=Importacion.AVISO, retener_excedente=origen.retener_excedente)
 
 
 def consultar_todos():

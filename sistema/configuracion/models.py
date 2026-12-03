@@ -88,6 +88,9 @@ PARAMETROS = {
     "avisos_hora_fin": ("19:00", "Hora desde la que ya no salen avisos automáticos de WhatsApp (HH:MM, hora del negocio)"),
     "avisos_maximo_semana": (2, "Avisos automáticos de WhatsApp que una persona puede recibir en 7 días (1 a 14)"),
     "avisos_dias_sin_envio": ("6", "Días de la semana sin avisos automáticos de WhatsApp (0 lunes a 6 domingo, separados por comas; vacío para ninguno)"),
+    "transferencias_recepcion": (1, "1 para registrar transferencias con la clave de rastreo que teclea recepción; 0 para apagarlo"),
+    "transferencias_reintentos": ("5,30,120", "Minutos desde el aviso en que se vuelve a revisar una transferencia que todavía no se refleja (de 1 a 3 valores crecientes, cada uno de 1 a 1440, separados por comas)"),
+    "se_da_credito": (1, "1 si los clientes pueden quedar a deber (ventas y cargos a cuenta); 0 si todo se paga en el momento"),
     "porcentaje_existencia_baja": (20, "Porcentaje de su nivel de referencia (existencia tras su última entrada o conteo aprobado) en o bajo el cual un artículo tiene existencia baja"),
 }
 
@@ -119,6 +122,9 @@ ESPECIALES = (
     "avisos_hora_fin",
     "avisos_maximo_semana",
     "avisos_dias_sin_envio",
+    "transferencias_recepcion",
+    "transferencias_reintentos",
+    "se_da_credito",
 )
 
 

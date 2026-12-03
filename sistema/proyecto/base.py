@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "envios",
     "vivo",
     "licencias",
+    "transferencias",
 ]
 
 MIDDLEWARE = [

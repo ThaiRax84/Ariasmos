@@ -309,6 +309,7 @@ class MovimientoBancario(models.Model):
 class ReglaPagador(models.Model):
     cuenta_pagador = models.CharField(max_length=18, unique=True)
     titular = models.ForeignKey("titulares.Titular", on_delete=models.PROTECT, related_name="reglas_pagador")
+    familia = models.ForeignKey("titulares.Familia", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     confirmaciones = models.PositiveIntegerField(default=0)
     ultima_vez = models.DateTimeField(null=True, blank=True)
     activa = models.BooleanField(default=True)
