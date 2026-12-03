@@ -542,8 +542,8 @@ def texto_parecido(otro):
     return f"Puede ser la misma transferencia que ya se registró {via}{recibo}. Si es la misma, márcala como el mismo movimiento; si es otro pago, aplícala."
 
 
-def puede_aplicarse_solo(movimiento, titular, candidatos=None):
-    return parecido(movimiento, titular, candidatos) is None
+def puede_aplicarse_solo(movimiento, titular, candidatos=None, via=None):
+    return parecido(movimiento, titular, candidatos, via) is None
 
 
 def _detener_por_parecido(movimiento, otro, decision):
@@ -698,7 +698,7 @@ def vista_previa(cuenta, movimientos, adaptador=None):
             if grupo is not None or dudoso:
                 cuentas["otra_via" if grupo is not None else "posibles_duplicados"] += 1
                 continue
-        if resultado == identificacion.AUTOMATICA and not puede_aplicarse_solo(_provisional(cuenta, movimiento), _titular(decision.matricula), candidatos):
+        if resultado == identificacion.AUTOMATICA and not puede_aplicarse_solo(_provisional(cuenta, movimiento), _titular(decision.matricula), candidatos, via_de(Importacion.MANUAL, adaptador)):
             resultado = identificacion.SUGERIDA
         cuentas[resultado] += 1
     return {
@@ -862,7 +862,7 @@ def importar(cuenta, movimientos, adaptador, nombre, sha256, usuario, resumen=No
             titular = _titular_decidido(resultado, extra)
             grupo, dudoso, parecido_a = buscar_el_mismo(candidatos_del_archivo, datos, via, importacion.pk, titular, iguales[llave_de_texto(datos)])
             if grupo is not None:
-                grupo.agregar(ligar_otra_via(grupo.raiz, datos, cuenta, importacion, adaptador))
+                candidatos_del_archivo.agregar(grupo, ligar_otra_via(grupo.raiz, datos, cuenta, importacion, adaptador))
                 cuentas["otra_via"] += 1
                 continue
             if dudoso:
