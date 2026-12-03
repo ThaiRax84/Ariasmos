@@ -1,4 +1,5 @@
 import logging
+import re
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
@@ -28,6 +29,7 @@ ESTADO_DE = {
 FALLO_AL_COMPROBAR = "No se pudo comprobar por un fallo del sistema."
 DESCARTADO = 'Ese movimiento se marcó como "no es cobro" en Conciliación.'
 SIN_CUENTA = "Primero registra la CLABE de tu cuenta en Datos de pago."
+CUENTA_INCIERTA = "El pago está comprobado, pero no se pudo saber con certeza a qué cuenta del negocio llegó. Revísalo en Conciliación."
 
 
 def reintentos_validos(texto):
@@ -279,11 +281,20 @@ def _guardar_lo_comprobado(c, resultado):
     c.cuenta_ordenante, c.nombre_ordenante = ordenante.cuenta[:18], ordenante.nombre[:150]
 
 
+def _cuenta_del_beneficiario(resultado):
+    clabe = re.sub(r"\D", "", resultado.beneficiario.cuenta if resultado.beneficiario else "")
+    cuentas = list(CuentaBancaria.objects.filter(activa=True, tipo=CuentaBancaria.CLABE, clabe=clabe)[:2]) if clabe else []
+    return cuentas[0] if len(cuentas) == 1 else None
+
+
 def _aplicar(c, resultado):
     _guardar_lo_comprobado(c, resultado)
+    cuenta = _cuenta_del_beneficiario(resultado)
+    if cuenta is None:
+        return _cerrar(c, POR_REVISAR, CUENTA_INCIERTA)
     emparejamiento = emparejar.emparejar(c.monto_centavos, resultado.referencia, resultado.concepto, c.cuenta_ordenante, _datos_de_emparejar())
     try:
-        importacion = llegadas.recibir(ORIGEN, [llegadas.Aviso(**resultado.como_aviso())], aplicar=emparejamiento.aplicar)
+        importacion = llegadas.recibir(ORIGEN, [llegadas.Aviso(**resultado.como_aviso())], cuenta=cuenta, aplicar=emparejamiento.aplicar)
     except (llegadas.ErrorLlegada, conciliacion.ErrorConciliacion) as error:
         return _cerrar(c, POR_REVISAR, f"El pago está comprobado, pero no se pudo registrar: {error}")
     movimiento = importacion.lista.select_related("pago__titular", "mismo_que__pago__titular", "parecido_a__pago__recibo", "parecido_a__importacion").first()
