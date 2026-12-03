@@ -76,10 +76,9 @@ def cargar_datos(datos, origen, usuario=None, request=None):
         for clave, valor in list(datos["caja"].items()) + list(datos["inventario"].items()):
             Parametro.objects.update_or_create(clave=clave, defaults={"valor": _texto_parametro(clave, valor)})
         if datos["credito"]:
-            from rezagos.servicios import CREDITO_DE_FABRICA, credito_actual, guardar_credito
+            from rezagos.servicios import credito_actual, guardar_credito
 
-            vigente = credito_actual()
-            guardar_credito({**CREDITO_DE_FABRICA, "limite_importe": vigente["limite_importe"], "limite_dias": vigente["limite_dias"], **datos["credito"]}, request=request)
+            guardar_credito({**credito_actual(), **datos["credito"]}, request=request)
         negocio = Negocio.actual()
         if datos["moneda"] == (negocio.moneda if negocio else moneda.POR_DEFECTO):
             for denominacion in datos["denominaciones"]:

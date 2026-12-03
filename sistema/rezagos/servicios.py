@@ -11,7 +11,6 @@ from configuracion.models import Parametro, parametro
 from . import calculo, tras_alta
 from .models import ILIMITADO, VALOR, ExcepcionLimite, LimiteAdeudo, ReglaRezago
 
-CREDITO_DE_FABRICA = {"da_credito": True, "limite_importe": 0, "limite_dias": 0, "lista_dia": 1}
 EVENTOS_LIMITES = ("limites_adeudo_cambiados", "excepcion_limite_guardada", "excepcion_limite_quitada")
 
 
