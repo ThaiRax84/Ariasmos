@@ -60,11 +60,18 @@ def test_1_con_la_matricula_en_la_referencia_la_fila_gemela_se_detiene_por_la_re
     assert Pago.objects.filter(titular=beto).count() == 1 and Pago.objects.filter(titular=ana).count() == 1
 
 
-def test_1_la_fila_unica_de_la_misma_familia_y_texto_si_se_liga(escuela):
+def test_1_la_fila_unica_de_la_misma_familia_y_texto_no_se_liga_a_un_comprobante_sin_el_mismo_rastreo(escuela):
     personas, ana, *_ = escuela
     c = comprobante(escuela, "MBAN0100261201102", de(ana))
     unica = unico(csv(personas["sup"], fila(c.movimiento.fecha, de(ana))))
-    assert unica.estado == MovimientoBancario.MISMO and unica.mismo_que == c.movimiento and pagos() == 1
+    assert unica.estado == MovimientoBancario.POR_IDENTIFICAR and unica.parecido_a == c.movimiento and pagos() == 1
+
+
+def test_1_la_fila_unica_de_la_misma_familia_y_texto_si_se_liga_a_un_estado_de_cuenta(escuela):
+    personas, ana, *_ = escuela
+    primera = unico(csv(personas["sup"], fila(timezone.localdate(), de(ana))))
+    segunda = unico(pdf(personas["sup"], fila(primera.fecha, de(ana))))
+    assert primera.estado == MovimientoBancario.APLICADO and segunda.estado == MovimientoBancario.MISMO and segunda.mismo_que == primera and pagos() == 1
 
 
 @pytest.mark.parametrize("dias, ligado", [(1, True), (7, True), (8, False)])
@@ -134,10 +141,10 @@ def test_5_la_cuenta_del_pagador_enmascarada_o_con_guiones_se_reconoce(escuela, 
 
 def test_5_una_cuenta_corta_distinta_o_vacia_no_cuenta_como_la_misma(escuela):
     personas, ana, *_ = escuela
-    beto = titular_activo(personas["op"], personas["sup"], "Beto")
     c = comprobante(escuela, "MBAN0100261201108", de(ana))
-    for cuenta in ("", "58", "****9999"):
-        movimiento = unico(pdf(personas["sup"], fila(c.movimiento.fecha, de(beto), cuenta_pagador=cuenta)))
+    for cuenta, nombre in (("", "Beto"), ("58", "Carlos"), ("****9999", "Diana")):
+        otro = titular_activo(personas["op"], personas["sup"], nombre)
+        movimiento = unico(pdf(personas["sup"], fila(c.movimiento.fecha, de(otro), cuenta_pagador=cuenta)))
         assert movimiento.estado == MovimientoBancario.APLICADO
         assert MovimientoBancario.objects.filter(pk=movimiento.pk).update(estado=MovimientoBancario.NO_COBRO) == 1
 
@@ -179,11 +186,19 @@ def test_8_una_fila_sin_a_quien_aplicarse_pero_con_texto_igual_al_de_un_grupo_tr
     personas, *_ = escuela
     dia = timezone.localdate()
     raiz = unico(csv(personas["sup"], fila(dia, "abono sin nombre")))
-    otra = unico(csv(personas["sup"], {**fila(dia, "abono sin nombre"), "descripcion": "otra descripcion"}))
-    assert otra.estado == MovimientoBancario.POR_IDENTIFICAR and otra.parecido_a is None
     desde_pdf = unico(pdf(personas["sup"], fila(dia, "abono sin nombre")))
     assert desde_pdf.parecido_a == raiz and "Puede ser la misma transferencia" in desde_pdf.motivo
     assert cuenta_principal() is not None and pagos() == 0
+
+
+def test_8_con_varios_grupos_candidatos_la_fila_sin_a_quien_aplicarse_no_apunta_a_ninguno(escuela):
+    personas, *_ = escuela
+    dia = timezone.localdate()
+    unico(csv(personas["sup"], fila(dia, "abono sin nombre")))
+    otra = unico(csv(personas["sup"], {**fila(dia, "abono sin nombre"), "descripcion": "otra descripcion"}))
+    assert otra.estado == MovimientoBancario.POR_IDENTIFICAR and otra.parecido_a is None
+    ambigua = unico(pdf(personas["sup"], fila(dia, "abono sin nombre")))
+    assert ambigua.estado == MovimientoBancario.POR_IDENTIFICAR and ambigua.parecido_a is None and pagos() == 0
 
 
 def test_9_al_liberar_el_comprobante_detenido_por_parecido_cambia_su_motivo(escuela):

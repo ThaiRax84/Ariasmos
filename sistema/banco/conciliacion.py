@@ -16,7 +16,7 @@ from configuracion.moneda import formatear
 from titulares.models import Titular
 
 from . import adaptadores, grupos, lectura
-from .grupos import buscar_el_mismo, llave_de_texto, parecido, parecido_sin_titular, via_de
+from .grupos import buscar_el_mismo, cargar, llave_de_texto, parecido, parecido_sin_titular, via_de
 from .models import CuentaBancaria, Importacion, MapeoColumnas, MovimientoBancario, ReglaPagador, TopeDiarioBanco
 
 CLASES_PDF = {
@@ -542,14 +542,13 @@ def texto_parecido(otro):
     return f"Puede ser la misma transferencia que ya se registró {via}{recibo}. Si es la misma, márcala como el mismo movimiento; si es otro pago, aplícala."
 
 
-def puede_aplicarse_solo(movimiento, titular):
-    return parecido(movimiento, titular) is None
+def puede_aplicarse_solo(movimiento, titular, candidatos=None):
+    return parecido(movimiento, titular, candidatos) is None
 
 
-def _detener_por_parecido(movimiento, titular, decision):
+def _detener_por_parecido(movimiento, otro, decision):
     from transferencias import servicios as transferencias
 
-    otro = parecido(movimiento, titular)
     motivo = texto_parecido(otro)
     MovimientoBancario.objects.filter(pk=movimiento.pk).update(
         sugerencia=decision.matricula, alternativas=list(decision.alternativas), coincide_importe=decision.coincide_importe, parecido_a=otro, motivo=motivo
@@ -557,9 +556,10 @@ def _detener_por_parecido(movimiento, titular, decision):
     transferencias.detenido_por_parecido(movimiento, motivo)
 
 
-def aplicar_solo(movimiento, titular, decision, usuario, request=None):
-    if not puede_aplicarse_solo(movimiento, titular):
-        _detener_por_parecido(movimiento, titular, decision)
+def aplicar_solo(movimiento, titular, decision, usuario, request=None, candidatos=None):
+    otro = parecido(movimiento, titular, candidatos)
+    if otro is not None:
+        _detener_por_parecido(movimiento, otro, decision)
         return False
     aplicar(movimiento, titular, usuario, request)
     return True
@@ -586,6 +586,28 @@ def _grupo_vivo(raiz):
     return raiz.estado in (MovimientoBancario.APLICADO, MovimientoBancario.POR_IDENTIFICAR)
 
 
+def _quienes(movimiento, grupo):
+    senalada, _ = de_quien(movimiento, Titular)
+    return senalada, (grupo.titulares[0] if grupo.titulares else None)
+
+
+def _de_familias_distintas(senalada, del_otro, grupo):
+    return senalada is not None and del_otro is not None and not grupo.de_la_raiz(senalada)
+
+
+def aviso_de_identidades(movimiento):
+    if movimiento.parecido_a_id is None:
+        return ""
+    otro = movimiento.parecido_a
+    raiz = otro.mismo_que or otro
+    grupo = grupos.grupo_de(raiz)
+    senalada, del_otro = _quienes(movimiento, grupo)
+    if not _de_familias_distintas(senalada, del_otro, grupo):
+        return ""
+    estado = "aplicado a" if raiz.estado == MovimientoBancario.APLICADO else "propuesto para"
+    return f"Este movimiento señala a {senalada.nombre_completo}; el otro está {estado} {del_otro.nombre_completo}."
+
+
 def ligar_a_mano(movimiento, usuario, request=None):
     from transferencias import servicios as transferencias
 
@@ -602,6 +624,7 @@ def ligar_a_mano(movimiento, usuario, request=None):
         if raiz.pk == fresco.pk:
             raise ErrorConciliacion("El movimiento ya está en el mismo grupo.")
         suyo, del_otro = grupos.grupo_de(fresco), grupos.grupo_de(raiz)
+        senalada, de_la_raiz = _quienes(fresco, del_otro)
         if suyo.vias & del_otro.vias:
             raise ErrorConciliacion("El otro movimiento ya tiene uno de esa misma vía: no puede ser la misma transferencia.")
         hechos = MovimientoBancario.objects.filter(pk=fresco.pk, estado=MovimientoBancario.POR_IDENTIFICAR).update(
@@ -614,7 +637,10 @@ def ligar_a_mano(movimiento, usuario, request=None):
         for propio in suyo.todos:
             _completar_con(raiz, propio)
         transferencias.ligado_en_conciliacion(fresco, raiz, usuario)
-        registrar("movimiento_ligado_a_mano", usuario=usuario, objeto=fresco, datos={"mismo_que": raiz.pk, "importe": fresco.importe}, request=request)
+        registrar(
+            "movimiento_ligado_a_mano", usuario=usuario, objeto=fresco, request=request,
+            datos={"mismo_que": raiz.pk, "importe": fresco.importe, "senala_a": senalada.matricula if senalada else "", "otro_de": de_la_raiz.matricula if de_la_raiz else ""},
+        )
 
 
 def candidatos_deposito(cuenta, importe, dia):
@@ -643,8 +669,8 @@ def _titular_decidido(resultado, decision):
     return None
 
 
-def _avisar_parecido(movimiento, via, titular):
-    otro = parecido(movimiento, titular) if titular is not None else parecido_sin_titular(movimiento, via)
+def _avisar_parecido(movimiento, via, titular, candidatos):
+    otro = parecido(movimiento, titular, candidatos) if titular is not None else parecido_sin_titular(movimiento, via, candidatos)
     if otro is not None:
         MovimientoBancario.objects.filter(pk=movimiento.pk).update(parecido_a=otro, motivo=texto_parecido(otro))
 
@@ -660,6 +686,7 @@ def vista_previa(cuenta, movimientos, adaptador=None):
     cuentas = Counter()
     existentes = set(MovimientoBancario.objects.filter(huella__in=[m["huella"] for m in movimientos]).values_list("huella", flat=True))
     iguales = Counter(llave_de_texto(m) for m in movimientos)
+    candidatos = cargar(cuenta.pk, movimientos)
     for movimiento in movimientos:
         if movimiento["huella"] in existentes:
             cuentas["duplicado"] += 1
@@ -667,11 +694,11 @@ def vista_previa(cuenta, movimientos, adaptador=None):
         resultado, decision = destino(movimiento, cuenta)
         if adaptador:
             titular = _titular_decidido(resultado, decision)
-            raiz, dudoso, _ = buscar_el_mismo(cuenta.pk, movimiento, via_de(Importacion.MANUAL, adaptador), None, titular, iguales[llave_de_texto(movimiento)])
-            if raiz is not None or dudoso:
-                cuentas["otra_via" if raiz is not None else "posibles_duplicados"] += 1
+            grupo, dudoso, _ = buscar_el_mismo(candidatos, movimiento, via_de(Importacion.MANUAL, adaptador), None, titular, iguales[llave_de_texto(movimiento)])
+            if grupo is not None or dudoso:
+                cuentas["otra_via" if grupo is not None else "posibles_duplicados"] += 1
                 continue
-        if resultado == identificacion.AUTOMATICA and not puede_aplicarse_solo(_provisional(cuenta, movimiento), _titular(decision.matricula)):
+        if resultado == identificacion.AUTOMATICA and not puede_aplicarse_solo(_provisional(cuenta, movimiento), _titular(decision.matricula), candidatos):
             resultado = identificacion.SUGERIDA
         cuentas[resultado] += 1
     return {
@@ -826,15 +853,16 @@ def importar(cuenta, movimientos, adaptador, nombre, sha256, usuario, resumen=No
         candidatos = []
         via = via_de(origen, adaptador)
         iguales = Counter(llave_de_texto(m) for m in movimientos)
+        candidatos_del_archivo = cargar(cuenta.pk, movimientos)
         for datos in movimientos:
             if MovimientoBancario.objects.filter(huella=datos["huella"]).exists():
                 cuentas["duplicados"] += 1
                 continue
             resultado, extra = destino(datos, cuenta)
             titular = _titular_decidido(resultado, extra)
-            raiz, dudoso, parecido_a = buscar_el_mismo(cuenta.pk, datos, via, importacion.pk, titular, iguales[llave_de_texto(datos)])
-            if raiz is not None:
-                ligar_otra_via(raiz, datos, cuenta, importacion, adaptador)
+            grupo, dudoso, parecido_a = buscar_el_mismo(candidatos_del_archivo, datos, via, importacion.pk, titular, iguales[llave_de_texto(datos)])
+            if grupo is not None:
+                grupo.agregar(ligar_otra_via(grupo.raiz, datos, cuenta, importacion, adaptador))
                 cuentas["otra_via"] += 1
                 continue
             if dudoso:
@@ -864,7 +892,7 @@ def importar(cuenta, movimientos, adaptador, nombre, sha256, usuario, resumen=No
                         sugerencia=extra.matricula, alternativas=list(extra.alternativas), motivo=extra.motivo, coincide_importe=extra.coincide_importe
                     )
                 cuentas["sugeridos" if resultado == identificacion.SUGERIDA else "sin_pista"] += 1
-                _avisar_parecido(movimiento, via, titular)
+                _avisar_parecido(movimiento, via, titular, candidatos_del_archivo)
         del_archivo = []
         if pdf_sin_cadena:
             del_archivo = ["sin_continuidad"]
@@ -901,7 +929,7 @@ def importar(cuenta, movimientos, adaptador, nombre, sha256, usuario, resumen=No
                     cuentas["retenidos"] += 1
                     cuentas["tope_dia"] += 1
                     continue
-            if not aplicar_solo(movimiento, titular, extra, usuario, request):
+            if not aplicar_solo(movimiento, titular, extra, usuario, request, candidatos_del_archivo):
                 cuentas["sugeridos"] += 1
                 continue
             if vigilado:

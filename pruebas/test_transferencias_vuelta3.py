@@ -21,7 +21,7 @@ from .libro_ayudas import familia_con_dos, titular_activo
 from .test_transferencias import abono, datos, escuela  # noqa: F401
 
 PDF = {"periodo_inicio": None, "periodo_fin": None}
-OTRA = "MBAN01002612010087654321"
+OTRA = "MBAN01002612010097654321"
 TERCERA = "MBAN01002612010011112222"
 PAGADOR = "012180011223344558"
 _huellas = itertools.count(1)
