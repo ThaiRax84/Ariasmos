@@ -42,6 +42,7 @@ PARAMETROS = {
     "confirmaciones_pagador_confiable": (2, "Confirmaciones de un pagador para considerarlo confiable"),
     "aplicar_solo_por_pagador": (0, "1 para aplicar sin revisión los abonos de un pagador confiable aunque no traigan {matricula_min}; 0 para solo sugerirlos"),
     "dias_tolerancia_deposito": (3, "Días de diferencia aceptados entre un depósito de caja y su abono en el banco"),
+    "dias_tolerancia_transferencia": (3, "Días de diferencia (0 a 7) en que dos registros de la misma cuenta, importe y sentido se revisan como posible misma transferencia"),
     "serie_recibos_banco": ("B", "Serie de los recibos de pagos por banco"),
     "serie_recibos_saldo_inicial": ("S", "Serie de los recibos de saldo inicial a favor"),
     "dias_alerta_recibos_cancelados": (7, "Días que un recibo cancelado aparece en las alertas"),
