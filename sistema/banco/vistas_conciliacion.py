@@ -299,7 +299,7 @@ def movimiento(request, pk):
     return render(request, "banco/movimiento.html", contexto)
 
 
-def _resolver(request, pk, accion, matricula=""):
+def _resolver(request, pk, accion, matricula="", exito=""):
     objeto = get_object_or_404(MovimientoBancario, pk=pk)
     try:
         accion(objeto)
@@ -308,6 +308,9 @@ def _resolver(request, pk, accion, matricula=""):
         return redirect(f"{reverse('conciliacion:movimiento', args=[pk])}?{urlencode({'matricula': matricula})}")
     except conciliacion.ErrorConciliacion as error:
         messages.error(request, str(error))
+    else:
+        if exito:
+            messages.info(request, exito)
     return redirect("conciliacion:movimiento", pk=pk)
 
 
@@ -324,9 +327,10 @@ def proponer(request, pk):
         messages.error(request, "; ".join(formulario.errors.get("matricula", [f"{vocabulario()['matricula']}: no es válida."])))
         return redirect("conciliacion:movimiento", pk=pk)
     titular = formulario.cleaned_data["matricula"]
-    respuesta = _resolver(request, pk, lambda m: conciliacion.proponer(m, titular, request.user, request, _es_otro_pago(request)), titular.matricula)
-    messages.info(request, f"Propuesta registrada; la confirmará {quienes('conciliar_banco')}.")
-    return respuesta
+    return _resolver(
+        request, pk, lambda m: conciliacion.proponer(m, titular, request.user, request, _es_otro_pago(request)), titular.matricula,
+        f"Propuesta registrada; la confirmará {quienes('conciliar_banco')}.",
+    )
 
 
 @requiere_permiso(CONCILIA)

@@ -156,7 +156,7 @@ def test_v8_dos_transferencias_reales_iguales_de_una_familia_no_se_pierden_ni_se
     estado = pdf(personas["sup"], fila(dia, de(ana), rastreo="MBAN0100261201008"), fila(dia, de(ana), rastreo=OTRA))
     assert estado.otra_via == 2 and pagos() == 2
     archivo = csv(personas["sup"], fila(dia, de(ana)), fila(dia, de(ana)))
-    assert archivo.lista.filter(posible_duplicado=True, pago__isnull=True).count() == 2 and pagos() == 2
+    assert archivo.lista.filter(estado=MovimientoBancario.POR_IDENTIFICAR, parecido_a__isnull=False, pago__isnull=True).count() == 2 and pagos() == 2
 
 
 def test_v9_ligar_a_mano_solo_contra_un_grupo_vivo(escuela):

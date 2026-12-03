@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
@@ -12,6 +13,8 @@ from titulares.models import Titular
 
 from . import agenda, cep, comprobante, emparejar, instituciones, seguridad
 from .models import APLICADO, DEVUELTO, ESPERANDO, FALTA_DATO, POR_REVISAR, RECHAZADO, YA_REGISTRADO, Comprobante
+
+logger = logging.getLogger(__name__)
 
 REINTENTOS_DE_FABRICA = (5, 30, 120)
 ORIGEN = llegadas.Origen("comprobante", "Transferencia comprobada", retener_excedente=False)
@@ -70,14 +73,31 @@ def _nuevo(origen, lectura, usuario, contacto, ahora):
     return Comprobante(
         origen=origen, estado=estado, motivo=" ".join(lectura.preguntas)[:200], clave_rastreo=lectura.clave_rastreo, fecha=lectura.fecha,
         monto_centavos=lectura.monto, emisor=lectura.banco_emisor, aviso_en=ahora, creado_por=usuario, contacto=contacto,
+        proxima_consulta=None if lectura.faltan else ahora,
     )
 
 
 def _completar(existente, lectura, ahora):
     existente.estado = FALTA_DATO if lectura.faltan else ESPERANDO
+    existente.proxima_consulta = None if lectura.faltan else ahora
     existente.motivo = " ".join(lectura.preguntas)[:200]
     existente.fecha, existente.monto_centavos, existente.emisor, existente.aviso_en = lectura.fecha, lectura.monto, lectura.banco_emisor, ahora
     return existente
+
+
+def _sin_comprobar(c):
+    return c.estado == ESPERANDO and c.intentos == 0
+
+
+def _guardar(existente, origen, lectura, usuario, contacto, ahora):
+    if existente is None:
+        nuevo = _nuevo(origen, lectura, usuario, contacto, ahora)
+    elif _sin_comprobar(existente):
+        return existente
+    else:
+        nuevo = _completar(existente, lectura, ahora)
+    nuevo.save()
+    return nuevo
 
 
 def registrar(origen, datos, usuario=None, contacto=None):
@@ -87,20 +107,23 @@ def registrar(origen, datos, usuario=None, contacto=None):
     try:
         with transaction.atomic():
             existente = Comprobante.objects.select_for_update().filter(clave_rastreo=clave).first() if clave else None
-            if existente is not None and existente.estado != FALTA_DATO:
+            if existente is not None and existente.estado != FALTA_DATO and not _sin_comprobar(existente):
                 return _duplicado(origen, lectura, usuario, contacto, ahora)
-            nuevo = _completar(existente, lectura, ahora) if existente else _nuevo(origen, lectura, usuario, contacto, ahora)
-            nuevo.save()
+            nuevo = _guardar(existente, origen, lectura, usuario, contacto, ahora)
     except IntegrityError:
         return _duplicado(origen, lectura, usuario, contacto, ahora)
     return nuevo if nuevo.estado == FALTA_DATO else comprobar(nuevo)
 
 
 def comprobar(pendiente):
-    with transaction.atomic():
-        c = Comprobante.objects.select_for_update().get(pk=pendiente.pk)
-        if c.estado == ESPERANDO:
-            _resolver(c)
+    try:
+        with transaction.atomic():
+            c = Comprobante.objects.select_for_update().get(pk=pendiente.pk)
+            if c.estado == ESPERANDO:
+                _resolver(c)
+    except Exception:
+        logger.exception("Falló la comprobación de la transferencia %s; se agenda el siguiente intento", pendiente.pk)
+        return tras_fallo(pendiente, timezone.now())
     if c.estado == ESPERANDO:
         agenda.programar(c)
     return c
@@ -137,6 +160,10 @@ def ligado_en_conciliacion(movimiento, otro, usuario):
         titular = otro.pago.titular
         cambios.update(estado=APLICADO, titular=titular, motivo=f"Se ligó a un pago ya aplicado a {titular.nombre_completo}."[:200])
     Comprobante.objects.filter(movimiento=movimiento, estado=POR_REVISAR).update(**cambios)
+
+
+def detenido_por_parecido(movimiento, motivo):
+    Comprobante.objects.filter(movimiento=movimiento, estado=POR_REVISAR).update(motivo=motivo[:200])
 
 
 def pago_cancelado(movimiento_id):

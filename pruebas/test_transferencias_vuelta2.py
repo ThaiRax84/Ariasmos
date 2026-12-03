@@ -47,8 +47,9 @@ def test_comprobante_por_revisar_y_despues_el_estado_de_cuenta_no_aplica_pago(es
     c = servicios.registrar("recepcion", datos(), personas["op"])
     assert c.estado == "por_revisar" and pagos() == 0
     archivo = importar_csv(personas["sup"], csv(c.movimiento, "", "colegiatura"))
-    assert pagos() == 0 and archivo.otra_via == 1
-    assert MovimientoBancario.objects.get(importacion=archivo).mismo_que == c.movimiento
+    fila_del_archivo = MovimientoBancario.objects.get(importacion=archivo)
+    assert pagos() == 0 and archivo.otra_via == 0
+    assert fila_del_archivo.estado == MovimientoBancario.POR_IDENTIFICAR and fila_del_archivo.mismo_que is None and fila_del_archivo.parecido_a == c.movimiento
 
 
 def test_estado_de_cuenta_aplicado_y_despues_el_comprobante_queda_ligado_sin_otro_pago(escuela):
