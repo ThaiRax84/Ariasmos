@@ -92,6 +92,7 @@ class Miembro(NamedTuple):
     cuenta: str
     via: tuple
     importacion_id: int
+    de_cuenta: int
 
     @property
     def es_comprobante(self):
@@ -102,7 +103,7 @@ def _miembro(movimiento):
     importacion = movimiento.importacion
     return Miembro(
         movimiento.fecha, _rastreo(movimiento.rastreo), _texto(movimiento.referencia, movimiento.concepto),
-        _digitos(movimiento.cuenta_pagador), via_de(importacion.origen, importacion.adaptador), movimiento.importacion_id,
+        _digitos(movimiento.cuenta_pagador), via_de(importacion.origen, importacion.adaptador), movimiento.importacion_id, movimiento.cuenta_id,
     )
 
 
@@ -244,7 +245,7 @@ class Candidatos:
         if miembro.rastreo:
             self._por_rastreo[base + (miembro.rastreo,)].add(grupo)
         self._por_texto[base + (miembro.texto,)].add(grupo)
-        if not miembro.es_comprobante:
+        if not miembro.es_comprobante and miembro.de_cuenta in self.cuentas_propias:
             self._por_texto_y_fecha[base + (miembro.texto, miembro.fecha)].add(grupo)
 
     def agregar(self, grupo, movimiento):
@@ -325,7 +326,7 @@ def buscar_el_mismo(candidatos, datos, via, importacion_id=None, titular=None, f
     """Devuelve (grupo al que se liga, es dudoso, raíz más antigua con la que se parece)."""
     fila = _fila(datos)
     iguales = candidatos.con_rastreo(fila) if fila.rastreo else _VACIO
-    con_rastreo = {g for g in iguales if via not in g.vias}
+    con_rastreo = {g for g in iguales if g.raiz.cuenta_id in candidatos.cuentas_propias and via not in g.vias}
     en_plazo = {g for g in con_rastreo if g.a_menos_de(fila.fecha, MAXIMO_VENTANA)}
     ligan = en_plazo or _ligan_por_texto(candidatos, fila, via, titular, filas_iguales)
     posibles = ligan | (con_rastreo - en_plazo) | (iguales - con_rastreo)
