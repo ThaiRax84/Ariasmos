@@ -39,7 +39,7 @@ def _avisar_resultado(request, resultado):
 
 def _avisar_factura(request, formulario, resultado):
     if resultado.via == "solicitud" and formulario.datos_fiscales:
-        messages.info(request, "Los datos de factura se capturan cuando se apruebe el alta.")
+        messages.info(request, "Sus datos de factura se piden al cobrar, con el botón Factura.")
     elif formulario.fiscales_ignorados:
         messages.info(request, con_vocabulario("La {familia_min} ya tiene datos fiscales; no se cambiaron."))
 

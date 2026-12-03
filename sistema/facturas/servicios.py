@@ -93,7 +93,7 @@ def usar_datos_propios(titular, usuario, request=None):
     return guardar_perfil(titular.familia, {campo: getattr(propio, campo) for campo in CAMPOS_PERFIL}, usuario, request)
 
 
-def _revisar_recibo(recibo):
+def revisar_recibo(recibo):
     if perfiles.revertido(recibo):
         raise ErrorFactura("Este recibo se canceló: ya no se puede facturar.")
     motivo = perfiles.motivo_sin_factura(recibo)
@@ -102,7 +102,7 @@ def _revisar_recibo(recibo):
 
 
 def pedir(recibo, perfil, usuario, request=None):
-    _revisar_recibo(recibo)
+    revisar_recibo(recibo)
     return _pedir(recibo, perfil, usuario, request)
 
 
@@ -127,7 +127,7 @@ def _copia(perfil, recibo, sin_datos_escolares):
 
 
 def marcar(recibo, perfil, folio, usuario, sin_datos_escolares=False, request=None):
-    _revisar_recibo(recibo)
+    revisar_recibo(recibo)
     sin_datos_escolares = bool(sin_datos_escolares) and con_colegiaturas()
     faltas = perfiles.faltantes(perfil, recibo, con_colegiaturas() and not sin_datos_escolares)
     if faltas:

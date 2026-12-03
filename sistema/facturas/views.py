@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.cache import add_never_cache_headers
 
 from cobros.models import Pago, Recibo
-from configuracion.models import con_vocabulario, hoy_negocio, parametro, zona_negocio
+from configuracion.models import con_vocabulario, parametro, zona_negocio
 from cuentas.decoradores import exigir_ingresos_o_propio, requiere_ingresos, requiere_permiso
 from cuentas.permisos import ve_ingresos
 from nucleo.exportar import neutralizar
@@ -46,14 +46,11 @@ def _mes(request):
 @con_facturas_activas
 def pendientes(request):
     mes = _mes(request) or presentacion.mes_de(None)
-    colegiaturas = servicios.con_colegiaturas()
-    zona = zona_negocio()
-    hoy = hoy_negocio()
     solicitudes = presentacion.visibles(SolicitudFactura.objects.select_related("perfil__familia", "perfil__titular", "recibo__pago__titular__dato_escolar__nivel", "recibo__pago__reversion"), request.user)
     pagina = Paginator(solicitudes, presentacion.POR_PAGINA).get_page(request.GET.get("pagina"))
     contexto = {
         "pagina": pagina,
-        "filas": [presentacion.fila_de(solicitud, colegiaturas, hoy, zona) for solicitud in pagina.object_list],
+        "filas": presentacion.filas_de(pagina.object_list, servicios.con_colegiaturas()),
         "mes": mes,
         "cifras": presentacion.cifras_del_mes(mes) if ve_ingresos(request.user) else None,
     }
@@ -167,6 +164,7 @@ def _usar_propios(request, recibo):
     if perfiles.de(titular) is not None:
         return redirect("facturas:del_recibo", pk=recibo.pk)
     try:
+        servicios.revisar_recibo(recibo)
         perfil = servicios.usar_datos_propios(titular, request.user, request)
     except servicios.ErrorFactura as error:
         messages.error(request, str(error))

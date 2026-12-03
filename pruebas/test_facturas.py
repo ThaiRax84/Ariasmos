@@ -266,7 +266,7 @@ def test_alta_pendiente_de_aprobacion_no_guarda_datos_fiscales(personas):
     obligatorios = {campo.clave: "5512345678" if campo.tipo == "telefono" else "a@example.mx" for campo in CampoContacto.objects.filter(obligatorio=True)}
     datos = {"nombre": "Uno", "apellidos": "Prueba", "contacto_nombre": "Resp", "constancia_consentimiento": "on", **obligatorios, "requiere_factura": "si", "rfc": RFC, "nombre_fiscal": "Laura", "codigo_postal": "50000", "regimen": "605", "uso": "D10", "curp": CURP, "nivel": nivel.pk}
     respuesta = c.post(reverse("titulares:nuevo"), datos, follow=True)
-    assert "Los datos de factura se capturan cuando se apruebe el alta." in respuesta.content.decode()
+    assert "Sus datos de factura se piden al cobrar, con el botón Factura." in respuesta.content.decode()
     assert Solicitud.objects.filter(estado=Solicitud.PENDIENTE).exists() and not PerfilFiscal.objects.exists() and not DatoEscolar.objects.exists()
     assert RFC not in str(list(Solicitud.objects.values_list("datos", flat=True)))
 
@@ -293,3 +293,57 @@ def test_con_facturas_apagadas_no_se_carga_el_script_ni_nada_de_facturas(escena)
     for pagina in paginas:
         cuerpo = c.get(pagina).content.decode()
         assert "facturas.js" not in cuerpo and "/facturas/" not in cuerpo and "Requiere factura" not in cuerpo
+
+
+def _perfil_de(personas, titular, **cambios):
+    return PerfilFiscal.objects.create(titular=titular, rfc=RFC, nombre="Propio", codigo_postal="50000", regimen="605", uso="D10", actualizado_por=personas["op"], **cambios)
+
+
+def test_la_lista_muestra_el_perfil_vigente_tras_cambiar_de_familia(escena):
+    personas, titular, recibo, nivel = escena
+    con_datos(cliente(personas["op"]), recibo, nivel)
+    servicios.pedir(recibo, PerfilFiscal.objects.get(), personas["op"])
+    familia = Familia.objects.create(nombre="Los Nuevos")
+    PerfilFiscal.objects.create(familia=familia, rfc="XAXX010101000", nombre="Razon Nueva", codigo_postal="50000", regimen="601", uso="G03", actualizado_por=personas["op"])
+    Titular.objects.filter(pk=titular.pk).update(familia=familia)
+    pantalla = cliente(personas["dir"]).get(reverse("facturas:pendientes")).content.decode()
+    assert "Razon Nueva" in pantalla and "Los Nuevos" in pantalla and "Laura Montiel" not in pantalla
+
+
+@pytest.mark.parametrize("colegiaturas", ["0", "1"])
+def test_la_lista_con_titulares_distintos_no_suma_consultas_por_fila(escena, colegiaturas):
+    personas, _, _, nivel = escena
+    Parametro.objects.filter(clave="facturas_colegiaturas").update(valor=colegiaturas)
+    c = cliente(personas["dir"])
+
+    def consultas(n):
+        while SolicitudFactura.objects.count() < n:
+            otro = titular_activo(personas["op"], personas["sup"], f"Otro{SolicitudFactura.objects.count()}")
+            if SolicitudFactura.objects.count() % 2:
+                DatoEscolar.objects.create(titular=otro, curp=CURP, nivel=nivel)
+            servicios.pedir(pago_de(personas, otro), _perfil_de(personas, otro), personas["op"])
+        with CaptureQueriesContext(connection) as capturadas:
+            assert c.get(reverse("facturas:pendientes")).status_code == 200
+        return len(capturadas)
+
+    pocas = consultas(4)
+    muchas = consultas(24)
+    assert muchas - pocas <= 3
+
+
+def test_usar_propios_no_copia_nada_si_el_recibo_no_se_puede_facturar(escena):
+    personas, titular, recibo, nivel = escena
+    c = cliente(personas["op"])
+    con_datos(c, recibo, nivel)
+    familia = Familia.objects.create(nombre="Los Nuevos")
+    Titular.objects.filter(pk=titular.pk).update(familia=familia)
+    for medio in (Pago.SALDO_INICIAL, Pago.DEVOLUCION):
+        otro = libro.registrar_pago(titular, 5000, medio, personas["op"], serie="X").recibo
+        url = reverse("facturas:del_recibo", args=[otro.pk])
+        assert "no se puede facturar" in c.post(url, {"accion": "usar_propios"}, follow=True).content.decode()
+        assert not PerfilFiscal.objects.filter(familia=familia).exists() and not SolicitudFactura.objects.filter(recibo=otro).exists()
+    cancelado = pago_de(personas, titular)
+    libro.revertir_pago(cancelado.pago, "prueba", personas["op"], turno=caja.turno_abierto(personas["op"]))
+    url = reverse("facturas:del_recibo", args=[cancelado.pk])
+    assert "se canceló" in c.post(url, {"accion": "usar_propios"}, follow=True).content.decode()
+    assert not PerfilFiscal.objects.filter(familia=familia).exists()

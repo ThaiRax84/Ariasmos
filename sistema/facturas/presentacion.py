@@ -5,7 +5,7 @@ from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from cobros.models import Recibo
-from configuracion.models import con_vocabulario, hoy_negocio, zona_negocio
+from configuracion.models import con_vocabulario, hoy_negocio, vocabulario, zona_negocio
 from configuracion.moneda import formatear
 from cuentas.permisos import ve_ingresos
 
@@ -126,13 +126,26 @@ def estado_de(solicitud, faltas):
     return "faltan" if faltas else "pendiente"
 
 
-def fila_de(solicitud, colegiaturas, hoy, zona):
+def fila_de(solicitud, perfil, colegiaturas, hoy, zona, voc):
     recibo = solicitud.recibo
-    perfil = solicitud.perfil
-    faltas = perfiles.faltantes(perfil, recibo, colegiaturas)
+    facturada = solicitud.estado == SolicitudFactura.FACTURADA
+    duenos = solicitud.perfil if facturada else perfil
+    faltas = [] if facturada else perfiles.faltantes(perfil, recibo, colegiaturas, voc)
     estado = estado_de(solicitud, faltas)
     detalle = {"facturada": f"Folio {folio_corto(solicitud.folio_fiscal)}", "faltan": str(faltas[0]) if faltas else "", "cancelada": "Recibo cancelado"}.get(estado, "")
     if estado == "facturada" and perfiles.revertido(recibo):
         detalle = f"Recibo cancelado · {detalle}"
-    dueno = perfil.familia.nombre if perfil.familia_id else perfil.titular.nombre_completo
-    return {"solicitud": solicitud, "dueno": dueno, "fiscal": perfil.nombre, "recibo": recibo, "cuando": cuando(recibo.pago.fecha, hoy, zona), "importe": recibo.pago.importe, "estado": estado, "detalle": detalle}
+    titular = recibo.pago.titular
+    if duenos is None:
+        dueno, fiscal = titular.nombre_completo, ""
+    else:
+        dueno = duenos.familia.nombre if duenos.familia_id else duenos.titular.nombre_completo
+        fiscal = solicitud.datos["nombre"] if facturada else perfil.nombre
+    return {"solicitud": solicitud, "dueno": dueno, "fiscal": fiscal, "recibo": recibo, "cuando": cuando(recibo.pago.fecha, hoy, zona), "importe": recibo.pago.importe, "estado": estado, "detalle": detalle}
+
+
+def filas_de(solicitudes, colegiaturas):
+    solicitudes = list(solicitudes)
+    hoy, zona, voc = hoy_negocio(), zona_negocio(), vocabulario()
+    vigentes = perfiles.vigentes([s.recibo.pago.titular for s in solicitudes if s.estado == SolicitudFactura.PENDIENTE])
+    return [fila_de(s, vigentes.get(s.recibo.pago.titular_id), colegiaturas, hoy, zona, voc) for s in solicitudes]
