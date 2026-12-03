@@ -156,17 +156,32 @@ def _clave_intentos(request, ambito):
     return f"{ambito}-ip:{ip_cliente(request)}"
 
 
-def limite_intentos_superado(request, ambito="intentos"):
-    return cache.get(_clave_intentos(request, ambito), 0) >= parametro("intentos_por_equipo_cada_5_minutos")
+def _agotada(clave):
+    return cache.get(clave, 0) >= parametro("intentos_por_equipo_cada_5_minutos")
 
 
-def contar_intento(request, ambito="intentos"):
-    clave = _clave_intentos(request, ambito)
+def _contar(clave):
     if not cache.add(clave, 1, 300):
         try:
             cache.incr(clave)
         except ValueError:
             cache.set(clave, 1, 300)
+
+
+def limite_intentos_superado(request, ambito="intentos"):
+    return _agotada(_clave_intentos(request, ambito))
+
+
+def contar_intento(request, ambito="intentos"):
+    _contar(_clave_intentos(request, ambito))
+
+
+def limite_instalacion_superado(ambito):
+    return _agotada(f"{ambito}-instalacion")
+
+
+def contar_intento_instalacion(ambito):
+    _contar(f"{ambito}-instalacion")
 
 
 def registrar_fallo(usuario, request=None, motivo="contrasena"):

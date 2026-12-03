@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from django.conf import settings
+from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.utils import timezone
@@ -24,6 +25,8 @@ logger = logging.getLogger(__name__)
 
 CONTEXTO_LLAVE = "licencias|llave"
 HORAS_ENTRE_AVISOS_DE_RELOJ = 6
+CLAVE_BANDA = "licencias-situacion-banda"
+SEGUNDOS_BANDA = 60
 
 ultimo_intento_real = None
 
@@ -170,6 +173,20 @@ def situacion():
     return _sin_licencia(fila)
 
 
+def situacion_para_banda():
+    ahora = reloj.ahora()
+    guardada = cache.get(CLAVE_BANDA)
+    if guardada is not None and timedelta(0) <= ahora - guardada[0] < timedelta(seconds=SEGUNDOS_BANDA):
+        return guardada[1]
+    calculada = situacion()
+    cache.set(CLAVE_BANDA, (ahora, calculada), SEGUNDOS_BANDA)
+    return calculada
+
+
+def olvidar_situacion_de_banda():
+    cache.delete(CLAVE_BANDA)
+
+
 def de_la_peticion(request):
     if not hasattr(request, "situacion_licencia"):
         request.situacion_licencia = situacion()
@@ -216,6 +233,8 @@ def instalar(documento):
     except licencia.LicenciaInvalida as error:
         registrar("licencia_rechazada", datos={"motivo": error.motivo})
         raise
+    finally:
+        olvidar_situacion_de_banda()
     return situacion()
 
 
@@ -235,6 +254,8 @@ def anotar_revocacion(documento):
     except licencia.LicenciaInvalida as error:
         registrar("licencia_rechazada", datos={"motivo": error.motivo})
         raise
+    finally:
+        olvidar_situacion_de_banda()
 
 
 def _anotar_intento(resultado):
@@ -299,6 +320,7 @@ def _aplicar_acuse(acuse, sello, huella):
                     "despues": licencia.texto_de(hora),
                 },
             )
+    olvidar_situacion_de_banda()
     return True
 
 

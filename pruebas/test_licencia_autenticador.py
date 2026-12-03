@@ -22,6 +22,7 @@ from cuentas import recordados
 from cuentas import servicios as cuentas
 from cuentas.models import Dispositivo, EquipoRecordado, Usuario
 from licencias import cliente, llaves, servicios
+from licencias.activacion import AMBITO as AMBITO_LICENCIA
 from proyecto import fabrica, instancia
 
 from .conftest import CONTRASENA, codigo_actual, configurar, nuevo_usuario
@@ -393,3 +394,58 @@ def test_agotar_los_intentos_de_activar_no_bloquea_el_inicio_de_sesion(activador
     estados = [c.post(reverse("asistente:licencia"), ficha_y_codigo()).status_code for _ in range(5)]
     assert estados[-1] == 429 and len(activador.recibidos) == 3
     assert c.post(reverse("entrar"), {"usuario": "jefa", "contrasena": CONTRASENA}).status_code == 302
+
+
+def test_el_freno_de_activar_con_ficha_valida_no_se_reinicia_al_cambiar_de_equipo(activador, jefa):
+    cache.clear()
+    Parametro.objects.update_or_create(clave="intentos_por_equipo_cada_5_minutos", defaults={"valor": "3"})
+    activador.resultado = "rechazada"
+    Negocio.objects.update(configurado=False)
+    for _ in range(4):
+        Client().post(reverse("asistente:licencia"), ficha_y_codigo(token="equivocado"))
+    assert not activador.recibidos and cache.get(f"{AMBITO_LICENCIA}-instalacion") is None
+    c = Client()
+    estados = []
+    for _ in range(5):
+        c.cookies.pop(settings.COOKIE_DISPOSITIVO, None)
+        estados.append(c.post(reverse("asistente:licencia"), ficha_y_codigo()).status_code)
+    assert estados[-2:] == [429, 429] and len(activador.recibidos) == 3
+    ajeno = Client().post(reverse("asistente:licencia"), ficha_y_codigo(token="equivocado"))
+    assert ajeno.status_code == 200
+
+
+def test_la_banda_usa_la_cache_un_minuto_se_renueva_al_activar_y_el_candado_no_la_usa(central, roles, monkeypatch):
+    cache.clear()
+    jefa = nuevo_usuario("jefa", roles["Dirección"])
+    web = cliente_web(jefa)
+    assert "Activa tu licencia" in web.get(reverse("inicio")).content.decode()
+    servicios.instalar(central.licencia(dias=30, gracia=5, emitida=central.ahora + timedelta(minutes=1)))
+    assert "Activa tu licencia" not in web.get(reverse("inicio")).content.decode()
+    cache.clear()
+    calculos = []
+    original = servicios.situacion
+    monkeypatch.setattr(servicios, "situacion", lambda: calculos.append(1) or original())
+    assert web.get(reverse("inicio")).status_code == 200
+    assert web.get(reverse("inicio")).status_code == 200
+    assert len(calculos) == 1
+    assert web.post(reverse("usuario_nuevo"), {}).status_code != 403
+    assert len(calculos) == 2
+    web.post(reverse("usuario_nuevo"), {})
+    assert len(calculos) == 3
+    central.ahora += timedelta(days=60)
+    assert "solo permite consultar" in web.get(reverse("inicio")).content.decode()
+    servicios.instalar(central.licencia(dias=90, gracia=5, emitida=central.ahora + timedelta(minutes=1)))
+    assert "solo permite consultar" not in web.get(reverse("inicio")).content.decode()
+
+
+def test_un_central_invalido_en_fabrica_conserva_las_llaves_y_lo_demas(tmp_path, monkeypatch, caplog):
+    llave = base64.b64encode(bytes(32)).decode()
+    archivo = tmp_path / "fabrica.json"
+    monkeypatch.setattr(fabrica, "RUTA", archivo)
+    for central_malo in (" https://c.example", "https://c .example", "https://c.example:99999", "http://c.example", "https://u:p@c.example", "https://"):
+        archivo.write_text(json.dumps({"central": central_malo, "licencias": [llave], "actualizaciones": "dueno/repo"}), encoding="utf-8")
+        with caplog.at_level(logging.ERROR, logger=fabrica.__name__):
+            assert fabrica.leer() == {"licencias": [llave], "actualizaciones": "dueno/repo"}, central_malo
+    assert caplog.records
+    archivo.write_text(json.dumps({"central": "https://c.example:8443", "licencias": 5, "actualizaciones": "dueno/repo"}), encoding="utf-8")
+    assert fabrica.leer() == {"central": "https://c.example:8443", "actualizaciones": "dueno/repo"}

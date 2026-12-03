@@ -311,7 +311,7 @@ def licencia(request):
     formulario = None
     if _licencia_pendiente(request):
         formulario = FormularioAsistenteLicencia(request.POST if request.method == "POST" else None, ficha=_ficha_validada(request))
-    limitada = request.method == "POST" and formulario is not None and licencia_activacion.frenada(request)
+    limitada = request.method == "POST" and formulario is not None and licencia_activacion.frenada(request, con_permiso=_ficha_validada(request) or _token_valido(request.POST.get("token", "")))
     if request.method == "POST" and formulario is not None and not limitada and formulario.is_valid() and _ficha_aceptada(request, formulario) and _activar_licencia(request, formulario):
         return redirect("asistente:licencia")
     vence = timezone.localtime(situacion.vence) if situacion.vence else None

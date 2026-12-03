@@ -120,7 +120,7 @@ def general(request):
         "roles": RolesPorPermiso(),
     }
     if autenticado:
-        contexto["banda_licencia"] = banda_licencia(licencias.de_la_peticion(request), permisos)
+        contexto["banda_licencia"] = banda_licencia(licencias.situacion_para_banda(), permisos)
         contexto["menu"] = menu(permisos, voc, inventario, request.path)
         contexto["turno_sesion"] = _turno(usuario, permisos)
     return contexto

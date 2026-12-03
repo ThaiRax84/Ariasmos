@@ -19,7 +19,7 @@ def _dias_que_faltan(situacion):
 @requiere_permiso("administrar_licencia", reingreso="escritura")
 def estado(request):
     formulario = FormularioCodigoDeActivacion(request.POST if request.method == "POST" else None)
-    limitada = request.method == "POST" and activacion.frenada(request)
+    limitada = request.method == "POST" and activacion.frenada(request, con_permiso=True)
     if request.method == "POST" and not limitada and formulario.is_valid():
         if activacion.activar(request, formulario.cleaned_data["codigo"].strip()) == "activada":
             return redirect("licencias:estado")
