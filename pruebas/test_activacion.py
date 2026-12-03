@@ -146,3 +146,20 @@ def test_no_se_genera_codigo_para_alguien_con_mas_permisos(personas, roles):
     respuesta = cliente(limitado).post(reverse("usuario_editar", args=[personas["sup"].pk]), {"nombre": "x", "rol": roles["Supervisión"].pk, "activo": "on", "restablecer_acceso": "on"})
     assert respuesta.status_code == 403
     assert not CodigoActivacion.objects.filter(usuario=personas["sup"]).exists()
+
+
+def test_tras_restablecer_el_paso_de_codigo_viejo_ya_no_entra_y_la_activacion_cambia_la_clave(personas, roles):
+    sup = personas["sup"]
+    viejo = cliente()
+    assert viejo.post(reverse("entrar"), {"usuario": "supervision", "contrasena": CONTRASENA}).url == reverse("entrar_codigo")
+    respuesta = cliente(personas["dir"]).post(reverse("usuario_editar", args=[sup.pk]), {"nombre": sup.nombre, "rol": roles["Supervisión"].pk, "activo": "on", "restablecer_acceso": "on"}, follow=True)
+    codigo = re.search(r'<p class="codigo-equipo">([A-Z0-9]{5}-[A-Z0-9]{5})</p>', respuesta.content.decode()).group(1)
+
+    rechazado = viejo.post(reverse("entrar_codigo"), {"codigo": codigo_actual(sup)})
+    assert rechazado.url == reverse("entrar")
+    assert viejo.get(reverse("titulares:lista")).status_code == 302
+
+    assert activar(viejo, "supervision", codigo).url == reverse("entrar_codigo")
+    sup.refresh_from_db()
+    assert sup.check_password(NUEVA) and not sup.check_password(CONTRASENA)
+    assert viejo.post(reverse("entrar_codigo"), {"codigo": codigo_actual(sup)}).url == reverse("inicio")

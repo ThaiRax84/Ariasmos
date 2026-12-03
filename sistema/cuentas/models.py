@@ -48,6 +48,7 @@ class Usuario(AbstractBaseUser):
     intentos_fallidos = models.PositiveIntegerField(default=0)
     bloqueado_hasta = models.DateTimeField(null=True, blank=True)
     creado = models.DateTimeField(auto_now_add=True)
+    credenciales_cambiadas = models.DateTimeField(null=True, blank=True)
 
     USERNAME_FIELD = "usuario"
     REQUIRED_FIELDS = ["nombre"]

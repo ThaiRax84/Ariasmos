@@ -298,7 +298,8 @@ def cerrar_sesiones(usuario):
 
 def restablecer_acceso(usuario, actor, request=None):
     usuario.set_unusable_password()
-    usuario.save(update_fields=["password"])
+    usuario.credenciales_cambiadas = timezone.now()
+    usuario.save(update_fields=["password", "credenciales_cambiadas"])
     recordados.olvidar(usuario=usuario)
     cerradas = cerrar_sesiones(usuario)
     registrar("acceso_restablecido", usuario=actor, objeto=usuario, datos={"para": usuario.usuario, "sesiones_cerradas": cerradas}, request=request)

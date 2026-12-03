@@ -47,7 +47,7 @@ def _destino_seguro(request, valor, defecto="inicio"):
 
 
 def _completar_inicio(request, usuario, con_reingreso=True):
-    siguiente = request.session.get("siguiente_tras_entrar")
+    siguiente = request.session.pop("siguiente_tras_entrar", None)
     servicios.reiniciar_intentos(usuario)
     login(request, usuario, backend="django.contrib.auth.backends.ModelBackend")
     request.session["ultima_actividad"] = timezone.now().timestamp()
@@ -70,15 +70,19 @@ def _destino_de_entrada(request, con_avisos, siguiente):
 def _ya_dentro(request):
     if request.method != "POST":
         return redirect("inicio")
-    return _destino_de_entrada(request, servicios.tiene_avisos(request.user), request.session.get("siguiente_tras_entrar"))
+    return _destino_de_entrada(request, servicios.tiene_avisos(request.user), None)
 
 
 def _codigo_pendiente(request):
     pendiente = request.session.get("pendiente_codigo")
     if not pendiente or timezone.now().timestamp() - request.session.get("pendiente_codigo_en", 0) > SEGUNDOS_PASO_CODIGO:
-        request.session.pop("pendiente_codigo", None)
         return None
     return pendiente
+
+
+def _cancelar_paso_de_codigo(request):
+    for clave in ("pendiente_codigo", "pendiente_codigo_en", "activacion_consumida"):
+        request.session.pop(clave, None)
 
 
 def entrar(request):
@@ -106,10 +110,10 @@ def entrar(request):
                 registrar("inicio_sesion_fallido", objeto=usuario, datos={"motivo": "inactivo"}, request=request)
             elif (recuerdo := recordados.vigente(request, usuario)) is not None:
                 recordados.usar(recuerdo, request)
-                request.session.pop("pendiente_codigo", None)
-                request.session.pop("pendiente_codigo_en", None)
+                _cancelar_paso_de_codigo(request)
                 return _completar_inicio(request, usuario, con_reingreso=False)
             elif usuario.totp_confirmado:
+                _cancelar_paso_de_codigo(request)
                 request.session["pendiente_codigo"] = usuario.pk
                 request.session["pendiente_codigo_en"] = timezone.now().timestamp()
                 return redirect("entrar_codigo")
@@ -124,8 +128,11 @@ def entrar_codigo(request):
         return _ya_dentro(request)
     pendiente = _codigo_pendiente(request)
     if not pendiente:
-        return redirect("entrar")
+        return redirect("inicio")
     usuario = get_object_or_404(Usuario, pk=pendiente, activo=True)
+    if usuario.credenciales_cambiadas and usuario.credenciales_cambiadas.timestamp() > request.session.get("pendiente_codigo_en", 0):
+        _cancelar_paso_de_codigo(request)
+        return redirect("entrar")
     formulario = FormularioCodigoDeEntrada(request.POST if request.method == "POST" else None, dias=recordados.dias_vigentes())
     if request.method == "POST":
         if servicios.limite_intentos_superado(request):
@@ -134,12 +141,12 @@ def entrar_codigo(request):
         servicios.contar_intento(request)
         if formulario.is_valid():
             if usuario.esta_bloqueado():
-                request.session.pop("pendiente_codigo", None)
+                _cancelar_paso_de_codigo(request)
                 messages.error(request, MENSAJE_FALLO)
                 return redirect("entrar")
             usado, motivo = servicios.consumir_codigo(usuario, formulario.cleaned_data["codigo"], CodigoUsado.INICIO_SESION)
             if usado is not None:
-                request.session.pop("pendiente_codigo", None)
+                _cancelar_paso_de_codigo(request)
                 respuesta = _completar_inicio(request, usuario)
                 if formulario.cleaned_data.get("recordar"):
                     recordados.recordar(request, respuesta, usuario)
@@ -154,7 +161,12 @@ MENSAJE_ACTIVACION = "Usuario o código de activación no válidos, o la cuenta 
 
 def _activacion_repetida(request):
     pendiente = _codigo_pendiente(request)
-    return bool(pendiente) and Usuario.objects.filter(pk=pendiente, usuario__iexact=request.POST.get("usuario", "")).exists()
+    consumida = request.session.get("activacion_consumida")
+    if not pendiente or not consumida:
+        return False
+    usuario = Usuario.objects.filter(pk=pendiente, usuario__iexact=request.POST.get("usuario", "")).first()
+    activacion = servicios.buscar_activacion(usuario, request.POST.get("codigo", "")) if usuario else None
+    return activacion is not None and activacion.pk == consumida and activacion.usado_en is not None
 
 
 def activar(request):
@@ -197,7 +209,8 @@ def activar(request):
                     quemado = CodigoActivacion.objects.filter(pk=activacion.pk, usado_en__isnull=True, invalidado=False).update(usado_en=timezone.now())
                     if quemado == 1:
                         usuario.set_password(datos["contrasena1"])
-                        usuario.save(update_fields=["password"])
+                        usuario.credenciales_cambiadas = timezone.now()
+                        usuario.save(update_fields=["password", "credenciales_cambiadas"])
                         recordados.olvidar(usuario=usuario)
                         servicios.invalidar_activaciones(usuario)
                         registrar("cuenta_activada", usuario=usuario, objeto=usuario, datos={"codigo": activacion.pk, "generado_por": activacion.creado_por_id}, request=request)
@@ -205,6 +218,7 @@ def activar(request):
                     if usuario.totp_confirmado:
                         request.session["pendiente_codigo"] = usuario.pk
                         request.session["pendiente_codigo_en"] = timezone.now().timestamp()
+                        request.session["activacion_consumida"] = activacion.pk
                         messages.info(request, "Contraseña definida. Escribe el código de tu autenticador.")
                         return redirect("entrar_codigo")
                     return _completar_inicio(request, usuario)
@@ -272,7 +286,8 @@ def cambiar_contrasena(request):
     formulario = FormularioCambioPropio(request.POST if request.method == "POST" else None, usuario=request.user)
     if request.method == "POST" and formulario.is_valid():
         request.user.set_password(formulario.cleaned_data["contrasena1"])
-        request.user.save(update_fields=["password"])
+        request.user.credenciales_cambiadas = timezone.now()
+        request.user.save(update_fields=["password", "credenciales_cambiadas"])
         recordados.olvidar(usuario=request.user)
         login(request, request.user, backend="django.contrib.auth.backends.ModelBackend")
         request.session["ultima_actividad"] = timezone.now().timestamp()
@@ -396,6 +411,8 @@ def usuario_editar(request, pk):
             if datos.get("reiniciar_totp"):
                 cambiado.totp_cifrado = ""
                 cambiado.totp_confirmado = False
+            if datos.get("reiniciar_totp") or not cambiado.activo:
+                cambiado.credenciales_cambiadas = timezone.now()
             cambiado.save()
             if datos.get("reiniciar_totp") or not cambiado.activo:
                 recordados.olvidar(usuario=cambiado)

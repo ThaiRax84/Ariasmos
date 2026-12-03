@@ -96,8 +96,9 @@ def test_entrar_y_entrar_codigo_con_el_post_repetido_llevan_al_mismo_destino(rol
     codigo = {"codigo": codigo_actual(con)}
     primero = c.post(reverse("entrar_codigo"), codigo)
     assert primero.url == reverse("titulares:lista")
+    assert "siguiente_tras_entrar" not in c.session
     for ruta in ("entrar_codigo", "entrar"):
-        assert c.post(reverse(ruta), codigo if ruta == "entrar_codigo" else {"usuario": "conclave", "contrasena": CONTRASENA}).url == primero.url
+        assert c.post(reverse(ruta), codigo if ruta == "entrar_codigo" else {"usuario": "conclave", "contrasena": CONTRASENA}).url == reverse("inicio")
     for persona in (sin, con):
         persona.refresh_from_db()
         assert persona.intentos_fallidos == 0
@@ -149,3 +150,16 @@ def _carga_el_bloqueo(pagina, ruta):
             asociado = re.search(r'id="([^"]+)"', atributos)
             fuera = asociado and f'form="{asociado.group(1)}"' in pagina
             assert re.search(r'<button(?![^>]*type="(?:button|reset)")|type="submit"', cuerpo) or fuera, ruta
+
+
+def test_entrar_codigo_sin_paso_pendiente_va_a_inicio_sin_tocar_la_sesion_ni_contar_intento(roles):
+    persona = nuevo_usuario("conclave", roles["Dirección"], con_totp=True)
+    c = cliente()
+    antes = dict(c.session)
+    for metodo in (c.get, c.post):
+        respuesta = metodo(reverse("entrar_codigo"), {"codigo": codigo_actual(persona)} if metodo == c.post else {})
+        assert respuesta.url == reverse("inicio")
+        assert not respuesta.cookies.get(settings.SESSION_COOKIE_NAME)
+    assert dict(c.session) == antes
+    persona.refresh_from_db()
+    assert persona.intentos_fallidos == 0
