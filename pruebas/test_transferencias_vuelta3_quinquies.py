@@ -219,7 +219,7 @@ def cuenta_otra(numero="998877", **extra):
 
 
 @pytest.mark.parametrize("como_cambia", ["a_otra", "otra_clabe"])
-def test_o1_si_la_cuenta_del_comprobante_cambia_y_otra_toma_la_clabe_el_pdf_se_liga_y_el_csv_se_detiene(escuela, como_cambia):
+def test_o1_si_la_cuenta_del_comprobante_cambia_y_otra_toma_la_clabe_el_pdf_y_el_csv_se_detienen(escuela, como_cambia):
     personas, ana, *_ = escuela
     c = comprobante(escuela, "MBAN0100261201407", de(ana))
     original = c.movimiento.cuenta
@@ -230,7 +230,7 @@ def test_o1_si_la_cuenta_del_comprobante_cambia_y_otra_toma_la_clabe_el_pdf_se_l
         CuentaBancaria.objects.filter(pk=original.pk).update(clabe="014180655501234576", principal=False)
     nueva = CuentaBancaria.objects.create(banco=Banco.objects.get(clave="014"), clabe=clabe, beneficiario="Nueva", contacto_dudas="5512345678", principal=True)
     del_pdf = unico(reimportar(nueva, "pdf", fila(c.movimiento.fecha, de(ana), rastreo="MBAN0100261201407"), usuario=personas["sup"]))
-    assert del_pdf.estado == MovimientoBancario.MISMO and del_pdf.mismo_que == c.movimiento
+    assert del_pdf.estado == MovimientoBancario.POR_IDENTIFICAR and del_pdf.mismo_que_id is None and del_pdf.parecido_a == c.movimiento
     del_csv = unico(reimportar(nueva, "csv", fila(c.movimiento.fecha, de(ana)), usuario=personas["sup"]))
     assert del_csv.estado == MovimientoBancario.POR_IDENTIFICAR and del_csv.parecido_a == c.movimiento and pagos() == 1
 
@@ -240,7 +240,7 @@ def test_o1_una_cuenta_otra_con_el_numero_de_la_clabe_no_duplica_el_pago(escuela
     c = comprobante(escuela, "MBAN0100261201408", de(ana))
     otra = cuenta_otra(numero=c.movimiento.cuenta.clabe)
     ligado = unico(reimportar(otra, "csv", fila(c.movimiento.fecha, de(ana), rastreo="MBAN0100261201408"), usuario=personas["sup"]))
-    assert ligado.estado == MovimientoBancario.MISMO and ligado.mismo_que == c.movimiento
+    assert ligado.estado == MovimientoBancario.POR_IDENTIFICAR and ligado.mismo_que_id is None and ligado.parecido_a == c.movimiento
     detenido = unico(reimportar(otra, "csv", fila(c.movimiento.fecha, f"pago de {ana.matricula} gracias"), usuario=personas["sup"]))
     assert detenido.estado == MovimientoBancario.POR_IDENTIFICAR and detenido.parecido_a == c.movimiento and pagos() == 1
 
@@ -264,3 +264,17 @@ def test_o1_dos_familias_distintas_en_dos_cuentas_el_mismo_dia_se_aplican_solas(
     primero = unico(reimportar(cuenta_principal(), "csv", fila(dia, de(ana)), usuario=personas["sup"]))
     segundo = unico(reimportar(cuenta_otra(), "csv", fila(dia, de(lola)), usuario=personas["sup"]))
     assert primero.estado == segundo.estado == MovimientoBancario.APLICADO and pagos() == 2
+
+
+@pytest.mark.parametrize("clave", ["1234567", "0001234567", "001-234-567"])
+def test_o2_una_clave_parecida_en_otra_cuenta_no_liga_un_pago_real_de_otra_familia(escuela, clave):
+    personas, ana, *_ = escuela
+    beto = titular_activo(personas["op"], personas["sup"], "Beto", Familia.objects.create(nombre="Familia de Beto"))
+    c = comprobante(escuela, "0001234567", de(ana))
+    assert c.estado == "aplicado"
+    otra = CuentaBancaria.objects.create(banco=Banco.objects.get(clave="014"), clabe="014180655501234576", beneficiario="Otra", contacto_dudas="5512345678")
+    fila_de_beto = unico(reimportar(otra, "pdf", fila(c.movimiento.fecha, de(beto), rastreo=clave), usuario=personas["sup"]))
+    assert fila_de_beto.estado == MovimientoBancario.POR_IDENTIFICAR and fila_de_beto.mismo_que_id is None and fila_de_beto.parecido_a == c.movimiento
+    assert pagos() == 1
+    conciliacion.confirmar(fila_de_beto, beto, personas["sup"], es_otro_pago=True)
+    assert pagos() == 2
