@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from auditoria.servicios import registrar
 
-from .permisos import ve_ingresos
+from .permisos import ve_ingresos, ve_ingresos_o_propio
 from .servicios import reingreso_vigente
 
 
@@ -44,7 +44,7 @@ def requiere_permiso(*permisos, reingreso=False):
 
 
 def exigir_ingresos_o_propio(request, autor_id):
-    if not ve_ingresos(request.user) and autor_id != request.user.pk:
+    if not ve_ingresos_o_propio(request.user, autor_id):
         registrar("acceso_denegado", request=request, datos={"ruta": request.path, "permisos": ["ver_ingresos"]})
         raise PermissionDenied
 

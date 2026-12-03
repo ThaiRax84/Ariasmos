@@ -10,7 +10,7 @@ from rezagos import calculo as rezagos
 from rezagos.calculo import ESTADOS, con_efectivo
 from titulares import contactos
 
-from . import servicios, variables
+from . import servicios, texto, variables
 from .models import Aviso, Envio
 
 SEMANA = timedelta(days=7)
@@ -118,6 +118,23 @@ def _situacion(envio, contacto, numero):
     return SIN_PERMISO if falta else POR_MANDAR
 
 
+def _con_cupo(filas, semanales, maximo):
+    por_contacto = defaultdict(list)
+    for fila in filas:
+        if fila["situacion"] == POR_MANDAR:
+            por_contacto[fila["contacto"].pk].append(fila)
+    admitidas = set()
+    for contacto_id, propias in por_contacto.items():
+        propias.sort(key=lambda f: (f["cargo"].efectivo, f["cargo"].pk, f["aviso"].pk))
+        cupo = max(maximo - semanales[contacto_id], 0)
+        admitidas.update((f["aviso"].pk, f["cargo"].pk) for f in propias[:cupo])
+    return [
+        f
+        for f in filas
+        if f["situacion"] != POR_MANDAR or (f["aviso"].pk, f["cargo"].pk) in admitidas
+    ]
+
+
 def pendientes(ahora):
     hoy = libro.fecha_local(ahora)
     if hoy.weekday() in dias_sin_envio():
@@ -146,15 +163,11 @@ def pendientes(ahora):
         ).items()
         if situacion.sin_credito
     }
-    semanales = _de_la_semana(ahora)
-    maximo = maximo_por_semana()
     filas = []
     for aviso, cargo in elegidos:
         contacto = principales[cargo.titular_id]
         envio = envios.get((aviso.pk, cargo.pk))
         situacion = _situacion(envio, contacto, telefono_de(contacto) if contacto else "")
-        if situacion != ENVIADO and contacto and semanales[contacto.pk] >= maximo:
-            continue
         tipo = _tipo(aviso, cargo, sin_credito)
         filas.append(
             {
@@ -169,4 +182,32 @@ def pendientes(ahora):
                 "envio": envio,
             }
         )
-    return filas
+    return _con_cupo(filas, _de_la_semana(ahora), maximo_por_semana())
+
+
+def preparar_aviso(aviso, cargo_pk, usuario, ahora):
+    servicios.exigir_permisos(usuario)
+    fila = next(
+        (
+            f
+            for f in pendientes(ahora)
+            if f["aviso"].pk == aviso.pk and f["cargo"].pk == cargo_pk
+        ),
+        None,
+    )
+    if fila is None:
+        raise servicios.NoSePuedeEnviar(servicios.SIN_ENVIO_DEL_AVISO)
+    contacto, numero = servicios.destinatario(fila["titular"], usuario)
+    servicios.comprobar_enlace(
+        contacto, numero, texto.del_cargo(fila["cargo"], contacto, aviso.plantilla)
+    )
+    return servicios.obtener_o_crear(
+        f"aviso-{aviso.pk}-{cargo_pk}",
+        usuario,
+        plantilla=aviso.plantilla,
+        contacto=contacto,
+        titular=fila["titular"],
+        aviso=aviso,
+        cargo=fila["cargo"],
+        destino_final=numero[-4:],
+    )

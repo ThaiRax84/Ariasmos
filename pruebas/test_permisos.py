@@ -219,6 +219,9 @@ MATRIZ = {
     "mensajes:confirmar": ("enviar_whatsapp",),
     "mensajes:deshacer": ("enviar_whatsapp",),
     "mensajes:recordatorios": ("enviar_whatsapp",),
+    "mensajes:imagen_del_recibo": ("enviar_whatsapp",),
+    "mensajes:prueba": ("administrar_mensajes",),
+    "mensajes:imagen_de_prueba": ("administrar_mensajes",),
 }
 
 EXIGEN_INGRESOS = {"conciliacion:cola", "conciliacion:movimiento", "conciliacion:proponer", "conciliacion:importaciones", "conciliacion:importacion", "conciliacion:revisada", "conciliacion:liberar"}
@@ -353,6 +356,7 @@ def escenario(db):
         "cobros:recibo": {"pk": pago.recibo.pk},
         "cobros:recibo_pdf": {"pk": pago.recibo.pk},
         "mensajes:imagen": {"pk": envio.pk},
+        "mensajes:imagen_del_recibo": {"pk": pago.recibo.pk},
         "mensajes:confirmar": {"pk": envio.pk},
         "mensajes:deshacer": {"pk": envio.pk},
         "mensajes:aviso": {"pk": Aviso.objects.first().pk},

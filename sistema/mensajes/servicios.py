@@ -7,12 +7,13 @@ from django.utils import timezone
 
 from auditoria.servicios import registrar
 from cobros import libro, recibo_imagen
-from cobros.models import Cargo
+from cobros.models import Cargo, Recibo
 from configuracion.models import Negocio, Parametro, parametro, zona_negocio
-from cuentas.permisos import ve_ingresos
+from cuentas.permisos import ve_ingresos, ve_ingresos_o_propio
 from nucleo import telefono
 from rezagos.calculo import con_efectivo
 from titulares import contactos
+from titulares.models import Titular
 from titulares.views import CAPTURA
 
 from . import enlace, imagenes, texto, variables
@@ -21,7 +22,9 @@ from .models import Envio, PlantillaMensaje
 CLAVE_DEL_RECIBO = "recibo"
 CON_REVERSION = "Ese pago fue cancelado: no se manda su recibo por WhatsApp."
 SIN_PLANTILLA = "Falta el mensaje del recibo. Un administrador puede escribirlo en «Mensajes por WhatsApp»."
-SIN_ENVIO_DEL_AVISO = "Ese recordatorio ya no corresponde a ninguna deuda."
+SIN_ENVIO_DEL_AVISO = "Ese recordatorio ya no toca hoy."
+PAGO_CANCELADO = "El pago se canceló"
+SIN_TELEFONO_DEL_NEGOCIO = "Falta el teléfono del negocio para mandarte una prueba."
 FALTAS = {
     "telefono": "No hay un teléfono en el contacto principal. Agrégalo en su ficha.",
     "baja": "Esa persona pidió no recibir mensajes por WhatsApp.",
@@ -85,7 +88,7 @@ def enlace_a_la_ficha(contacto, titular, usuario):
     )
 
 
-def _destinatario(titular, usuario):
+def destinatario(titular, usuario):
     contacto = contactos.principal(titular)
     numero = lector_de_telefonos()(contacto) if contacto else ""
     falta = falta_de(contacto, numero) if contacto else "telefono"
@@ -98,26 +101,28 @@ def _destinatario(titular, usuario):
     return contacto, numero
 
 
-def _puede_ver(recibo, usuario):
-    return ve_ingresos(usuario) or recibo.pago.registrado_por_id == usuario.pk
+def tiene_acceso(usuario, recibo=None):
+    return (
+        usuario.tiene_permiso("enviar_whatsapp")
+        and usuario.tiene_permiso("ver_titulares")
+        and (recibo is None or ve_ingresos_o_propio(usuario, recibo.pago.registrado_por_id))
+    )
 
 
-def _exigir_permisos(recibo, usuario):
-    if not usuario.tiene_permiso("enviar_whatsapp") or (
-        recibo is not None and not _puede_ver(recibo, usuario)
-    ):
+def exigir_permisos(usuario, recibo=None):
+    if not tiene_acceso(usuario, recibo):
         raise PermissionDenied
 
 
 def exigir_acceso(envio, usuario):
-    _exigir_permisos(envio.recibo, usuario)
+    exigir_permisos(usuario, envio.recibo)
 
 
 def clave_del_recibo(recibo):
     return f"recibo-{recibo.pk}-1"
 
 
-def _obtener_o_crear(clave, usuario, **datos):
+def obtener_o_crear(clave, usuario, **datos):
     existente = Envio.objects.filter(clave_envio=clave).first()
     if existente is not None:
         return existente
@@ -137,13 +142,23 @@ def _plantilla_del_recibo():
     return plantilla
 
 
+def comprobar_enlace(contacto, numero, mensaje):
+    try:
+        return enlace.crear(numero, mensaje, parametro("whatsapp_modo"))
+    except enlace.TelefonoNoValido as error:
+        raise NoSePuedeEnviar(f"Revisa el teléfono de {contacto.nombre}.") from error
+    except ValueError as error:
+        raise NoSePuedeEnviar(str(error)) from error
+
+
 def preparar_recibo(recibo, usuario):
-    _exigir_permisos(recibo, usuario)
+    exigir_permisos(usuario, recibo)
     if hasattr(recibo.pago, "reversion"):
         raise NoSePuedeEnviar(CON_REVERSION)
     plantilla = _plantilla_del_recibo()
-    contacto, numero = _destinatario(recibo.pago.titular, usuario)
-    envio = _obtener_o_crear(
+    contacto, numero = destinatario(recibo.pago.titular, usuario)
+    comprobar_enlace(contacto, numero, texto.del_recibo(recibo, contacto, plantilla))
+    return obtener_o_crear(
         clave_del_recibo(recibo),
         usuario,
         plantilla=plantilla,
@@ -152,7 +167,6 @@ def preparar_recibo(recibo, usuario):
         recibo=recibo,
         destino_final=numero[-4:],
     )
-    return envio, numero
 
 
 def _cargo_del_aviso(pk):
@@ -161,25 +175,6 @@ def _cargo_del_aviso(pk):
         .select_related("concepto", "titular")
         .first()
     )
-
-
-def preparar_aviso(aviso, cargo_pk, usuario):
-    _exigir_permisos(None, usuario)
-    cargo = _cargo_del_aviso(cargo_pk)
-    if cargo is None or cargo.saldo <= 0:
-        raise NoSePuedeEnviar(SIN_ENVIO_DEL_AVISO)
-    contacto, numero = _destinatario(cargo.titular, usuario)
-    envio = _obtener_o_crear(
-        f"aviso-{aviso.pk}-{cargo.pk}",
-        usuario,
-        plantilla=aviso.plantilla,
-        contacto=contacto,
-        titular=cargo.titular,
-        aviso=aviso,
-        cargo=cargo,
-        destino_final=numero[-4:],
-    )
-    return envio, numero
 
 
 def numero_de(envio):
@@ -201,6 +196,8 @@ def lleva_imagen(envio):
 
 
 def imagen_del_envio(envio):
+    if cancelado(envio):
+        return None
     if envio.recibo_id and envio.plantilla.clave == CLAVE_DEL_RECIBO:
         return recibo_imagen.generar(envio.recibo, Negocio.actual()), PlantillaMensaje.PNG
     guardada = (
@@ -213,17 +210,20 @@ def imagen_del_envio(envio):
     return bytes(guardada[0]), guardada[1]
 
 
+def imagen_del_recibo(recibo):
+    if hasattr(recibo.pago, "reversion"):
+        return None
+    return recibo_imagen.generar(recibo, Negocio.actual())
+
+
 def con_su_contexto():
     return Envio.objects.select_related(
-        "plantilla", "contacto", "recibo__pago__titular"
+        "plantilla", "contacto", "recibo__pago__titular", "recibo__pago__reversion"
     ).defer("plantilla__imagen")
 
 
-def _enlace(numero, mensaje):
-    try:
-        return enlace.crear(numero, mensaje, parametro("whatsapp_modo"))
-    except ValueError:
-        return ""
+def cancelado(envio):
+    return bool(envio.recibo_id) and hasattr(envio.recibo.pago, "reversion")
 
 
 def volver_a(recibo_pk):
@@ -232,26 +232,54 @@ def volver_a(recibo_pk):
     return reverse("mensajes:recordatorios")
 
 
-def ventana(envio, numero):
-    mensaje = texto_del_envio(envio)
-    es_recibo = bool(envio.recibo_id)
+def _titulos(envio, con_imagen):
+    if not con_imagen:
+        return "Mensaje listo", ""
+    if envio.recibo_id:
+        return "Recibo listo", "Recibo copiado"
+    return "Imagen lista", "Imagen copiada"
+
+
+def ventana(envio):
+    cancela = cancelado(envio)
+    con_imagen = lleva_imagen(envio) and not cancela
+    enlace_listo, sin_enlace = "", ""
+    if not cancela:
+        try:
+            enlace_listo = comprobar_enlace(
+                envio.contacto, numero_de(envio), texto_del_envio(envio)
+            )
+        except NoSePuedeEnviar as falta:
+            sin_enlace = str(falta)
+    listo, copiado = _titulos(envio, con_imagen)
     return {
         "envio": envio,
         "contacto": envio.contacto,
-        "objeto": f"Recibo {envio.recibo}" if es_recibo else envio.plantilla.nombre,
-        "cosa": "Recibo" if es_recibo else "Imagen",
+        "objeto": f"Recibo {envio.recibo}" if envio.recibo_id else envio.plantilla.nombre,
+        "titulo_listo": listo,
+        "titulo_copiado": copiado,
         "volver": volver_a(envio.recibo_id),
-        "con_imagen": lleva_imagen(envio),
-        "enlace": _enlace(numero, mensaje),
+        "con_imagen": con_imagen,
+        "cancelado": cancela,
+        "enlace": enlace_listo,
+        "sin_enlace": sin_enlace,
         "hora": timezone.localtime(envio.confirmado_en, zona_negocio()) if envio.confirmado_en else None,
     }
 
 
 def confirmar(envio, usuario):
-    cambiado = Envio.objects.filter(
+    pendiente = Envio.objects.filter(
         pk=envio.pk, estado__in=(Envio.PREPARADO, Envio.SIN_ENVIAR)
-    ).update(
-        estado=Envio.ENVIADO, confirmado_en=timezone.now(), enviado_por=usuario
+    )
+    if cancelado(envio):
+        pendiente.update(estado=Envio.SIN_ENVIAR, motivo=PAGO_CANCELADO)
+        envio.refresh_from_db()
+        return
+    cambiado = pendiente.update(
+        estado=Envio.ENVIADO,
+        confirmado_en=timezone.now(),
+        enviado_por=usuario,
+        motivo="",
     )
     envio.refresh_from_db()
     if cambiado:
@@ -283,24 +311,32 @@ def _anotar(accion, envio, usuario):
 
 def situacion_del_recibo(recibo, usuario):
     if (
-        not usuario.tiene_permiso("enviar_whatsapp")
+        not tiene_acceso(usuario, recibo)
         or recibo.pago.titular.interno
         or hasattr(recibo.pago, "reversion")
     ):
         return None
     ultimo = Envio.objects.filter(clave_envio=clave_del_recibo(recibo)).first()
     try:
-        contacto, numero = _destinatario(recibo.pago.titular, usuario)
+        contacto, numero = destinatario(recibo.pago.titular, usuario)
+        plantilla = _plantilla_del_recibo()
     except NoSePuedeEnviar as falta:
         return {"falta": falta, "ultimo": ultimo}
-    return {"contacto": contacto, "final": numero[-4:], "ultimo": ultimo}
+    return {
+        "contacto": contacto,
+        "final": numero[-4:],
+        "ultimo": ultimo,
+        "mensaje": texto.del_recibo(recibo, contacto, plantilla),
+    }
 
 
-def _validar_plantilla(plantilla, mensaje, con_imagen):
+def _validar_plantilla(mensaje, con_imagen):
     if len(mensaje) > variables.LARGO_MAXIMO_TEXTO or not (mensaje or con_imagen):
         raise ValueError(
             f"El mensaje debe tener de 1 a {variables.LARGO_MAXIMO_TEXTO} letras, o llevar una imagen."
         )
+    if not enlace.cabe_en_una_plantilla(mensaje):
+        raise ValueError(enlace.DEMASIADO_LARGO)
     variables.validar(mensaje)
 
 
@@ -310,7 +346,7 @@ def guardar_plantilla(plantilla, mensaje, subida, quitar):
         raise ValueError("La imagen del recibo es siempre el recibo.")
     nueva = imagenes.preparar(imagenes.leer_subida(subida)) if subida else None
     con_imagen = es_recibo or bool(nueva) or (bool(plantilla.imagen_tipo) and not quitar)
-    _validar_plantilla(plantilla, mensaje, con_imagen)
+    _validar_plantilla(mensaje, con_imagen)
     plantilla.texto = mensaje
     if nueva:
         plantilla.imagen_tipo, plantilla.imagen = nueva
@@ -360,3 +396,37 @@ def filas_del_panel(formulario, plantillas):
         }
         for p in plantillas
     ]
+
+
+def contacto_del_negocio():
+    propio = Titular.todos.filter(interno=True).first()
+    contacto = contactos.principal(propio) if propio else None
+    return contacto, lector_de_telefonos()(contacto) if contacto else ""
+
+
+def _recibo_de_prueba(usuario):
+    recibos = Recibo.objects.filter(
+        pago__reversion__isnull=True, pago__titular__interno=False
+    ).select_related("pago__titular", "pago__reversion")
+    if not ve_ingresos(usuario):
+        recibos = recibos.filter(pago__registrado_por=usuario)
+    return recibos.order_by("-emitido", "-pk").first()
+
+
+def imagen_de_prueba(usuario):
+    recibo = _recibo_de_prueba(usuario)
+    return imagen_del_recibo(recibo) if recibo else None
+
+
+def ventana_de_prueba(usuario):
+    contacto, numero = contacto_del_negocio()
+    if not numero:
+        raise NoSePuedeEnviar(SIN_TELEFONO_DEL_NEGOCIO)
+    mensaje = variables.rellenar(_plantilla_del_recibo().texto, variables.EJEMPLOS)
+    con_imagen = _recibo_de_prueba(usuario) is not None
+    return {
+        "enlace": comprobar_enlace(contacto, numero, mensaje),
+        "con_imagen": con_imagen,
+        "titulo_listo": "Recibo de prueba listo" if con_imagen else "Mensaje de prueba listo",
+        "titulo_copiado": "Recibo de prueba copiado" if con_imagen else "",
+    }
