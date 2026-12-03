@@ -288,6 +288,7 @@ def movimiento(request, pk):
         "concilia": concilia,
         "sugeridos": sugeridos,
         "parecido": _aviso_de_parecido(objeto, matricula),
+        "identidades": conciliacion.aviso_de_identidades(objeto) if objeto.estado == MovimientoBancario.POR_IDENTIFICAR else "",
         "matricula_aviso": matricula,
         "q": consulta,
         "orden": orden,
