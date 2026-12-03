@@ -257,6 +257,10 @@ namespace Ariasmos.Pruebas
         [InlineData("https://servidor/facturas/abrir/", true, "javascript:alert(1)", false)]
         [InlineData("https://servidor/facturas/abrir/", true, "https://servidor/inicio/", false)]
         [InlineData("https://servidor/facturas/abrir/", true, "", false)]
+        [InlineData("https://servidor/Facturas/Abrir/", true, "https://programa.example/", false)]
+        [InlineData("https://servidor/FACTURAS/ABRIR/", true, "https://programa.example/", false)]
+        [InlineData("https://programa.example/inicio", true, "https://otro.example/", false)]
+        [InlineData("https://programa.example/", true, "https://servidor/facturas/abrir/", false)]
         [InlineData(null, true, "https://programa.example/", false)]
         public void SoloLaSalidaRedirigidaDeAbrirFacturas(string origen, bool redirigida, string destino, bool esperado)
         {

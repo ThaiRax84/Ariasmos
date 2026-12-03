@@ -19,7 +19,7 @@
     if (control && control.matches && control.matches("[data-regimen]") && control.form) { filtrarUsos(control.form); }
   });
 
-  document.addEventListener("click", function (evento) {
+  document.addEventListener("copiado", function (evento) {
     var boton = evento.target.closest && evento.target.closest("[data-copiado-texto]");
     if (!boton) { return; }
     var texto = boton.querySelector("span") || boton;
