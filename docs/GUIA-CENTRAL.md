@@ -27,7 +27,14 @@ Si corres `inicializar_central` otra vez sobre la misma carpeta, no cambia la co
 python manage.py negocio_nuevo --nombre "Nombre del negocio" --contacto "Quien lo atiende" --instalaciones 1
 ```
 
-Imprime el identificador del negocio. `--instalaciones` es cuántos equipos puede activar. Para ver a todos: `python manage.py negocios` (pago, equipos, última renovación y versión).
+Imprime el identificador del negocio y lo anota en `Licencias_en_alta.txt` (ver abajo). `--instalaciones` es cuántos equipos puede activar. Para ver a todos: `python manage.py negocios` (pago, equipos, última renovación y versión).
+
+**Atajo `last_id`.** En `registrar_pago` y `codigo_activacion` puedes escribir `last_id` en lugar del identificador: Central usa el último negocio dado de alta. Solo funciona si ese alta tiene menos de 24 horas; si no, se niega y te muestra el identificador para que lo escribas.
+
+```
+python manage.py registrar_pago last_id --hasta 2027-12-31
+python manage.py codigo_activacion last_id
+```
 
 ## Sacar un código de activación
 
@@ -35,7 +42,7 @@ Imprime el identificador del negocio. `--instalaciones` es cuántos equipos pued
 python manage.py codigo_activacion <identificador>
 ```
 
-El código se muestra una sola vez y vence a los 7 días. Sirve para un solo equipo: si la activación se interrumpe a medias, ese mismo equipo puede repetirla con el mismo código mientras no venza; otro equipo no puede usarlo. Entrégaselo al cliente.
+El código se muestra una sola vez y vence a los 7 días. Además queda anotado en `Licencias_en_alta.txt`, dentro de la carpeta de Central: un renglón por negocio con su nombre, su identificador, la llave pública y el último código que le sacaste (`Nombre: [ID: …, llave_pública: …, licencia: …]`). Solo lo puede leer el usuario del servidor; bájalo junto con tus respaldos y no lo compartas mientras sus códigos no hayan vencido. Los negocios dados de alta antes de este cambio aparecen la próxima vez que les saques un código. Sirve para un solo equipo: si la activación se interrumpe a medias, ese mismo equipo puede repetirla con el mismo código mientras no venza; otro equipo no puede usarlo. Entrégaselo al cliente.
 
 ## Registrar un pago
 

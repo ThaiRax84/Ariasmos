@@ -18,6 +18,7 @@ if _datos is None:
     ALLOWED_HOSTS = []
     PROXIES_CONFIABLES = []
     RUTA_LLAVE_LICENCIAS = ""
+    RUTA_LICENCIAS_EN_ALTA = ""
     CLAVE_SECRETOS = b""
     URL_PUBLICA = ""
     PROVEEDOR_MENSAJES = "simulado"
@@ -29,6 +30,7 @@ else:
     RUTA_LLAVE_LICENCIAS = str(
         _datos.get("llave_licencias") or instancia.carpeta() / instancia.LLAVE
     )
+    RUTA_LICENCIAS_EN_ALTA = str(instancia.carpeta() / "Licencias_en_alta.txt")
     if "clave_secretos" not in _datos and "inicializar_central" not in sys.argv:
         raise ImproperlyConfigured(
             "Faltan claves nuevas en la instancia. Ejecuta: python manage.py inicializar_central"

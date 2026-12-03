@@ -1,0 +1,102 @@
+import base64
+import os
+import stat
+from datetime import timedelta
+from io import StringIO
+from pathlib import Path
+
+import pytest
+from django.conf import settings
+from django.core.management import call_command
+from django.core.management.base import CommandError
+
+from emision import llave
+from emision.models import Negocio
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def archivo_limpio():
+    ruta = Path(settings.RUTA_LICENCIAS_EN_ALTA)
+    ruta.unlink(missing_ok=True)
+    yield ruta
+    ruta.unlink(missing_ok=True)
+
+
+def correr(*argumentos):
+    salida = StringIO()
+    call_command(*argumentos, stdout=salida)
+    return salida.getvalue()
+
+
+def alta(nombre):
+    correr("negocio_nuevo", "--nombre", nombre)
+    return Negocio.objects.get(nombre=nombre)
+
+
+def test_last_id_registra_el_pago_del_ultimo_negocio_dado_de_alta():
+    primero = alta("Primero")
+    segundo = alta("Segundo")
+    salida = correr("registrar_pago", "last_id", "--hasta", "2027-12-31")
+    primero.refresh_from_db()
+    segundo.refresh_from_db()
+    assert "Segundo" in salida
+    assert (
+        segundo.pagado_hasta.isoformat() == "2027-12-31"
+        and primero.pagado_hasta is None
+    )
+
+
+def test_last_id_saca_el_codigo_del_ultimo_negocio(archivo_limpio):
+    alta("Primero")
+    segundo = alta("Segundo")
+    salida = correr("codigo_activacion", "last_id")
+    assert (
+        "Segundo" in salida
+        and f"[ID: {segundo.pk},"
+        in archivo_limpio.read_text(encoding="utf-8").splitlines()[1]
+    )
+
+
+def test_last_id_se_niega_si_el_ultimo_alta_tiene_mas_de_un_dia():
+    negocio = alta("Viejo")
+    Negocio.objects.filter(pk=negocio.pk).update(
+        creado=negocio.creado - timedelta(days=1, minutes=1)
+    )
+    with pytest.raises(CommandError, match=str(negocio.pk)):
+        correr("registrar_pago", "last_id", "--hasta", "2027-12-31")
+    negocio.refresh_from_db()
+    assert negocio.pagado_hasta is None
+
+
+def test_last_id_sin_negocios():
+    with pytest.raises(CommandError, match="no hay negocios"):
+        correr("registrar_pago", "last_id", "--hasta", "2027-12-31")
+
+
+def test_el_identificador_sigue_funcionando():
+    negocio = alta("Por identificador")
+    correr("registrar_pago", str(negocio.pk), "--hasta", "2027-06-30")
+    negocio.refresh_from_db()
+    assert negocio.pagado_hasta.isoformat() == "2027-06-30"
+
+
+def test_archivo_de_control_un_renglon_por_negocio_con_su_ultimo_codigo(archivo_limpio):
+    escuela = alta("Infinite College")
+    gimnasio = alta("Gimnasio")
+    publica = base64.b64encode(llave.publica()).decode("ascii")
+    assert archivo_limpio.read_text(encoding="utf-8").splitlines() == [
+        f"Infinite College: [ID: {escuela.pk}, llave_pública: {publica}, licencia: sin código]",
+        f"Gimnasio: [ID: {gimnasio.pk}, llave_pública: {publica}, licencia: sin código]",
+    ]
+    primero = correr("codigo_activacion", str(escuela.pk)).split(": ")[1].split()[0]
+    segundo = correr("codigo_activacion", str(escuela.pk)).split(": ")[1].split()[0]
+    lineas = archivo_limpio.read_text(encoding="utf-8").splitlines()
+    assert lineas == [
+        f"Infinite College: [ID: {escuela.pk}, llave_pública: {publica}, licencia: {segundo}]",
+        f"Gimnasio: [ID: {gimnasio.pk}, llave_pública: {publica}, licencia: sin código]",
+    ]
+    assert primero != segundo and len(segundo) == 23
+    if os.name == "posix":
+        assert stat.S_IMODE(archivo_limpio.stat().st_mode) == 0o600
