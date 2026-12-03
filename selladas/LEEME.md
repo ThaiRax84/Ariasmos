@@ -28,6 +28,10 @@ Las llaves de prueba se generan al vuelo; no hay secretos ni datos reales.
 - `transferencias_vias/test_vias.py` (`test_v5_…_dias_despues`): con el mismo texto y fecha D+1 o D+3 la fila del estado de cuenta ya no se espera ligada: se espera detenida, con `parecido_a` = la raíz, y un solo pago. D+4 no cambia. Motivo: ligar en silencio con fecha distinta puede esconder un segundo pago real; solo se liga con certeza (rastreo igual, o misma fecha y mismo texto).
 - En V1, V2, V4, V6, V8 y V9 la regla B exige además el motivo de `texto_parecido` en el movimiento; en V8 `parecido_a` es la raíz más antigua; en V4 la decisión de la persona va por la ruta `conciliacion:confirmar` con `es_otro_pago=si`. El importe de las pruebas pasa a $1,000.00 (el adeudo de un alumno nuevo) para que la carpeta no retenga por excedente.
 
+- 3 dic 2026, fase 18b, vuelta 3 (sección 12-quater). Lo ordenó el arquitecto.
+- `transferencias_vias/test_vias.py` (`test_v12_…[mismo]`): la fila del CSV con el mismo texto que el comprobante ya no se espera ligada: se espera detenida con `parecido_a` = la raíz y su motivo, sin pago. Motivo: un comprobante es una muestra suelta y no una lista completa; ligar por texto con un comprobante podía esconder un segundo pago real de la misma familia (demostrado en el ataque 2). Lo que se liga por rastreo (comprobante ↔ PDF) no cambia; V1 y V2 con el mismo texto siguen ligadas porque la fila coincide con el PDF del grupo (dos estados de cuenta), no con el comprobante.
+- V5 suma el rastreo igual: se liga hasta 7 días sin depender de la ventana; a 8 queda posible duplicado (12-ter).
+
 ## Fase 18b (transferencias)
 
 Pruebas de ataque escritas contra `contrato-18b-transferencias.md` (sección 6, con los ajustes de la sección 7: solo recepción, sin `transferencias_whatsapp`), en `transferencias/test_transferencias.py`, una por ataque:
@@ -49,7 +53,7 @@ Pruebas de ataque escritas contra `contrato-18b-transferencias.md` (sección 6, 
 
 ## Fase 18b, vuelta 3 (una transferencia, un solo registro)
 
-Pruebas de ataque escritas contra las secciones 12 y 12-bis del contrato antes de construir, en `transferencias_vias/test_vias.py`, una (o un grupo parametrizado) por caso:
+Pruebas de ataque escritas contra las secciones 12, 12-bis, 12-ter y 12-quater del contrato antes de construir, en `transferencias_vias/test_vias.py`, una (o un grupo parametrizado) por caso:
 
 - V1 y V2: comprobante → PDF → CSV y PDF → comprobante → CSV, con el CSV de texto igual (se liga al grupo) y distinto (queda por identificar con `parecido_a` = raíz): un solo pago.
 - V3: CSV → PDF → comprobante tardío; si queda retenido se libera: un solo pago y el comprobante ligado al grupo.
@@ -61,10 +65,15 @@ Pruebas de ataque escritas contra las secciones 12 y 12-bis del contrato antes d
 - V9: ligar a mano contra un movimiento «no es cobro» se rechaza; contra una raíz con el pago cancelado o un grupo confirmado por el PDF se permite.
 - V10: mismo rastreo con otro importe, en los dos sentidos: posible duplicado sin pago.
 - V11: el mismo CSV en otra importación (con columna de descripción, carpeta contra manual y al revés): no hay segundo pago.
-- V12: raíz con el pago cancelado (conserva la sugerencia) y luego el CSV: no se aplica solo.
+- V12: raíz con el pago cancelado (conserva la sugerencia) y luego el CSV (mismo texto o distinto): detenido, no se aplica solo.
 - V13: misma cuenta del pagador que el CSV atribuiría a otra familia (por matrícula o por regla de pagador): no se aplica solo.
 - V14: aplicar a mano con parecido: sin `es_otro_pago=si` (ni desde la cola) no se aplica; con él sí.
 - V15: segundo pago real dos días después con el mismo texto: queda detenido y, con «es otro pago», la familia tiene dos pagos.
+- V16: comprobante con la matrícula de otra familia, corregido a mano, y luego el CSV: detenido, un pago.
+- V17: dos transferencias iguales de la misma familia el mismo día (CSV primero o comprobante primero): nada se liga en silencio; tras decidir, dos pagos.
+- V18: 30 familias, 10 con comprobante y CSV con las 30: 20 aplicadas solas, 10 detenidas hacia su propio grupo, ningún aviso hacia otra familia; tras «Es el mismo movimiento», 30 pagos.
+- V19: raíz «no es cobro»: el PDF con su rastreo se liga sin pago; el CSV con su matrícula se detiene; un comprobante con su clave queda por revisar.
+- V20: alumno que cambia de familia entre vías: un solo pago.
 
 `cep.consultar` y los temporizadores se sustituyen; las ayudas están en `transferencias_vias/ayudas.py`.
 
