@@ -1,43 +1,23 @@
 # Guía de WhatsApp
 
-Con esta fase, el programa de cada negocio puede mandar el recibo por WhatsApp con un botón. El programa no habla con WhatsApp: le pide a Ariasmos Central que lo mande. Por ahora Máximo conecta el número de cada negocio; el negocio solo escribe sus mensajes y marca quién aceptó recibirlos.
+Desde la versión 0.14.0 el programa no manda mensajes por sí mismo ni depende de Ariasmos Central: prepara el mensaje y la persona que cobra lo envía desde su propio WhatsApp. No hay nada que conectar ni configurar fuera del programa.
 
-## Lo que hace Máximo, una vez, en Central
+## Cómo se manda un mensaje
 
-1. Corre `python manage.py inicializar_central` (la misma carpeta de siempre). Agrega a `configuracion.json` los datos nuevos: `url_publica`, `proveedor_mensajes` y `clave_secretos`. No toca nada más.
-2. Abre `configuracion.json` y escribe en `url_publica` la dirección https con la que se llega a Central, sin diagonal al final. Para mandar de verdad, cambia `proveedor_mensajes` de `simulado` a `twilio`. Con `simulado` nada sale a WhatsApp: sirve para probar.
-3. Reinicia Central.
+1. En el recibo (o en «Recordatorios de hoy») se pulsa el botón verde de WhatsApp.
+2. Se abre una ventana con el nombre y los últimos dígitos del teléfono. Con un solo clic el programa copia la imagen del recibo y abre WhatsApp con el texto ya escrito.
+3. En WhatsApp se pega la imagen (Ctrl+V) y se envía.
+4. De vuelta en el programa se pulsa «Ya lo envié». Si fue por error, «Deshacer» lo regresa a «Sin enviar».
 
-## Lo que hace Máximo por cada negocio
-
-1. En la consola de Twilio, deja listos la cuenta del negocio, su número de WhatsApp y su servicio de mensajes.
-2. También en la consola de Twilio, en la dirección que recibe las respuestas de ese número, escribe `{url_publica}/v1/twilio/entrante/<id del negocio>` (el id lo da `python manage.py negocios`). Así Central se entera cuando alguien contesta BAJA.
-3. En Central corre:
-
-   ```
-   TWILIO_TOKEN=... python manage.py whatsapp_conectar <id del negocio> --numero +52... --cuenta AC... --servicio MG...
-   ```
-
-   El token se lee de la variable `TWILIO_TOKEN`; si no existe, se pide por teclado sin mostrarse. No se acepta como argumento. Se guarda cifrado y nunca se muestra.
-4. Para ver cómo va cada negocio: `python manage.py whatsapp_estado`. Para fijar el máximo de mensajes al mes que podrá elegir: `python manage.py whatsapp_tope <id> --maximo 500`. Para quitar la conexión: `python manage.py whatsapp_desconectar <id>`.
+Un doble clic no duplica nada: el mismo recibo o el mismo aviso para el mismo cargo es siempre el mismo envío.
 
 ## Lo que hace el negocio
 
-- **Escribir sus mensajes.** En «Más», «Mensajes» (solo con el permiso de administrar mensajes). Cada mensaje se escribe una vez; los datos de cada persona se ponen con los botones (nombre, concepto, importe, adeudo, fecha, días de atraso, folio…). El texto no puede empezar ni terminar con un dato, ni tener dos datos pegados. Al guardar, el mensaje se manda a revisión de Meta; suele tardar de minutos a un día. Mientras no esté «Listo para usar», no se manda.
-- **Marcar el consentimiento.** En la ficha del contacto, junto al teléfono, está la casilla «Aceptó recibir mensajes por WhatsApp». Sin ella no se manda nada. El cambio queda en la bitácora.
-- **Mandar un recibo.** En la pantalla del recibo aparece el botón verde «Mandar por WhatsApp», con el nombre de la persona y los últimos dígitos de su teléfono. Si todavía no aceptó, el botón dice «Pedir permiso para mandar por WhatsApp» y lleva a su ficha. Un doble clic manda un solo mensaje.
-- **Países.** Cada negocio solo manda a los países que Máximo active (de fábrica, México: `52`). Para verlos o cambiarlos: `python manage.py whatsapp_paises <id> 52 1`; sin prefijos solo los muestra. Un número de otro país no se manda y el programa lo explica. Si alguien escribe ALTA a ese WhatsApp, vuelve a recibir mensajes.
-- **El tope.** En el panel de mensajes se ve cuántos se han mandado este mes y el tope. El negocio puede bajarlo o subirlo hasta el máximo que fijó Máximo. Al llegar al tope ya no se manda nada hasta el mes siguiente.
-- **Las bajas.** Si la persona contesta BAJA, STOP o ALTO, no se le manda nada más y el programa la marca. Si contesta ALTA, Central vuelve a permitirlo.
+- **Escribir sus mensajes.** En «Más», «Mensajes» (permiso de administrar mensajes): el texto de cada mensaje con los datos entre corchetes, como [nombre] o [adeudo], y una imagen opcional (PNG o JPEG de hasta 1.5 MB) para los que no son recibo. El recibo siempre lleva su propia imagen.
+- **Elegir dónde se abre WhatsApp.** La aplicación de WhatsApp de la computadora (recomendado) o el navegador (WhatsApp Web).
+- **Marcar el consentimiento.** En la ficha del contacto: «Acepta recibir mensajes por WhatsApp» y «Ya no quiere mensajes». Sin consentimiento, o con la baja marcada, no se prepara nada.
+- **Recordatorios de hoy.** La lista se calcula al abrirla a partir de las reglas de avisos; lo que no se manda hoy sigue ahí mañana. Las reglas fijan el máximo por persona a la semana y los días sin envíos.
 
-## Avisos automáticos
+## Lo que no hace
 
-En «Mensajes», «Avisos automáticos» se decide qué mensaje sale solo y cuándo: al registrar un pago (el recibo con el PDF), unos días antes de que venza un cargo o unos días después de que se atrasó. Cada aviso nace apagado; solo se enciende si su mensaje está «Listo para usar». En «Para no molestar» se eligen la hora de envío, el máximo de avisos por persona en una semana y los días sin envíos. Solo se escribe a quien aceptó recibir WhatsApp: «Ver quién falta» muestra a quien todavía no puede recibir mensajes y por qué. Un aviso encendido cuyo mensaje deja de estar aprobado aparece «En pausa» y no manda nada. Al encender un aviso de atraso no se escribe por adeudos más viejos que sus días más una semana.
-
-## Si un mensaje no llega
-
-1. En el recibo se ve el estado y el motivo en palabras llanas. «Intentar otra vez» aparece solo si falló.
-2. Revisa que el mensaje del recibo esté «Listo para usar» en el panel y que el contacto tenga teléfono y haya aceptado.
-3. Si dice que WhatsApp no está disponible, el equipo no está activado en Central o falta su dirección: revisa la licencia.
-4. Si dice que el negocio no está conectado o que se llegó al tope, pídelo a Máximo (`whatsapp_conectar` o `whatsapp_tope`).
-5. Si nada de eso, corre `python manage.py whatsapp_estado` en Central y revisa que el proveedor sea `twilio` y que la consola de Twilio no muestre un error en ese mensaje.
+No confirma la entrega ni lee las respuestas: «Enviado» significa que la persona lo marcó. Mandar el recibo solo se permite a quien lo registró o ve los ingresos.

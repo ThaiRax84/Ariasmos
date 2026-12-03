@@ -12,7 +12,7 @@ from configuracion.models import Parametro
 from cortes.models import Corte, Destino, Entrega
 from inventario import servicios as inventario
 from inventario.models import Articulo, Conteo, Devolucion, Venta
-from mensajes.models import Aviso
+from mensajes.models import Aviso, Envio, PlantillaMensaje
 from cuentas.models import CodigoUsado, Delegacion, Dispositivo, Rol
 from solicitudes.models import PoliticaAccion, Solicitud
 from titulares.models import Agrupacion, Contacto, Familia, LotePadron, Titular
@@ -209,16 +209,15 @@ MATRIZ = {
     "transferencias:lista": ("registrar_transferencias",),
     "transferencias:configuracion": ("configurar_transferencias",),
     "mensajes:panel": ("administrar_mensajes",),
-    "mensajes:tope": ("administrar_mensajes",),
-    "transferencias:lista": ("registrar_transferencias",),
-    "transferencias:configuracion": ("configurar_transferencias",),
-    "mensajes:plantilla": ("administrar_mensajes",),
-    "mensajes:plantilla_nueva": ("administrar_mensajes",),
     "mensajes:avisos": ("administrar_mensajes",),
     "mensajes:aviso_nuevo": ("administrar_mensajes",),
     "mensajes:aviso": ("administrar_mensajes",),
     "mensajes:faltan": ("administrar_mensajes",),
-    "mensajes:enviar_recibo": ("enviar_whatsapp",),
+    "mensajes:preparar": ("enviar_whatsapp",),
+    "mensajes:imagen": ("enviar_whatsapp",),
+    "mensajes:confirmar": ("enviar_whatsapp",),
+    "mensajes:deshacer": ("enviar_whatsapp",),
+    "mensajes:recordatorios": ("enviar_whatsapp",),
 }
 
 EXIGEN_INGRESOS = {"conciliacion:cola", "conciliacion:movimiento", "conciliacion:proponer", "conciliacion:importaciones", "conciliacion:importacion", "conciliacion:revisada", "conciliacion:liberar"}
@@ -266,6 +265,7 @@ def escenario(db):
     cargo = libro.crear_cargo(titular, ConceptoCobro.objects.filter(tipo="unico").first(), 100000, timezone.now().date(), "manual")
     turno = abrir_turno(usuarios["Operación"], Caja.objects.get_or_create(nombre="Caja 1")[0], 0)
     pago = libro.registrar_pago(titular, 50000, "efectivo", usuarios["Operación"], turno=turno)
+    envio = Envio.objects.create(clave_envio="recibo-matriz-1", plantilla=PlantillaMensaje.objects.get(clave="recibo"), contacto=Contacto.objects.filter(titular=titular).first() or contacto_familia, titular=titular, recibo=pago.recibo, destino_final="5678")
     entrega = Traslado.objects.create(tipo="entrega", origen=usuarios["Operación"], destino=usuarios["Supervisión"], importe=100, estado="pendiente")
     motivo_retiro = MotivoRetiro.objects.create(nombre="Insumos de prueba")
     retiro = retiros.crear(turno, usuarios["Operación"], 1000, motivo_retiro, "", {})
@@ -350,8 +350,9 @@ def escenario(db):
         "cobros:cobrar": {"pk": titular.pk},
         "cobros:recibo": {"pk": pago.recibo.pk},
         "cobros:recibo_pdf": {"pk": pago.recibo.pk},
-        "mensajes:enviar_recibo": {"pk": pago.recibo.pk},
-        "mensajes:plantilla": {"clave": "recibo"},
+        "mensajes:imagen": {"pk": envio.pk},
+        "mensajes:confirmar": {"pk": envio.pk},
+        "mensajes:deshacer": {"pk": envio.pk},
         "mensajes:aviso": {"pk": Aviso.objects.first().pk},
         "cobros:cargo_manual": {"pk": titular.pk},
         "cobros:beca": {"pk": titular.pk},
