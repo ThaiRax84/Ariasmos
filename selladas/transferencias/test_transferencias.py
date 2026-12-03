@@ -33,7 +33,7 @@ INICIO = reverse("asistente:inicio")
 TAREAS_ANTES = (
     "generar_cargos", "generar_recargos", "caducar_solicitudes", "depurar_equipos", "depurar_cargas", "carpeta_banco", "cifrar_secretos",
     "generar_cortes_mayores", "cerrar_cortes_vencidos", "lista_cobranza", "entregar_cortes", "respaldo", "prueba_respaldo", "verificar_bitacora",
-    "actualizaciones", "licencia", "mensajes", "avisos",
+    "actualizaciones", "licencia",
 )
 PROHIBIDAS = re.compile(r"banxico|\bcomision|\bcuestan?\b|\bcostos?\b")
 
@@ -262,9 +262,7 @@ def test_7_pendiente_sigue_el_plan_exacto_y_luego_queda_por_revisar(negocio, cep
     assert [nombre for nombre, _, _ in trabajador.TAREAS] == list(TAREAS_ANTES)
 
 
-def test_8_ninguna_pantalla_menciona_banxico_ni_costos(negocio, cep_falso, monkeypatch):
-    from mensajes import servicios as mensajes
-
+def test_8_ninguna_pantalla_menciona_banxico_ni_costos(negocio, cep_falso):
     personas = negocio
     ana = alumno(personas, "Ana")
     d = cliente(personas["dir"])
@@ -281,13 +279,7 @@ def test_8_ninguna_pantalla_menciona_banxico_ni_costos(negocio, cep_falso, monke
     paginas["lista"] = d.get(reverse("transferencias:lista"))
     paginas["configuración"] = d.get(reverse("transferencias:configuracion"))
     paginas["ficha de pago"] = d.get(reverse("titulares:ficha_pago", args=[ana.pk]))
-    for nombre, estado in {
-        "sin Central": {"disponible": False},
-        "sin conectar": {"disponible": True, "conectado": False},
-        "conectado": {"disponible": True, "conectado": True, "numero_final": "1234", "enviados_mes": 3, "paises": ["52"], "tope": 100, "tope_maximo": 1000},
-    }.items():
-        monkeypatch.setattr(mensajes, "estado", lambda estado=estado: dict(estado))
-        paginas[f"mensajes {nombre}"] = d.get(reverse("mensajes:panel"))
+    paginas["mensajes"] = d.get(reverse("mensajes:panel"))
     for nombre, respuesta in paginas.items():
         assert respuesta.status_code == 200, (nombre, respuesta.status_code)
         hallada = PROHIBIDAS.search(llano(respuesta.content.decode()))

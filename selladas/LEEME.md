@@ -24,6 +24,11 @@ Las llaves de prueba se generan al vuelo; no hay secretos ni datos reales.
 - `configurador/test_configurador.py` (`test_cambiar_a_no_borra_las_tarifas_guardadas`): al pasar a «no uso grupos» ahora se exige que el primer envío no borre ningún precio y que solo con `confirmar_borrado=1` se borren. Motivo: el aviso antes de borrar precios (contrato 18b, secciones 5 y 8). La prueba quedó más estricta.
 - `fase13/test_ver_ingresos.py` (`test_7_…`): la comparación de permisos se hace solo sobre los permisos que existían antes de la fase 13 (leídos del estado de las migraciones) más `ver_ingresos`. Motivo: cada fase que agrega permisos (18b: `registrar_transferencias`) rompía la igualdad exacta sin que cambiara nada de `ver_ingresos`. Sigue exigiendo que ningún permiso de entonces se pierda ni se gane.
 
+- 3 dic 2026, fase 19. Lo ordenó el arquitecto; Máximo lo ve en el PR. Motivo común: Máximo decidió que en la 1.0.0 los mensajes los envía la persona desde el WhatsApp del negocio («copiar, pegar y enviar»), sin Central.
+- Se retiran `avisos/` y `mensajes_producto/`: probaban el envío por Central (plantillas aprobadas, tope, horarios, estados entregado y leído), que ya no existe. Lo que protegían y sigue vigente (permiso, consentimiento, un aviso por cargo, máximo por semana, agrupaciones, no escribir por lo ya pagado, variables y escape) lo cubren `whatsapp/` y las pruebas portadas por el atacante después de construir (`whatsapp/test_portadas.py`, que no son selladas previas).
+- `transferencias/test_transferencias.py`: `TAREAS_ANTES` ya no lleva `mensajes` ni `avisos` (la fase 19 las quita a propósito) y `test_8_…` abre `mensajes:panel` sin simular estados de Central.
+- `whatsapp/test_whatsapp.py` (`test_a4_…`): la última comprobación buscaba `"><img`, que aparece en el encabezado normal del programa; ahora busca la carga hostil exacta `"><img src=x`. Las otras dos comprobaciones de escape no cambiaron.
+
 ## Fase 18b (transferencias)
 
 Pruebas de ataque escritas contra `contrato-18b-transferencias.md` (sección 6, con los ajustes de la sección 7: solo recepción, sin `transferencias_whatsapp`), en `transferencias/test_transferencias.py`, una por ataque:
@@ -42,3 +47,24 @@ Pruebas de ataque escritas contra `contrato-18b-transferencias.md` (sección 6, 
 `cep.consultar` siempre se sustituye (`cep_falso`) y `threading.Timer` también: ninguna prueba sale a Internet ni espera.
 
     python -m pytest -q selladas/transferencias
+
+## Fase 19 (WhatsApp)
+
+Pruebas de ataque de `contrato-19-whatsapp.md` (sección 8), escritas antes del código. Ninguna sale a Internet: `conftest.py` sustituye el cliente de Central por uno que falla si se llama y corta la red.
+
+| Ataque | Prueba |
+|---|---|
+| A1 | `test_whatsapp.py::test_a1_…` (403 sin `enviar_whatsapp`; imagen negada sin sesión o con equipo no aprobado) |
+| A2 | `test_a2_…` (sin consentimiento, con baja, sin teléfono o inválido: ni `Envio` ni enlace) |
+| A3 | `test_a3_…` (`mensajes.enlace.crear` en modo `app` y `web`, y el enlace de la ventana) |
+| A4 | `test_a4_…` (nombre, contacto y concepto con `<script>` y `"` salen escapados) |
+| A5 | `test_a5_preparar_y_confirmar_…` y `test_a5_inexistente_…` |
+| A6 | `test_a6_recordatorios_…` y `test_a6_maximo_por_semana_…` (`avisos.pendientes`, sin escrituras ni Central) |
+| A7 | `test_a7_…` (`trabajador.TAREAS`) |
+| A8 | `test_a8_archivos_…` y `test_a8_imagen_valida_…` (subida desde el formulario del panel) |
+| A9 | `test_migracion.py` (de `mensajes` 0006 a la hoja nueva) |
+| A10 | `test_a10_ninguna_pantalla_…` y `test_a10_la_imagen_del_recibo_…` |
+
+El ataque E (escritorio, C#) no se sella aquí.
+
+    python -m pytest -q selladas/whatsapp
