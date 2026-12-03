@@ -1,3 +1,4 @@
+import functools
 import hashlib
 import hmac
 from itertools import groupby
@@ -190,9 +191,7 @@ def _clave_de_intro(request, ruta):
 
 
 def _situacion_licencia(request):
-    if not hasattr(request, "situacion_licencia"):
-        request.situacion_licencia = licencias.situacion()
-    return request.situacion_licencia
+    return licencias.de_la_peticion(request)
 
 
 def _licencias_encendidas(request):
@@ -201,6 +200,16 @@ def _licencias_encendidas(request):
 
 def _licencia_pendiente(request):
     return _situacion_licencia(request).estado not in ("libre", "vigente", "gracia")
+
+
+def con_licencia(vista):
+    @functools.wraps(vista)
+    def envuelta(request, *args, **kwargs):
+        if _licencia_pendiente(request):
+            return redirect("asistente:licencia")
+        return vista(request, *args, **kwargs)
+
+    return envuelta
 
 
 def _ficha_validada(request):
@@ -290,7 +299,6 @@ def _ficha_aceptada(request, formulario):
 
 def _activar_licencia(request, formulario):
     licencia_activacion.activar(request, formulario.cleaned_data["codigo"].strip())
-    request.situacion_licencia = licencias.situacion()
     return not _licencia_pendiente(request)
 
 
@@ -313,10 +321,9 @@ def licencia(request):
     return respuesta
 
 
+@sensitive_post_parameters("token")
 def inicio(request):
     negocio = _disponible(request)
-    if _licencia_pendiente(request):
-        return redirect("asistente:licencia")
     if request.method == "GET" and _autorizado(request) and _fila(request).plantilla_aplicada:
         return redirect(_paso_guardado(request))
     inicial = {"nombre": negocio.nombre, "zona_horaria": negocio.zona_horaria, "moneda": negocio.moneda, "plantilla": negocio.plantilla} if negocio else {"zona_horaria": zonas.de_la_computadora(), "plantilla": "generico"}
@@ -420,7 +427,7 @@ def revisar(request):
 
 def _exigir_autorizado(request, paso=None, requiere_plantilla=True):
     negocio = _disponible(request)
-    if negocio is None or _licencia_pendiente(request) or not _autorizado(request) or (requiere_plantilla and not _fila(request).plantilla_aplicada):
+    if negocio is None or not _autorizado(request) or (requiere_plantilla and not _fila(request).plantilla_aplicada):
         return None
     if paso:
         _guardar_paso(request, paso)
@@ -428,8 +435,6 @@ def _exigir_autorizado(request, paso=None, requiere_plantilla=True):
 
 
 def _sin_acceso(request):
-    if _licencia_pendiente(request):
-        return redirect("asistente:licencia")
     por_revisar = _autorizado(request) and _fila(request).estado.get("pendiente")
     return redirect("asistente:revisar" if por_revisar else "asistente:inicio")
 

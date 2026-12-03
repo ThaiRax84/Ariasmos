@@ -10,10 +10,10 @@
 </div>
 <section class="panel{% if situacion.estado == 'solo_consulta' %} alerta{% endif %}">
   <p>{{ texto }}</p>
-  {% if situacion.negocio %}
+  {% if vence %}
   <dl class="datos izquierda">
-    <dt>Negocio</dt><dd>{{ situacion.negocio }}</dd>
-    {% if vence %}<dt>Vence</dt><dd>{{ vence|date:"j b Y" }}{% if dias is not None %} · faltan {{ dias }} día{{ dias|pluralize }}{% endif %}</dd>{% endif %}
+    {% if negocio %}<dt>Negocio</dt><dd>{{ negocio.nombre }}</dd>{% endif %}
+    <dt>Vence</dt><dd>{{ vence|date:"j b Y" }}{% if dias is not None %} · faltan {{ dias }} día{{ dias|pluralize }}{% endif %}</dd>
   </dl>
   {% endif %}
 </section>

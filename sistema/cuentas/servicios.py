@@ -149,19 +149,19 @@ def usar_delegacion(usuario, permiso, request=None, contexto=None):
     return None
 
 
-def _clave_intentos(request):
+def _clave_intentos(request, ambito):
     dispositivo = getattr(request, "dispositivo", None)
     if dispositivo is not None:
-        return f"intentos-equipo:{dispositivo.pk}"
-    return f"intentos-ip:{ip_cliente(request)}"
+        return f"{ambito}-equipo:{dispositivo.pk}"
+    return f"{ambito}-ip:{ip_cliente(request)}"
 
 
-def limite_intentos_superado(request):
-    return cache.get(_clave_intentos(request), 0) >= parametro("intentos_por_equipo_cada_5_minutos")
+def limite_intentos_superado(request, ambito="intentos"):
+    return cache.get(_clave_intentos(request, ambito), 0) >= parametro("intentos_por_equipo_cada_5_minutos")
 
 
-def contar_intento(request):
-    clave = _clave_intentos(request)
+def contar_intento(request, ambito="intentos"):
+    clave = _clave_intentos(request, ambito)
     if not cache.add(clave, 1, 300):
         try:
             cache.incr(clave)

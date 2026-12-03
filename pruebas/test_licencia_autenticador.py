@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from django.conf import settings
+from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
 from django.test import Client
 from django.urls import reverse
@@ -16,7 +17,7 @@ from django.utils import timezone
 
 from actualizaciones import servicios as actualizaciones
 from auditoria.models import Evento
-from configuracion.models import AvanceAsistente, Parametro
+from configuracion.models import AvanceAsistente, Negocio, Parametro
 from cuentas import recordados
 from cuentas import servicios as cuentas
 from cuentas.models import Dispositivo, EquipoRecordado, Usuario
@@ -323,3 +324,51 @@ def test_olvidar_equipos_pide_permiso_y_reingreso_y_cada_quien_olvida_los_suyos(
     assert EquipoRecordado.objects.filter(usuario=ajeno[0]).exists()
     assert cliente_web(admin).post(reverse("olvidar_equipos")).status_code == 302
     sin_recuerdos(*ajeno)
+
+
+def test_toda_ruta_del_asistente_sin_licencia_redirige_directo_a_licencia(activador):
+    c = Client()
+    rutas = [e for e in ("revisar", "inicio", "personalizar", "grupos", "conceptos", "marca", "credito", "pago", "caja", "reglas", "cortes", "usuario", "codigo")]
+    for nombre in rutas:
+        for metodo in (c.get, c.post):
+            respuesta = metodo(reverse(f"asistente:{nombre}"))
+            assert (respuesta.status_code, respuesta.url) == (302, reverse("asistente:licencia")), nombre
+    assert not AvanceAsistente.objects.exists() and not activador.recibidos
+
+
+def test_la_banda_avisa_por_activar_gracia_y_solo_consulta_segun_el_permiso(central, roles):
+    jefa, caja = nuevo_usuario("jefa", roles["Dirección"]), nuevo_usuario("caja", roles["Operación"])
+    enlace = f'href="{reverse("licencias:estado")}"'
+    con_permiso, sin_permiso = cliente_web(jefa), cliente_web(caja)
+    pagina = con_permiso.get(reverse("inicio")).content.decode()
+    assert "Activa tu licencia. Quedan" in pagina and enlace in pagina
+    assert "Activa tu licencia" not in sin_permiso.get(reverse("inicio")).content.decode()
+    servicios.instalar(central.licencia(dias=1, gracia=5, emitida=central.ahora + timedelta(minutes=1)))
+    central.ahora += timedelta(days=3)
+    assert enlace in con_permiso.get(reverse("inicio")).content.decode()
+    pagina = sin_permiso.get(reverse("inicio")).content.decode()
+    assert "La licencia ya venció" in pagina and enlace not in pagina
+    central.ahora += timedelta(days=10)
+    assert "solo permite consultar" in sin_permiso.get(reverse("inicio")).content.decode()
+    assert enlace in con_permiso.get(reverse("inicio")).content.decode()
+
+
+def test_se_puede_activar_en_solo_consulta_desde_el_asistente_y_olvidar_los_propios(central, activador, roles):
+    servicios.instalacion()
+    central.ahora += timedelta(days=30)
+    assert not servicios.permite_escribir()
+    assert cliente_web(nuevo_usuario("caja", roles["Operación"])).post(reverse("olvidar_mis_equipos")).status_code == 302
+    Negocio.objects.update(configurado=False)
+    assert Client().post(reverse("asistente:licencia"), ficha_y_codigo()).status_code != 403
+    assert activador.recibidos == [CODIGO]
+
+
+def test_agotar_los_intentos_de_activar_no_bloquea_el_inicio_de_sesion(activador, jefa):
+    cache.clear()
+    Parametro.objects.update_or_create(clave="intentos_por_equipo_cada_5_minutos", defaults={"valor": "3"})
+    activador.resultado = "rechazada"
+    Negocio.objects.update(configurado=False)
+    c = cliente_web()
+    estados = [c.post(reverse("asistente:licencia"), ficha_y_codigo()).status_code for _ in range(5)]
+    assert estados[-1] == 429 and len(activador.recibidos) == 3
+    assert c.post(reverse("entrar"), {"usuario": "jefa", "contrasena": CONTRASENA}).status_code == 302

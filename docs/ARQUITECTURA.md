@@ -1381,7 +1381,7 @@ Reglas comunes a las dos POST, en este orden:
 ### Plan de datos
 
 - No se mueve ni cambia ningún dato del MVP. Migración única: tabla nueva de `licencias`.
-- Un programa sin llaves en `llaves.json` queda `libre`: actualizar el MVP no puede bloquear a nadie por accidente.
+- Un programa sin llaves queda `libre`. Desde la versión 0.16.0 toda instalación trae la llave de fábrica, así que una instalación ya configurada que se actualiza queda `por_activar` y tiene el plazo de gracia que ya existe (14 días) para activarse; durante ese plazo todo funciona y se muestra en pantalla una banda que avisa cuántos días quedan.
 - La llave pública real de Central la pone Máximo después de correr `inicializar_central` en su servidor. La privada nunca sale de Central ni entra al repositorio.
 
 ## Versión 1.0: permiso para ver lo que entra (fase 13)

@@ -1,5 +1,6 @@
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.views.decorators.debug import sensitive_post_parameters
 
 from cuentas.decoradores import requiere_permiso
 
@@ -14,6 +15,7 @@ def _dias_que_faltan(situacion):
     return max((situacion.vence - servicios.momento_efectivo()).days, 0)
 
 
+@sensitive_post_parameters("codigo")
 @requiere_permiso("administrar_licencia", reingreso="escritura")
 def estado(request):
     formulario = FormularioCodigoDeActivacion(request.POST if request.method == "POST" else None)

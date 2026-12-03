@@ -56,6 +56,7 @@
 {% endblock %}
 <main class="contenido" id="contenido">
   {% if programa.viejo %}<p class="mensaje warning aviso-programa" role="status">El programa Ariasmos de esta computadora (ver. {{ programa.version }}) es más viejo que el del servidor (ver. {{ version }}). Instala en esta computadora la versión nueva con el mismo instalador que se usó en la computadora principal.</p>{% endif %}
+  {% if banda_licencia %}<p class="mensaje {{ banda_licencia.clase }} banda-licencia" role="status">{{ banda_licencia.texto }}{% if banda_licencia.enlace %} <a href="{{ banda_licencia.enlace }}">Ir a la licencia</a>{% endif %}</p>{% endif %}
   {% if messages %}
   <ul class="mensajes">{% for m in messages %}{% if m.tags != "success" %}<li class="mensaje {{ m.tags }}">{{ m }}</li>{% endif %}{% endfor %}</ul>
   <ul class="avisos-breves" role="status">{% for m in messages %}{% if m.tags == "success" %}<li class="aviso-breve" data-aviso-breve><span>{{ m }}</span></li>{% endif %}{% endfor %}</ul>

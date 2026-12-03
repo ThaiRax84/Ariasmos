@@ -35,6 +35,7 @@ class Situacion:
     vence: datetime | None
     limite: datetime | None
     negocio: str = ""
+    faltan: int | None = None
 
 
 def _clave_secreta():
@@ -133,14 +134,15 @@ def _de_licencia(fila, vigente):
     if t <= vence:
         return Situacion("vigente", "", vence, limite, negocio)
     if t <= limite:
-        return Situacion("gracia", "", vence, limite, negocio)
+        return Situacion("gracia", "", vence, limite, negocio, (limite - t).days)
     return Situacion("solo_consulta", "vencida", vence, limite, negocio)
 
 
 def _sin_licencia(fila):
     limite = fila.primer_arranque + timedelta(days=politica.DIAS_PARA_ACTIVAR)
-    if _efectivo(fila) <= limite:
-        return Situacion("por_activar", "", None, limite)
+    t = _efectivo(fila)
+    if t <= limite:
+        return Situacion("por_activar", "", None, limite, faltan=(limite - t).days)
     return Situacion("solo_consulta", "sin_licencia", None, limite)
 
 
@@ -166,6 +168,12 @@ def situacion():
     if vigente is not None:
         return _de_licencia(fila, vigente)
     return _sin_licencia(fila)
+
+
+def de_la_peticion(request):
+    if not hasattr(request, "situacion_licencia"):
+        request.situacion_licencia = situacion()
+    return request.situacion_licencia
 
 
 def permite_escribir():

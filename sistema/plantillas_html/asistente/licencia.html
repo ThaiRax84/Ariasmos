@@ -12,7 +12,7 @@
 <section class="formulario angosto">
   <div class="licencia-lista">
     <span class="insignia ok" aria-hidden="true">{% include "comun/_icono.html" with nombre="palomita" %}</span>
-    <div><strong>Licencia activada</strong><span>{{ situacion.negocio }} · {% if situacion.estado == "gracia" %}venció el{% else %}vigente hasta el{% endif %} {{ vence|date:"j b Y" }}</span></div>
+    <div><strong>Licencia activada · {% if situacion.estado == "gracia" %}venció el{% else %}vigente hasta el{% endif %} {{ vence|date:"j b Y" }}</strong></div>
   </div>
   <div class="acciones"><a class="boton grande" href="{% url 'asistente:inicio' %}">{% include "comun/_icono.html" with nombre="flecha" %}<span>Continuar</span></a></div>
 </section>
