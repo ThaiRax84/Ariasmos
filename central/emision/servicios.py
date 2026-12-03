@@ -5,10 +5,9 @@ from datetime import datetime, time, timedelta, timezone
 
 from django.db import transaction
 from django.db.models import F
-
 from nucleo import licencia
 
-from . import ajustes, llave, reloj
+from . import ajustes, control, llave, reloj
 from .models import Bitacora, CodigoActivacion, Instalacion, Negocio
 
 ALFABETO = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -66,7 +65,10 @@ def crear_codigo(negocio):
     vence = reloj.ahora() + timedelta(days=ajustes.valor("dias_codigo"))
     with transaction.atomic():
         CodigoActivacion.objects.create(
-            negocio=negocio, resumen=resumen_de(crudo), vence=vence
+            negocio=negocio,
+            resumen=resumen_de(crudo),
+            cifrado=control.cifrar_codigo(crudo),
+            vence=vence,
         )
         anotar("codigo_creado", negocio, vence=licencia.texto_de(vence))
     return "-".join(

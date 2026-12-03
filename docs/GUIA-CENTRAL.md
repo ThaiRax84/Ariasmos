@@ -43,7 +43,7 @@ python manage.py peek "Infinite College"
 python manage.py peek "Infinite College" huella
 ```
 
-Busca el negocio por su nombre (sin importar mayúsculas, o solo una parte si no hay otro parecido), por su identificador o con `last_id`. Sin el segundo dato muestra todo: identificador, llave pública, último código anotado y si ya se usó o venció, pago, cupo y un renglón por equipo (`Nombre | huella | activada | en uso | renovó …`). Con `id`, `llave`, `licencia`, `pago` o `huella` muestra solo eso, listo para copiar. Si el nombre coincide con varios negocios, los lista y te pide el nombre completo.
+Busca el negocio por su nombre (sin importar mayúsculas, o solo una parte si no hay otro parecido), por su identificador o con `last_id`. Sin el segundo dato muestra todo: identificador, llave pública, último código (sacado de la base de Central) y si ya se usó o venció, pago, cupo y un renglón por equipo (`Nombre | huella | activada | en uso | renovó …`). Con `id`, `llave`, `licencia`, `pago` o `huella` muestra solo eso, listo para copiar. Si el nombre coincide con varios negocios, los lista y te pide el nombre completo.
 
 ## Sacar un código de activación
 
@@ -51,7 +51,7 @@ Busca el negocio por su nombre (sin importar mayúsculas, o solo una parte si no
 python manage.py codigo_activacion <identificador>
 ```
 
-El código se muestra una sola vez y vence a los 7 días. Además queda anotado en `Licencias_en_alta.txt`, dentro de la carpeta de Central: un renglón por negocio con su nombre, su identificador, la llave pública y el último código que le sacaste (`Nombre: [ID: …, llave_pública: …, licencia: …]`). Solo lo puede leer el usuario del servidor; bájalo junto con tus respaldos y no lo compartas mientras sus códigos no hayan vencido. Los negocios dados de alta antes de este cambio aparecen la próxima vez que les saques un código. Sirve para un solo equipo: si la activación se interrumpe a medias, ese mismo equipo puede repetirla con el mismo código mientras no venza; otro equipo no puede usarlo. Entrégaselo al cliente.
+El código se muestra una sola vez y vence a los 7 días. Central lo guarda cifrado en su base (con la misma clave que protege los tokens de Twilio), así que `peek` lo puede mostrar después. Además, cada vez que das de alta un negocio o sacas un código, Central reescribe desde su base el archivo `Licencias_en_alta.txt` de su carpeta: un renglón por negocio con su nombre, identificador, llave pública y último código (`Nombre: [ID: …, llave_pública: …, licencia: …]`). Es solo una copia para tu control: si se borra, no se pierde nada. Solo lo puede leer el usuario del servidor y lleva códigos sin cifrar; no lo compartas mientras no venzan. Los códigos sacados antes de este cambio aparecen como «sacado antes del 03/12/2026», porque de ellos Central solo guardó una huella.
 
 ## Registrar un pago
 

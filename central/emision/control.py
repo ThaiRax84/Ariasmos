@@ -4,19 +4,44 @@ import tempfile
 from pathlib import Path
 
 from django.conf import settings
+from nucleo import sobre
 
 from . import llave
+from .models import CodigoActivacion, Negocio
 
 SIN_CODIGO = "sin código"
+NO_GUARDADO = "sacado antes del 03/12/2026; Central no guardó su texto"
+CONTEXTO = "emision|codigo"
+ETIQUETA = "emision|codigos"
+GRUPO = 5
 
 
-def _linea(negocio, codigo):
-    publica = base64.b64encode(llave.publica()).decode("ascii")
-    return f"{negocio.nombre}: [ID: {negocio.pk}, llave_pública: {publica}, licencia: {codigo}]"
+def _clave():
+    return sobre.derivar(bytes(settings.CLAVE_SECRETOS), ETIQUETA)
 
 
-def _es_de(linea, negocio):
-    return f"[ID: {negocio.pk}," in linea
+def cifrar_codigo(crudo):
+    return sobre.cifrar_texto(_clave(), crudo, CONTEXTO)
+
+
+def _con_guiones(crudo):
+    return "-".join(crudo[i : i + GRUPO] for i in range(0, len(crudo), GRUPO))
+
+
+def ultimo_codigo(negocio):
+    return CodigoActivacion.objects.filter(negocio=negocio).order_by("-pk").first()
+
+
+def texto_del_codigo(registro):
+    if registro is None:
+        return SIN_CODIGO
+    if not registro.cifrado:
+        return NO_GUARDADO
+    return _con_guiones(sobre.descifrar_texto(_clave(), registro.cifrado, CONTEXTO))
+
+
+def publica():
+    return base64.b64encode(llave.publica()).decode("ascii")
 
 
 def _escribir(ruta, lineas):
@@ -28,25 +53,16 @@ def _escribir(ruta, lineas):
     os.replace(temporal.name, ruta)
 
 
-def anotar(negocio, codigo=SIN_CODIGO):
-    """Deja un renglón por negocio en el archivo de control del dueño, con el último código sacado."""
+def regenerar():
+    """Reescribe desde la base el archivo de control del dueño: un renglón por negocio con su último código."""
+    clave_publica = publica()
+    ultimos = {}
+    for registro in CodigoActivacion.objects.order_by("pk"):
+        ultimos[registro.negocio_id] = registro
+    lineas = [
+        f"{negocio.nombre}: [ID: {negocio.pk}, llave_pública: {clave_publica}, licencia: {texto_del_codigo(ultimos.get(negocio.pk))}]"
+        for negocio in Negocio.objects.order_by("creado")
+    ]
     ruta = Path(settings.RUTA_LICENCIAS_EN_ALTA)
-    lineas = ruta.read_text(encoding="utf-8").splitlines() if ruta.exists() else []
-    nueva = _linea(negocio, codigo)
-    if any(_es_de(linea, negocio) for linea in lineas):
-        lineas = [nueva if _es_de(linea, negocio) else linea for linea in lineas]
-    else:
-        lineas.append(nueva)
     _escribir(ruta, lineas)
     return ruta
-
-
-def codigo_anotado(negocio):
-    ruta = Path(settings.RUTA_LICENCIAS_EN_ALTA)
-    if not ruta.exists():
-        return None
-    for linea in ruta.read_text(encoding="utf-8").splitlines():
-        if _es_de(linea, negocio) and linea.endswith("]"):
-            codigo = linea.rsplit("licencia: ", 1)[-1][:-1]
-            return None if codigo == SIN_CODIGO else codigo
-    return None

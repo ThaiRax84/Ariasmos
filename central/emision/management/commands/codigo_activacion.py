@@ -25,4 +25,4 @@ class Command(BaseCommand):
         self.stdout.write(
             f"Sirve una sola vez y vence en {ajustes.valor('dias_codigo')} días. Anótalo ahora: no se vuelve a mostrar."
         )
-        self.stdout.write(f"Quedó anotado en {control.anotar(negocio, codigo)}")
+        self.stdout.write(f"Quedó anotado en {control.regenerar()}")

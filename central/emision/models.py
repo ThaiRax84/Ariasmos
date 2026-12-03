@@ -35,6 +35,7 @@ class Instalacion(models.Model):
 class CodigoActivacion(models.Model):
     negocio = models.ForeignKey(Negocio, on_delete=models.PROTECT)
     resumen = models.CharField(max_length=64, unique=True)
+    cifrado = models.TextField(blank=True, default="")
     vence = models.DateTimeField()
     usado = models.DateTimeField(null=True, blank=True)
     instalacion = models.ForeignKey(

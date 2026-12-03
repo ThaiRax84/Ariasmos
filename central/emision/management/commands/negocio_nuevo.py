@@ -32,4 +32,4 @@ class Command(BaseCommand):
         self.stdout.write(
             "Con ese identificador puedes sacar su código de activación y registrar sus pagos."
         )
-        self.stdout.write(f"Quedó anotado en {control.anotar(negocio)}")
+        self.stdout.write(f"Quedó anotado en {control.regenerar()}")

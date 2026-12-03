@@ -139,7 +139,7 @@ def test_peek_un_solo_dato(que):
     esperado = {
         "id": str(escuela.pk),
         "llave": base64.b64encode(llave.publica()).decode("ascii"),
-        "licencia": "sin anotar",
+        "licencia": "sin código",
         "pago": "sin pago registrado | equipos 0 de 1",
         "huella": "Ningún equipo se ha activado todavía.",
     }[que]
@@ -166,4 +166,34 @@ def test_peek_por_identificador_y_codigo_usado():
     )
     assert correr("peek", str(escuela.pk), "licencia").startswith(
         f"{codigo} (usado el "
+    )
+
+
+def test_peek_saca_el_codigo_de_la_base_aunque_no_exista_el_archivo(archivo_limpio):
+    escuela = alta("Infinite College")
+    codigo = codigo_de(correr("codigo_activacion", "last_id"))
+    archivo_limpio.unlink()
+    assert correr("peek", "Infinite College", "licencia").startswith(
+        f"{codigo} (sin usar, vence el "
+    )
+    assert not archivo_limpio.exists()
+    from emision.models import CodigoActivacion
+
+    assert (
+        codigo.replace("-", "")
+        not in CodigoActivacion.objects.get(negocio=escuela).cifrado
+    )
+
+
+def test_codigo_de_antes_del_cambio_dice_que_no_se_guardo_su_texto():
+    from emision.models import CodigoActivacion
+
+    escuela = alta("Infinite College")
+    correr("codigo_activacion", "last_id")
+    CodigoActivacion.objects.filter(negocio=escuela).update(
+        cifrado="", usado=escuela.creado
+    )
+    salida = correr("peek", "Infinite College", "licencia")
+    assert salida.startswith(
+        "sacado antes del 03/12/2026; Central no guardó su texto (usado el "
     )

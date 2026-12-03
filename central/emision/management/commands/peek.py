@@ -1,10 +1,8 @@
-import base64
-
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 
-from emision import control, llave, reloj, servicios
-from emision.models import CodigoActivacion, Instalacion, Negocio
+from emision import control, reloj
+from emision.models import Instalacion, Negocio
 
 from ._negocio import ULTIMO, ultimo_negocio
 
@@ -43,19 +41,16 @@ def _fecha(momento):
     return momento.strftime("%d/%m/%Y")
 
 
-def estado_del_codigo(codigo):
-    if codigo is None:
-        return "sin anotar"
-    guardado = CodigoActivacion.objects.filter(
-        resumen=servicios.resumen_de(codigo)
-    ).first()
-    if guardado is None:
-        return f"{codigo} (Central no lo conoce)"
-    if guardado.usado:
-        return f"{codigo} (usado el {_fecha(guardado.usado)})"
-    if guardado.vence < reloj.ahora():
-        return f"{codigo} (vencido el {_fecha(guardado.vence)})"
-    return f"{codigo} (sin usar, vence el {_fecha(guardado.vence)})"
+def estado_del_codigo(negocio):
+    registro = control.ultimo_codigo(negocio)
+    texto = control.texto_del_codigo(registro)
+    if registro is None:
+        return texto
+    if registro.usado:
+        return f"{texto} (usado el {_fecha(registro.usado)})"
+    if registro.vence < reloj.ahora():
+        return f"{texto} (vencido el {_fecha(registro.vence)})"
+    return f"{texto} (sin usar, vence el {_fecha(registro.vence)})"
 
 
 def pago(negocio):
@@ -99,12 +94,12 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opciones):
         negocio = buscar(opciones["negocio"])
-        publica = base64.b64encode(llave.publica()).decode("ascii")
+        publica = control.publica()
         lineas = equipos(negocio)
         partes = {
             "id": [str(negocio.pk)],
             "llave": [publica],
-            "licencia": [estado_del_codigo(control.codigo_anotado(negocio))],
+            "licencia": [estado_del_codigo(negocio)],
             "pago": [pago(negocio)],
             "huella": lineas or ["Ningún equipo se ha activado todavía."],
         }
