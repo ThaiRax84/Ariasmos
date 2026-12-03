@@ -94,14 +94,10 @@ def _miembro(movimiento):
     )
 
 
+# `titulares` son los del pago o la sugerencia de la raíz (con ellos se liga un texto igual);
+# `identidades` suman lo que dicen los textos de todos los miembros (con ellas se detiene un parecido).
 @dataclass(eq=False)
 class Grupo:
-    """Una transferencia: su raíz y los movimientos ligados a ella.
-
-    `titulares` son los del pago o la sugerencia de la raíz (con ellos se liga un texto igual);
-    `identidades` suman lo que dicen los textos de todos los miembros (con ellas se detiene un parecido).
-    """
-
     raiz: MovimientoBancario
     miembros: list = field(default_factory=list)
     titulares: list = field(default_factory=list)
@@ -188,9 +184,8 @@ def _armar(ids):
     return [Grupo(r, miembros[r.pk], _del_pago_o_pendiente(r, nombrados), _identidades(r, del_texto[r.pk], nombrados)) for r in raices]
 
 
+# Se cargan una sola vez por archivo: buscarlos fila por fila volvía cuadrática la importación.
 class Candidatos:
-    """Los grupos con los que algo de un archivo puede parecerse; se cargan una sola vez por archivo."""
-
     def __init__(self, grupos, de_otro_importe, dias):
         self.dias = dias
         self._por_importe = defaultdict(list)
