@@ -1,4 +1,9 @@
+from importlib import import_module
+
 import pytest
+from django.apps import apps as aplicaciones
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from caja import servicios as caja
@@ -7,9 +12,10 @@ from cobros import libro
 from cobros.models import Pago
 from configuracion.models import Parametro
 from cuentas.models import PermisoRol
+from solicitudes.models import Solicitud
 from facturas import formularios, servicios
 from facturas.models import DatoEscolar, PerfilFiscal, SolicitudFactura
-from titulares.models import CampoContacto, Titular
+from titulares.models import CampoContacto, Familia, Titular
 
 from .conftest import cliente
 from .libro_ayudas import preparar_conceptos, titular_activo
@@ -126,7 +132,7 @@ def test_lista_sin_factura_neutraliza_y_no_trae_datos_personales(escena):
     assert c.get(reverse("facturas:sin_factura") + "?mes=2026-13").status_code == 400
 
 
-@pytest.mark.parametrize("direccion", ["http://programa.example/", "javascript:alert(1)", "file:///C:/", "https://usuario:clave@programa.example/", "https:///solo-ruta", "https://programa.example/a b"])
+@pytest.mark.parametrize("direccion", ["http://programa.example/", "javascript:alert(1)", "file:///C:/", "https://usuario:clave@programa.example/", "https:///solo-ruta", "https://programa.example/a b", "https://programa.example:0/", "https://programa.example:65536/", "https://programa.example:99999/"])
 def test_programa_de_facturas_solo_https_y_abrir_no_acepta_otro_destino(escena, direccion):
     personas, titular, recibo, nivel = escena
     c = cliente(personas["dir"])
@@ -155,3 +161,135 @@ def test_con_facturas_apagadas_las_rutas_dan_404_y_no_se_ve_nada(escena):
     assert "/facturas/" not in c.get(reverse("cobros:recibo", args=[recibo.pk])).content.decode()
     assert "¿Requiere factura?" not in c.get(reverse("titulares:nuevo")).content.decode()
     assert "Facturas" not in c.get(reverse("inicio")).content.decode()
+
+
+def con_datos(c, recibo, nivel, **cambios):
+    Parametro.objects.filter(clave="facturas_colegiaturas").update(valor="1")
+    url = reverse("facturas:del_recibo", args=[recibo.pk])
+    assert c.post(url, {"accion": "guardar_datos", **datos_fiscales(nivel, **cambios)}).status_code == 302
+    return url
+
+
+def pago_de(personas, titular, importe=5000, quien="op"):
+    return libro.registrar_pago(titular, importe, Pago.EFECTIVO, personas[quien], turno=caja.turno_abierto(personas[quien])).recibo
+
+
+def test_abrir_programa_depende_de_la_direccion_guardada(escena):
+    personas, titular, recibo, nivel = escena
+    url = con_datos(cliente(personas["op"]), recibo, nivel)
+    sin = cliente(personas["op"]).get(url).content.decode()
+    assert "Abrir programa de facturas" not in sin and "Todavía no está anotada" in sin
+    assert "Anotar la dirección" in cliente(personas["dir"]).get(url).content.decode()
+    Parametro.objects.update_or_create(clave="facturas_programa", defaults={"valor": PROGRAMA})
+    con = cliente(personas["op"]).get(url).content.decode()
+    assert "Abrir programa de facturas" in con and reverse("facturas:abrir") in con
+
+
+def test_importes_ajenos_solo_con_el_acceso_que_pide_el_recibo(escena):
+    personas, titular, recibo, nivel = escena
+    url = con_datos(cliente(personas["op"]), recibo, nivel)
+    ajeno = cliente(personas["op2"])
+    assert ajeno.get(url).status_code == 403 and ajeno.post(url, {"accion": "pedir"}).status_code == 403
+    caja.abrir_turno(personas["op2"], Caja.objects.get_or_create(nombre="Caja 2")[0], 0)
+    propia = pago_de(personas, titular, 7700, "op2")
+    assert ajeno.get(reverse("facturas:del_recibo", args=[propia.pk])).status_code == 200
+    SolicitudFactura.objects.get_or_create(recibo=propia, defaults={"perfil": PerfilFiscal.objects.get(), "pedida_por": personas["op2"]})
+    lista = ajeno.get(reverse("facturas:pendientes")).content.decode()
+    assert str(propia) in lista and str(recibo) not in lista and "1,234.56" not in lista
+    assert str(recibo) in cliente(personas["sup"]).get(reverse("facturas:pendientes")).content.decode()
+    assert cliente(personas["sup"]).get(url).status_code == 200
+
+
+def test_la_migracion_da_facturas_solo_a_quien_administra_la_configuracion(roles):
+    PermisoRol.objects.filter(permiso__in=("hacer_facturas", "administrar_facturas")).delete()
+    import_module("cuentas.migrations.0014_permisos_de_facturas").otorgar(aplicaciones, None)
+    for permiso in ("hacer_facturas", "administrar_facturas"):
+        con = set(PermisoRol.objects.filter(permiso=permiso).values_list("rol__nombre", flat=True))
+        assert con == set(PermisoRol.objects.filter(permiso="administrar_configuracion").values_list("rol__nombre", flat=True))
+    assert "Operación" not in con
+
+
+def test_tras_cambiar_de_familia_se_muestra_y_se_marca_con_el_perfil_vigente(escena):
+    personas, titular, recibo, nivel = escena
+    c = cliente(personas["op"])
+    url = con_datos(c, recibo, nivel)
+    familia = Familia.objects.create(nombre="Los Nuevos")
+    PerfilFiscal.objects.create(familia=familia, rfc="XAXX010101000", nombre="Familia Nueva", codigo_postal="50000", regimen="601", uso="G03", actualizado_por=personas["op"])
+    Titular.objects.filter(pk=titular.pk).update(familia=familia)
+    pantalla = c.get(url).content.decode()
+    assert "XAXX010101000" in pantalla and RFC not in pantalla and "Los Nuevos" in pantalla
+    assert c.post(url, {"accion": "marcar", "folio_fiscal": FOLIO, "sin_datos_escolares": "si"}).status_code == 302
+    solicitud = SolicitudFactura.objects.get()
+    assert solicitud.perfil.familia_id == familia.pk and solicitud.datos["rfc"] == "XAXX010101000"
+
+
+def test_entrar_a_una_familia_sin_perfil_ofrece_usar_los_datos_propios(escena):
+    personas, titular, recibo, nivel = escena
+    c = cliente(personas["op"])
+    url = con_datos(c, recibo, nivel)
+    familia = Familia.objects.create(nombre="Los Nuevos")
+    Titular.objects.filter(pk=titular.pk).update(familia=familia)
+    assert "Usar los datos que ya tenía" in c.get(url).content.decode() and not PerfilFiscal.objects.filter(familia=familia).exists()
+    assert c.post(url, {"accion": "usar_propios"}).status_code == 302
+    assert PerfilFiscal.objects.get(familia=familia).rfc == RFC and PerfilFiscal.objects.filter(titular=titular).exists()
+
+
+def test_la_lista_de_pendientes_no_hace_consultas_por_fila(escena):
+    personas, titular, recibo, nivel = escena
+    c = cliente(personas["dir"])
+    con_datos(cliente(personas["op"]), recibo, nivel)
+    perfil = PerfilFiscal.objects.get()
+
+    def consultas(n):
+        for _ in range(n - SolicitudFactura.objects.count()):
+            servicios.pedir(pago_de(personas, titular), perfil, personas["op"])
+        with CaptureQueriesContext(connection) as capturadas:
+            assert c.get(reverse("facturas:pendientes")).status_code == 200
+        return len(capturadas)
+
+    pocas = consultas(4)
+    muchas = consultas(24)
+    assert muchas - pocas <= 2
+
+
+def test_un_marcar_que_falla_no_deja_solicitud(escena):
+    personas, titular, recibo, nivel = escena
+    c, url = facturada(recibo, nivel, personas)
+    otro = pago_de(personas, titular)
+    respuesta = c.post(reverse("facturas:del_recibo", args=[otro.pk]), {"accion": "marcar", "folio_fiscal": FOLIO, "sin_datos_escolares": "si"})
+    assert respuesta.status_code == 200 and not SolicitudFactura.objects.filter(recibo=otro).exists()
+
+
+def test_alta_pendiente_de_aprobacion_no_guarda_datos_fiscales(personas):
+    nivel = servicios.niveles().get(nombre="Primaria")
+    c = cliente(personas["op"])
+    obligatorios = {campo.clave: "5512345678" if campo.tipo == "telefono" else "a@example.mx" for campo in CampoContacto.objects.filter(obligatorio=True)}
+    datos = {"nombre": "Uno", "apellidos": "Prueba", "contacto_nombre": "Resp", "constancia_consentimiento": "on", **obligatorios, "requiere_factura": "si", "rfc": RFC, "nombre_fiscal": "Laura", "codigo_postal": "50000", "regimen": "605", "uso": "D10", "curp": CURP, "nivel": nivel.pk}
+    respuesta = c.post(reverse("titulares:nuevo"), datos, follow=True)
+    assert "Los datos de factura se capturan cuando se apruebe el alta." in respuesta.content.decode()
+    assert Solicitud.objects.filter(estado=Solicitud.PENDIENTE).exists() and not PerfilFiscal.objects.exists() and not DatoEscolar.objects.exists()
+    assert RFC not in str(list(Solicitud.objects.values_list("datos", flat=True)))
+
+
+@pytest.mark.parametrize("medio", [Pago.SALDO_INICIAL, Pago.DEVOLUCION])
+def test_no_se_factura_un_saldo_inicial_ni_una_devolucion(escena, medio):
+    personas, titular, recibo, nivel = escena
+    c = cliente(personas["op"])
+    con_datos(c, recibo, nivel)
+    recibo = libro.registrar_pago(titular, 5000, medio, personas["op"], serie="X").recibo
+    url = reverse("facturas:del_recibo", args=[recibo.pk])
+    for accion in ({"accion": "pedir"}, {"accion": "marcar", "folio_fiscal": FOLIO, "sin_datos_escolares": "si"}):
+        c.post(url, accion)
+    assert not SolicitudFactura.objects.filter(recibo=recibo).exists()
+    assert "no se puede facturar" in c.get(url).content.decode()
+
+
+def test_con_facturas_apagadas_no_se_carga_el_script_ni_nada_de_facturas(escena):
+    personas, titular, recibo, nivel = escena
+    c = cliente(personas["dir"])
+    paginas = (reverse("titulares:nuevo"), reverse("cobros:recibo", args=[recibo.pk]), reverse("titulares:detalle", args=[titular.pk]))
+    assert "js/facturas.js" in c.get(paginas[0]).content.decode()
+    Parametro.objects.update_or_create(clave="facturas_activas", defaults={"valor": "0"})
+    for pagina in paginas:
+        cuerpo = c.get(pagina).content.decode()
+        assert "facturas.js" not in cuerpo and "/facturas/" not in cuerpo and "Requiere factura" not in cuerpo

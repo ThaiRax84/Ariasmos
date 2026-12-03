@@ -1,9 +1,15 @@
 from django.core.exceptions import ObjectDoesNotExist
 
+from cobros.models import Pago
 from configuracion.models import con_vocabulario, parametro
 
 from .models import PerfilFiscal
 
+PAGOS_FACTURABLES = (Pago.EFECTIVO, Pago.BANCO)
+SIN_FACTURA = {
+    Pago.SALDO_INICIAL: "Este recibo es de un saldo inicial: no se puede facturar.",
+    Pago.DEVOLUCION: "Este recibo es una devolución de artículos: no se puede facturar.",
+}
 BASICOS = (("rfc", "RFC"), ("nombre", "Nombre"), ("codigo_postal", "Código postal"), ("regimen", "Régimen"), ("uso", "Uso"))
 
 
@@ -20,6 +26,12 @@ def de(titular):
     return PerfilFiscal.objects.filter(titular_id=titular.pk).first()
 
 
+def propio_sin_uso(titular):
+    if not titular.familia_id:
+        return None
+    return PerfilFiscal.objects.filter(titular_id=titular.pk).first()
+
+
 def dato_escolar(titular):
     try:
         return titular.dato_escolar
@@ -29,6 +41,10 @@ def dato_escolar(titular):
 
 def revertido(recibo):
     return hasattr(recibo.pago, "reversion")
+
+
+def motivo_sin_factura(recibo):
+    return SIN_FACTURA.get(recibo.pago.medio)
 
 
 def faltantes(perfil, recibo, colegiaturas=None):

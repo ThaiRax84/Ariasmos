@@ -9,7 +9,7 @@ from auditoria.servicios import diferencias, registrar
 from banco.ficha import datos_de_pago
 from cobros import estado_pdf, libro
 from cobros.estado import estado_cuenta
-from configuracion.models import parametro, vocabulario
+from configuracion.models import con_vocabulario, parametro, vocabulario
 from cortes.salida import saneado
 from cuentas.decoradores import requiere_permiso
 from facturas import servicios as facturas
@@ -35,6 +35,13 @@ def _avisar_resultado(request, resultado):
         messages.success(request, "Aplicado con tu delegación temporal.")
     else:
         messages.info(request, "Solicitud enviada. Queda pendiente de aprobación; también puede autorizarse con código por teléfono.")
+
+
+def _avisar_factura(request, formulario, resultado):
+    if resultado.via == "solicitud" and formulario.datos_fiscales:
+        messages.info(request, "Los datos de factura se capturan cuando se apruebe el alta.")
+    elif formulario.fiscales_ignorados:
+        messages.info(request, con_vocabulario("La {familia_min} ya tiene datos fiscales; no se cambiaron."))
 
 
 @requiere_permiso("ver_titulares")
@@ -82,10 +89,11 @@ def nuevo(request):
                 request=request,
                 familia_nueva=(formulario.cleaned_data.get("familia_nueva") or "").strip() or None,
             )
-            if formulario.datos_fiscales:
-                facturas.guardar_datos_de_titular(titular, formulario.datos_fiscales, request.user, request)
             resultado = motor.ejecutar("alta", request.user, titular, request=request)
+            if formulario.datos_fiscales and resultado.via != "solicitud":
+                facturas.guardar_datos_de_titular(titular, formulario.datos_fiscales, request.user, request)
         _avisar_resultado(request, resultado)
+        _avisar_factura(request, formulario, resultado)
         return redirect("titulares:detalle", pk=titular.pk)
     return render(request, "titulares/nuevo.html", {"formulario": formulario})
 

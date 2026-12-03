@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titulo %}{{ titulo }}{% endblock %}
+{% block cabeza %}{% include "facturas/_script.html" %}{% endblock %}
 {% block contenido %}
 <div class="encabezado con-insignia">
   <span class="insignia ocre" aria-hidden="true">{% include "comun/_icono.html" with nombre="factura" %}</span>

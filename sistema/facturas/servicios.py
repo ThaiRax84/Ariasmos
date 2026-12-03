@@ -63,10 +63,16 @@ def guardar_perfil(dueno, datos, usuario, request=None):
     return perfil
 
 
-def guardar_dato_escolar(titular, curp, nivel):
+def guardar_dato_escolar(titular, curp, nivel, usuario, request=None):
     if not curp and nivel is None:
         return None
-    dato, _ = DatoEscolar.objects.update_or_create(titular=titular, defaults={"curp": curp, "nivel": nivel})
+    previo = DatoEscolar.objects.filter(titular=titular).first()
+    cambios = [campo for campo, igual in (("curp", previo and previo.curp == curp), ("nivel", previo and previo.nivel_id == (nivel.pk if nivel else None))) if not igual]
+    if not cambios:
+        return previo
+    with transaction.atomic():
+        dato, _ = DatoEscolar.objects.update_or_create(titular=titular, defaults={"curp": curp, "nivel": nivel})
+        registrar("dato_escolar_guardado", usuario=usuario, objeto=dato, titular=titular.pk, datos={"curp_final": curp[-3:], "nivel": nivel.nombre if nivel else "", "campos": cambios}, request=request)
     return dato
 
 
@@ -76,13 +82,23 @@ def guardar_datos_de_titular(titular, datos, usuario, request=None):
         if "rfc" in datos:
             perfil = guardar_perfil(dueno_de(titular), datos, usuario, request)
         if "curp" in datos:
-            guardar_dato_escolar(titular, datos["curp"], datos["nivel"])
+            guardar_dato_escolar(titular, datos["curp"], datos["nivel"], usuario, request)
     return perfil
+
+
+def usar_datos_propios(titular, usuario, request=None):
+    propio = perfiles.propio_sin_uso(titular)
+    if propio is None:
+        raise ErrorFactura("No hay datos fiscales propios que usar.")
+    return guardar_perfil(titular.familia, {campo: getattr(propio, campo) for campo in CAMPOS_PERFIL}, usuario, request)
 
 
 def _revisar_recibo(recibo):
     if perfiles.revertido(recibo):
         raise ErrorFactura("Este recibo se canceló: ya no se puede facturar.")
+    motivo = perfiles.motivo_sin_factura(recibo)
+    if motivo:
+        raise ErrorFactura(motivo)
 
 
 def pedir(recibo, perfil, usuario, request=None):
@@ -105,33 +121,33 @@ def _copia(perfil, recibo, sin_datos_escolares):
         curp=dato.curp if dato else "",
         nivel=dato.nivel.nombre if dato and dato.nivel else "",
         rvoe=dato.nivel.rvoe if dato and dato.nivel else "",
-        sin_datos_escolares=bool(sin_datos_escolares),
+        sin_datos_escolares=sin_datos_escolares,
     )
     return copia
 
 
 def marcar(recibo, perfil, folio, usuario, sin_datos_escolares=False, request=None):
     _revisar_recibo(recibo)
-    colegiaturas = con_colegiaturas() and not sin_datos_escolares
-    faltas = perfiles.faltantes(perfil, recibo, colegiaturas)
+    sin_datos_escolares = bool(sin_datos_escolares) and con_colegiaturas()
+    faltas = perfiles.faltantes(perfil, recibo, con_colegiaturas() and not sin_datos_escolares)
     if faltas:
         raise ErrorFactura(faltas[0].mensaje)
-    solicitud = _pedir(recibo, perfil, usuario, request)
     try:
         with transaction.atomic():
+            solicitud = _pedir(recibo, perfil, usuario, request)
             cambiadas = SolicitudFactura.objects.filter(pk=solicitud.pk, estado=SolicitudFactura.PENDIENTE).update(
+                perfil=perfil,
                 estado=SolicitudFactura.FACTURADA,
                 folio_fiscal=folio,
                 datos=_copia(perfil, recibo, sin_datos_escolares),
                 facturada_por=usuario,
                 facturada_en=timezone.now(),
             )
-            if cambiadas:
-                registrar("factura_marcada", usuario=usuario, objeto=solicitud, titular=recibo.pago.titular_id, datos={"recibo": str(recibo), "folio_final": folio[-4:]}, request=request)
+            if not cambiadas:
+                raise ErrorFactura("Este recibo ya estaba marcado como facturado.")
+            registrar("factura_marcada", usuario=usuario, objeto=solicitud, titular=recibo.pago.titular_id, datos={"recibo": str(recibo), "folio_final": folio[-4:]}, request=request)
     except IntegrityError:
         raise ErrorFactura("Ese folio fiscal ya está anotado en otro recibo.")
-    if not cambiadas:
-        raise ErrorFactura("Este recibo ya estaba marcado como facturado.")
     return SolicitudFactura.objects.get(pk=solicitud.pk)
 
 

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load formato %}
+{% block cabeza %}{% include "facturas/_script.html" %}{% endblock %}
 {% block titulo %}Factura del recibo {{ recibo }}{% endblock %}
 {% block contenido %}
 <div class="encabezado con-insignia">
@@ -12,19 +13,28 @@
 </div>
 <div class="pila factura-pantalla">
   {% if revertido %}<p class="mensaje warning" role="status">{% if solicitud.estado == "facturada" %}Este recibo se canceló después de facturarse: cancela también la factura en tu programa de facturas.{% else %}Este recibo se canceló: ya no se puede facturar.{% endif %}</p>{% endif %}
+  {% if motivo %}<p class="mensaje warning" role="status">{{ motivo }}</p>{% endif %}
   {% if efectivo %}<p class="mensaje warning" role="status">Se pagó en efectivo: esta colegiatura no es deducible.</p>{% endif %}
   <section class="panel" aria-labelledby="datos-fiscales">
     <div class="fila entre">
-      <div class="persona"><span class="avatar" aria-hidden="true">{{ dueno|iniciales }}</span><h2 id="datos-fiscales">{% if dueno.nombre_completo %}{{ dueno.nombre_completo }}{% else %}{{ voc.familia }} {{ dueno.nombre }}{% endif %}</h2></div>
+      <div class="persona"><span class="avatar" aria-hidden="true">{{ dueno|iniciales }}</span><h2 id="datos-fiscales">Datos fiscales {% if dueno.nombre_completo %}de {{ dueno.nombre_completo }}{% else %}de la {{ voc.familia_min }} {{ dueno.nombre }}{% endif %}</h2></div>
       {% if perfil %}<a href="{% if perfil.familia_id %}{% url 'facturas:perfil_familia' perfil.familia_id %}{% else %}{% url 'facturas:perfil_titular' perfil.titular_id %}{% endif %}?recibo={{ recibo.pk }}">Editar datos</a>{% endif %}
     </div>
     {% if perfil %}
     <ul class="filas-copiar">
-      {% for etiqueta, mostrado, copia in filas %}<li class="fila-copiar"><span>{{ etiqueta }}</span><strong>{{ mostrado }}</strong><button class="boton chico secundario solo-con-js" type="button" hidden data-copiar="{{ copia }}" data-copiado="{{ etiqueta }} copiado" data-no-copiado="No se pudo copiar: selecciónalo y cópialo a mano." data-copiado-texto="Copiado ✓">Copiar</button></li>{% endfor %}
+      {% for etiqueta, mostrado, copia in filas %}<li class="fila-copiar"><span>{{ etiqueta }}</span><strong>{{ mostrado }}</strong><button class="boton chico secundario solo-con-js" type="button" hidden data-copiar="{{ copia }}" data-copiado="{{ etiqueta }} copiado" data-no-copiado="No se pudo copiar. Selecciónalo y cópialo a mano." data-copiado-texto="Copiado ✓">Copiar</button></li>{% endfor %}
     </ul>
-    <button class="boton chico secundario solo-con-js" type="button" hidden data-copiar="{{ todo }}" data-copiado="Datos copiados" data-no-copiado="No se pudo copiar: selecciónalos y cópialos a mano." data-copiado-texto="Copiado ✓">{% include "comun/_icono.html" with nombre="copiar" %}<span>Copiar todo</span></button>
+    <button class="boton chico secundario solo-con-js" type="button" hidden data-copiar="{{ todo }}" data-copiado="Datos copiados" data-no-copiado="No se pudo copiar. Selecciónalo y cópialo a mano." data-copiado-texto="Copiado ✓">{% include "comun/_icono.html" with nombre="copiar" %}<span>Copiar todo</span></button>
     {% endif %}
     {% for falta in faltas %}{% if perfil %}<p class="mensaje warning" role="status">{{ falta.mensaje }}</p>{% endif %}{% endfor %}
+    {% if propio %}
+    <form method="post" class="pila">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="usar_propios">
+      <p class="ayuda">La {{ voc.familia_min }} todavía no tiene datos fiscales.</p>
+      <button class="boton secundario" type="submit">Usar los datos que ya tenía {{ titular.nombre_completo }}</button>
+    </form>
+    {% endif %}
     {% if formulario %}
     <form method="post" class="pila" novalidate>
       {% csrf_token %}
@@ -41,10 +51,10 @@
       <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="deshacer"><button class="boton secundario" type="submit">Deshacer</button></form>
     </div>
   </section>
-  {% elif perfil and not revertido %}
+  {% elif perfil and not revertido and not motivo %}
   <section class="panel" aria-label="Hacer la factura">
     <div class="fila">
-      {% if programa %}<a class="boton" href="{% url 'facturas:abrir' %}" target="_blank" rel="noopener noreferrer">{% include "comun/_icono.html" with nombre="externo" %}<span>Abrir programa de facturas</span></a>
+      {% if hay_programa %}<a class="boton" href="{% url 'facturas:abrir' %}" target="_blank" rel="noopener noreferrer">{% include "comun/_icono.html" with nombre="externo" %}<span>Abrir programa de facturas</span></a>
       {% elif "administrar_facturas" in permisos %}<a class="boton secundario" href="{% url 'facturas:configurar' %}">Anotar la dirección de tu programa de facturas</a>
       {% else %}<p class="ayuda">Todavía no está anotada la dirección del programa de facturas. Pídela a {{ roles.administrar_facturas }}.</p>{% endif %}
     </div>
