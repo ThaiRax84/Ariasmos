@@ -16,7 +16,7 @@ from .libro_ayudas import titular_activo
 from .test_dos_vias import importar_csv
 from .test_transferencias import abono, datos, escuela  # noqa: F401
 
-OTRA = "MBAN01002612010087654321"
+OTRA = "MBAN01002612010097654321"
 TERCERA = "MBAN01002612010011112222"
 
 
@@ -28,15 +28,15 @@ def pagos():
     return Pago.objects.filter(medio=Pago.BANCO).count()
 
 
-def test_comprobante_aplicado_y_despues_el_estado_de_cuenta_es_el_mismo_pago(escuela):
+def test_comprobante_aplicado_y_despues_el_estado_de_cuenta_sin_rastreo_queda_detenido_con_un_solo_pago(escuela):
     personas, ana, responder, consultas = escuela
     responder(abono(concepto=f"COLEGIATURA {ana.matricula}"))
     c = servicios.registrar("recepcion", datos(), personas["op"])
     assert c.estado == "aplicado" and pagos() == 1
     archivo = importar_csv(personas["sup"], csv(c.movimiento, "", f"COLEGIATURA {ana.matricula}"))
-    assert pagos() == 1 and archivo.otra_via == 1 and archivo.aplicados == 0
-    ligado = MovimientoBancario.objects.get(importacion=archivo)
-    assert ligado.estado == MovimientoBancario.MISMO and ligado.mismo_que == c.movimiento and ligado.pago_id is None
+    assert pagos() == 1 and archivo.otra_via == 0 and archivo.aplicados == 0
+    detenido = MovimientoBancario.objects.get(importacion=archivo)
+    assert detenido.estado == MovimientoBancario.POR_IDENTIFICAR and detenido.mismo_que is None and detenido.parecido_a == c.movimiento and detenido.pago_id is None
     c.refresh_from_db()
     assert c.estado == "aplicado" and c.titular == ana
 
@@ -47,19 +47,20 @@ def test_comprobante_por_revisar_y_despues_el_estado_de_cuenta_no_aplica_pago(es
     c = servicios.registrar("recepcion", datos(), personas["op"])
     assert c.estado == "por_revisar" and pagos() == 0
     archivo = importar_csv(personas["sup"], csv(c.movimiento, "", "colegiatura"))
-    assert pagos() == 0 and archivo.otra_via == 1
-    assert MovimientoBancario.objects.get(importacion=archivo).mismo_que == c.movimiento
+    fila_del_archivo = MovimientoBancario.objects.get(importacion=archivo)
+    assert pagos() == 0 and archivo.otra_via == 0
+    assert fila_del_archivo.estado == MovimientoBancario.POR_IDENTIFICAR and fila_del_archivo.mismo_que is None and fila_del_archivo.parecido_a == c.movimiento
 
 
-def test_estado_de_cuenta_aplicado_y_despues_el_comprobante_queda_ligado_sin_otro_pago(escuela):
+def test_estado_de_cuenta_aplicado_y_despues_el_comprobante_sin_rastreo_igual_queda_detenido_sin_otro_pago(escuela):
     personas, ana, responder, consultas = escuela
     archivo = importar_csv(personas["sup"], f"fecha,referencia,concepto,importe\n{timezone.localdate():%d/%m/%Y},{ana.matricula},colegiatura,2500.00\n")
     primero = MovimientoBancario.objects.get(importacion=archivo)
     assert primero.estado == MovimientoBancario.APLICADO and pagos() == 1
     responder(abono(referencia=ana.matricula, concepto="colegiatura"))
     c = servicios.registrar("recepcion", datos(), personas["op"])
-    assert c.estado == "aplicado" and c.titular == ana and c.movimiento == primero
-    assert pagos() == 1 and MovimientoBancario.objects.filter(mismo_que=primero).count() == 1
+    assert c.estado == "por_revisar" and c.titular is None and c.movimiento.parecido_a == primero and "Puede ser la misma transferencia" in c.motivo
+    assert pagos() == 1 and not MovimientoBancario.objects.filter(mismo_que=primero).exists()
 
 
 def test_concepto_distinto_con_mismo_titular_importe_y_fecha_no_se_aplica_solo(escuela):
