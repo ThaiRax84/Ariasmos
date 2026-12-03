@@ -42,6 +42,7 @@ def _demas(permisos, voc):
         ("Límites de adeudo", "rezagos:limites", "configurar_limites_adeudo" in permisos, ("/rezagos/limites/",), ()),
         ("Reglas de rezago", "rezagos:reglas", "configurar_rezagos" in permisos, ("/rezagos/reglas/",), ()),
         ("Topes del banco", "conciliacion:topes", "configurar_topes_banco" in permisos and not _ve_cola_del_banco(permisos), ("/banco/topes/",), ()),
+        ("Transferencias", "transferencias:lista", "registrar_transferencias" in permisos, ("/transferencias/",), ()),
         ("Configuración", "configuracion:indice", "administrar_configuracion" in permisos, ("/configuracion/", "/actualizaciones/"), ()),
         ("Mensajes", "mensajes:panel", "administrar_mensajes" in permisos, ("/mensajes/",), ()),
         ("Respaldos", "respaldos:panel", "administrar_respaldos" in permisos, ("/respaldos/",), ()),
