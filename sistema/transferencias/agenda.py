@@ -1,9 +1,12 @@
+import logging
 import threading
 
 from django.db import connection
 from django.utils import timezone
 
 from .models import ESPERANDO, Comprobante
+
+logger = logging.getLogger(__name__)
 
 
 def programar(c):
@@ -18,6 +21,8 @@ def programar(c):
 def _despertar():
     try:
         vencidos(timezone.now())
+    except Exception:
+        logger.exception("Falló la revisión de transferencias por reflejarse")
     finally:
         connection.close()
 
@@ -26,7 +31,14 @@ def vencidos(ahora):
     from . import servicios
 
     debidos = Comprobante.objects.filter(estado=ESPERANDO, proxima_consulta__lte=ahora).order_by("proxima_consulta", "id")
-    return [servicios.comprobar(c) for c in debidos]
+    resultados = []
+    for c in debidos:
+        try:
+            resultados.append(servicios.comprobar(c))
+        except Exception:
+            logger.exception("Falló la comprobación de la transferencia %s", c.pk)
+            resultados.append(servicios.tras_fallo(c, ahora))
+    return resultados
 
 
 def programar_pendientes():

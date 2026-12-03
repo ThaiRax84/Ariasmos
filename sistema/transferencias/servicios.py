@@ -22,6 +22,7 @@ ESTADO_DE = {
     seguridad.RECHAZAR: RECHAZADO,
     seguridad.DESCARTAR: DEVUELTO,
 }
+FALLO_AL_COMPROBAR = "No se pudo comprobar por un fallo del sistema."
 SIN_CUENTA = "Primero registra la CLABE de tu cuenta en Datos de pago."
 
 
@@ -100,6 +101,22 @@ def comprobar(pendiente):
         c = Comprobante.objects.select_for_update().get(pk=pendiente.pk)
         if c.estado == ESPERANDO:
             _resolver(c)
+    if c.estado == ESPERANDO:
+        agenda.programar(c)
+    return c
+
+
+def tras_fallo(pendiente, ahora):
+    with transaction.atomic():
+        c = Comprobante.objects.select_for_update().get(pk=pendiente.pk)
+        if c.estado != ESPERANDO:
+            return c
+        siguiente = seguridad.proxima_consulta(c.aviso_en, c.intentos, ahora, plan())
+        if siguiente is None:
+            _cerrar(c, POR_REVISAR, f"{FALLO_AL_COMPROBAR} Ya se intentó las veces previstas: queda para recepción.")
+        else:
+            c.intentos, cuando = siguiente
+            _cerrar(c, ESPERANDO, f"{FALLO_AL_COMPROBAR} Se volverá a comprobar a las {timezone.localtime(cuando, zona_negocio()):%H:%M}.", cuando)
     if c.estado == ESPERANDO:
         agenda.programar(c)
     return c

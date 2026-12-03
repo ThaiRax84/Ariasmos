@@ -35,3 +35,32 @@ def test_cargo_sin_credito_aprobado_tras_apagar_el_credito_no_crea_el_cargo(pers
     with pytest.raises(motor.ErrorSolicitud, match="no da crédito"):
         motor.aprobar(solicitud, personas["sup"])
     assert not Cargo.objects.filter(titular=ana, concepto=libros).exists()
+
+
+def test_un_error_al_comprobar_no_frena_a_los_demas_y_pasa_al_siguiente_intento(escuela, monkeypatch, caplog):
+    personas, ana, responder, consultas = escuela
+    otra = "MBAN01002612010087654321"
+    responder(cep.Resultado(cep.PENDIENTE, clave_rastreo=CLAVE, monto=250000))
+    primero = servicios.registrar("recepcion", datos(), personas["op"])
+    segundo = servicios.registrar("recepcion", datos(clave=otra), personas["op"])
+
+    llamadas = []
+
+    def fallar_en_la_primera(**consulta):
+        llamadas.append(consulta)
+        if len(llamadas) == 1:
+            raise RuntimeError("fallo de prueba")
+        return cep.Resultado(cep.PENDIENTE, clave_rastreo=otra, monto=250000)
+
+    monkeypatch.setattr(cep, "consultar", fallar_en_la_primera)
+    agenda.vencidos(max(primero.proxima_consulta, segundo.proxima_consulta))
+    primero.refresh_from_db()
+    segundo.refresh_from_db()
+    assert "fallo de prueba" in caplog.text and str(primero.pk) in caplog.text
+    assert primero.estado == "esperando" and primero.intentos == 2 and primero.proxima_consulta == primero.aviso_en + servicios.plan()[1]
+    assert segundo.estado == "esperando" and segundo.intentos == 2
+    monkeypatch.setattr(cep, "consultar", lambda **consulta: (_ for _ in ()).throw(RuntimeError("otro fallo")))
+    for _ in range(2):
+        agenda.vencidos(primero.proxima_consulta)
+        primero.refresh_from_db()
+    assert primero.estado == "por_revisar"
