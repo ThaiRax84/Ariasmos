@@ -32,6 +32,9 @@ Las llaves de prueba se generan al vuelo; no hay secretos ni datos reales.
 - `transferencias_vias/test_vias.py` (`test_v12_…[mismo]`): la fila del CSV con el mismo texto que el comprobante ya no se espera ligada: se espera detenida con `parecido_a` = la raíz y su motivo, sin pago. Motivo: un comprobante es una muestra suelta y no una lista completa; ligar por texto con un comprobante podía esconder un segundo pago real de la misma familia (demostrado en el ataque 2). Lo que se liga por rastreo (comprobante ↔ PDF) no cambia; V1 y V2 con el mismo texto siguen ligadas porque la fila coincide con el PDF del grupo (dos estados de cuenta), no con el comprobante.
 - V5 suma el rastreo igual: se liga hasta 7 días sin depender de la ventana; a 8 queda posible duplicado (12-ter).
 
+- 3 dic 2026, fase 18b, tras el ataque 3. Lo ordenó el arquitecto; Máximo lo ve en el PR.
+- `transferencias_vias/test_vias.py` (`test_v15_…[csv]`): cuando el primer pago llegó por el estado de cuenta en CSV y el segundo llega por otro CSV con otra fecha, ya no se exige que quede detenido: se aplica solo, igual que antes de esta fase. Motivo: dos renglones de la MISMA vía con fechas distintas son transferencias distintas (el banco fecha cada movimiento una sola vez), y detenerlos metía revisiones sin comprobante de por medio (con CSV diarios se aplicaban 3 pagos de 7). El caso con comprobante no cambia: se detiene.
+
 ## Fase 18b (transferencias)
 
 Pruebas de ataque escritas contra `contrato-18b-transferencias.md` (sección 6, con los ajustes de la sección 7: solo recepción, sin `transferencias_whatsapp`), en `transferencias/test_transferencias.py`, una por ataque:
