@@ -744,9 +744,10 @@ def _guardar_destino(request, datos):
     destino = Destino.objects.filter(nombre="Carpeta de cortes").order_by("pk").first()
     if destino is None:
         destino = Destino.objects.create(nombre="Carpeta de cortes", ruta=datos["carpeta_entrega"])
-    elif destino.ruta != datos["carpeta_entrega"]:
+    elif destino.ruta != datos["carpeta_entrega"] or not destino.activo:
         destino.ruta = datos["carpeta_entrega"]
-        destino.save(update_fields=["ruta", "actualizado"])
+        destino.activo = True
+        destino.save(update_fields=["ruta", "activo", "actualizado"])
     for tipo, _ in TIPOS_CORTE:
         ReglaDestino.objects.update_or_create(destino=destino, tipo=tipo, defaults={"entregar": True, "nivel": datos[f"nivel_{tipo}"]})
     registrar("destino_guardado", objeto=destino, datos={"origen": "asistente", "niveles": {t: datos[f"nivel_{t}"] for t, _ in TIPOS_CORTE}}, request=request)
@@ -774,6 +775,8 @@ def cortes(request):
         with transaction.atomic():
             if datos["carpeta_entrega"]:
                 _guardar_destino(request, datos)
+            else:
+                Destino.objects.filter(nombre="Carpeta de cortes", activo=True).update(activo=False)
             for tipo, _ in TIPOS_CORTE:
                 DefinicionCorte.objects.filter(tipo=tipo).update(nivel=datos[f"nivel_{tipo}"])
             if datos["carpeta_respaldo"]:
