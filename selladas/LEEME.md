@@ -18,3 +18,11 @@ Las llaves de prueba se generan al vuelo; no hay secretos ni datos reales.
 - 26 nov 2026, fase 17. Lo ordenó el arquitecto; Máximo lo ve en el PR.
 - `configurador/test_configurador.py`: los envíos de importes por grupo llevan también el «Precio general» (`importe_<concepto>`) y se espera que quede en `ConceptoCobro.importe_centavos`. Motivo: el ataque mostró que sin precio general quien no tiene grupo, o cuya casilla quedó vacía, recibía cargos de $0; el diseño cambió (vuelta 2, H2). Lo que comprueban las pruebas (casillas inválidas no guardan nada, ajenas se ignoran, tarifas exactas) no cambió.
 - `fase13/test_ver_ingresos.py` (`test_7_…`): la migración de WhatsApp (14a) agrega `enviar_whatsapp` a los papeles que registran pagos en efectivo; la prueba migra hasta la última migración y ahora lo cuenta. Lo que comprueba de `ver_ingresos` no cambió.
+
+## Fase 21 (licencia y autenticador)
+
+Pruebas de ataque escritas contra `contrato-21-licencia-autenticador.md` antes de construir la fase, en `licencia_autenticador/`: `test_licencia.py` cubre C1–C4 (licencia como primer paso, código de activación, pantalla `licencias:estado`, valores de fábrica) y `test_autenticador.py` cubre C5–C10 (autenticador recordado en el equipo).
+Ninguna sale a Internet: `licencias.cliente.enviar` se sustituye por un doble en todas (si una prueba lo olvida, falla). Las licencias se encienden con un `llaves.json` temporal y una llave de prueba generada al vuelo; los vencimientos se simulan moviendo fechas en la base.
+Los nombres que el contrato no fija (cookie, casilla, rutas de «Olvidar equipos», etc.) están juntos al principio de `licencia_autenticador/ayudas.py`.
+
+    python -m pytest -q selladas/licencia_autenticador
