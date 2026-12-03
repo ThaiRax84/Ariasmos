@@ -28,7 +28,6 @@ from cuentas.formularios import FormularioCodigo
 from cuentas.models import CodigoUsado, Usuario
 from licencias import activacion as licencia_activacion
 from licencias import servicios as licencias
-from licencias.formularios import FormularioCodigoDeActivacion
 from cortes.models import TIPOS as TIPOS_CORTE
 from cortes.models import DefinicionCorte, Destino, ReglaDestino
 from nucleo import sobre, totp

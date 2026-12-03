@@ -14,16 +14,15 @@ from django.utils import timezone
 from actualizaciones import servicios as actualizaciones
 from auditoria.models import Evento
 from configuracion.models import AvanceAsistente, Parametro
-from cuentas import recordados, secretos
+from cuentas import recordados
 from cuentas import servicios as cuentas
 from cuentas.models import Dispositivo, EquipoRecordado, Usuario
 from licencias import cliente, llaves, servicios
-from nucleo import totp
 
-from .conftest import CONTRASENA, codigo_actual, configurar, equipo_aprobado, nuevo_usuario
+from .conftest import CONTRASENA, codigo_actual, configurar, nuevo_usuario
 from .conftest import cliente as cliente_web
 from .test_asistente import paso_inicio
-from .test_licencias import central  # noqa: F401
+from .test_licencias import central  # noqa: F401,F811
 
 RAIZ = Path(__file__).resolve().parents[1]
 CODIGO = "ABCDE-FGHJK-LMNPQ-RSTUV"
