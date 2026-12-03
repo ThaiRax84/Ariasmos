@@ -26,6 +26,7 @@ ESTADO_DE = {
     seguridad.DESCARTAR: DEVUELTO,
 }
 FALLO_AL_COMPROBAR = "No se pudo comprobar por un fallo del sistema."
+DESCARTADO = 'Ese movimiento se marcó como "no es cobro" en Conciliación.'
 SIN_CUENTA = "Primero registra la CLABE de tu cuenta en Datos de pago."
 
 
@@ -89,11 +90,34 @@ def _sin_comprobar(c):
     return c.estado == ESPERANDO and c.intentos == 0
 
 
+def _fallo(c):
+    return c.estado in (ESPERANDO, POR_REVISAR) and c.motivo.startswith(FALLO_AL_COMPROBAR)
+
+
+def _repetida(c):
+    return c.estado != FALTA_DATO and not _sin_comprobar(c) and not _fallo(c)
+
+
+def _por_comprobar(c, ahora):
+    return c.estado == ESPERANDO and (c.intentos == 0 or c.proxima_consulta <= ahora)
+
+
+def _espera_su_hora(c, ahora):
+    return _fallo(c) and c.estado == ESPERANDO and not _por_comprobar(c, ahora)
+
+
+def _reabrir(c, ahora):
+    c.estado, c.motivo, c.proxima_consulta = ESPERANDO, "", ahora
+    return c
+
+
 def _guardar(existente, origen, lectura, usuario, contacto, ahora):
     if existente is None:
         nuevo = _nuevo(origen, lectura, usuario, contacto, ahora)
-    elif _sin_comprobar(existente):
+    elif _sin_comprobar(existente) or _espera_su_hora(existente, ahora):
         return existente
+    elif _fallo(existente):
+        nuevo = _reabrir(existente, ahora)
     else:
         nuevo = _completar(existente, lectura, ahora)
     nuevo.save()
@@ -107,12 +131,12 @@ def registrar(origen, datos, usuario=None, contacto=None):
     try:
         with transaction.atomic():
             existente = Comprobante.objects.select_for_update().filter(clave_rastreo=clave).first() if clave else None
-            if existente is not None and existente.estado != FALTA_DATO and not _sin_comprobar(existente):
+            if existente is not None and _repetida(existente):
                 return _duplicado(origen, lectura, usuario, contacto, ahora)
             nuevo = _guardar(existente, origen, lectura, usuario, contacto, ahora)
     except IntegrityError:
         return _duplicado(origen, lectura, usuario, contacto, ahora)
-    return nuevo if nuevo.estado == FALTA_DATO else comprobar(nuevo)
+    return comprobar(nuevo) if _por_comprobar(nuevo, ahora) else nuevo
 
 
 def comprobar(pendiente):
@@ -287,6 +311,8 @@ def _desenlace(c, emparejamiento, movimiento):
 
 def _ya_existia(c, emparejamiento, existente):
     c.movimiento = existente
+    if existente.estado == MovimientoBancario.NO_COBRO:
+        return POR_REVISAR, DESCARTADO
     if existente.estado != MovimientoBancario.APLICADO:
         return POR_REVISAR, "Esta transferencia ya aparece en el estado de cuenta y no se aplicó otra vez. Revísalo en Conciliación."
     titular = c.titular = existente.pago.titular
