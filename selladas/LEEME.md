@@ -32,6 +32,9 @@ Las llaves de prueba se generan al vuelo; no hay secretos ni datos reales.
 - 3 dic 2026, fase 20. Lo ordenó el arquitecto; Máximo lo ve en el PR.
 - `facturas/test_facturas.py` (`test_b1_configurar_…`): el control final («con permiso y reingreso sí guarda») reenviaba el mismo formulario que ya se había mandado desde otra sesión, y el programa rechaza con razón un formulario repetido (ficha de envío). Ahora el control abre la pantalla y manda su propio formulario. Lo que la prueba exige (sin permiso o sin reingreso no se guarda) no cambió.
 
+- 3 dic 2026, fase 22. Lo ordenó el arquitecto; Máximo lo ve en el PR.
+- `pulido/test_dependencias.py` (`test_p7_los_formularios_que_nombra_el_contrato_…`): se quitaron de la lista `FormularioVenta` y `FormularioTransferencia`. Motivo: al leerlos, ningún campo suyo depende de otro (en la venta solo cambia el texto del botón; en el comprobante el banco y la fecha son opcionales siempre), y el contrato prohíbe declarar una dependencia que no existe.
+
 ## Fase 18b (transferencias)
 
 Pruebas de ataque escritas contra `contrato-18b-transferencias.md` (sección 6, con los ajustes de la sección 7: solo recepción, sin `transferencias_whatsapp`), en `transferencias/test_transferencias.py`, una por ataque:
@@ -88,3 +91,24 @@ Ninguna sale a Internet: `licencias.cliente.enviar` se sustituye por un doble en
 Los nombres que el contrato no fija (cookie, casilla, rutas de «Olvidar equipos», etc.) están juntos al principio de `licencia_autenticador/ayudas.py`.
 
     python -m pytest -q selladas/licencia_autenticador
+
+## Fase 22 (pulido)
+
+Pruebas de ataque de `contrato-22-pulido.md` (P1–P10), escritas antes del código, en `pulido/`. Ninguna sale a Internet: `conftest.py` sustituye el cliente de Central y corta la red; nada espera.
+
+| Ataque | Prueba |
+|---|---|
+| P1 | `test_billetes.py::test_p1_…` (6 plantillas, instalación de fábrica por el asistente) |
+| P2 | `test_billetes.py::test_p2_…` (13 movimientos × 6 plantillas; cada caso lleva su control con piezas correctas) |
+| P3 | `test_clics.py::test_p3_…` |
+| P4 | `test_clics.py::test_p4_…` (filas de todas las tablas tras uno y dos POST por paso) |
+| P5 | `test_clics.py::test_p5_…` (`mismo_envio`: las mismas cookies, como un doble clic; `tras_la_respuesta`) |
+| P6 | `test_dependencias.py::test_p6_…` |
+| P7 | `test_dependencias.py::test_p7_…` (recorre toda subclase de `ConDependencias`; el contexto de construcción va por nombre de parámetro) |
+| P8 | `test_dependencias.py::test_p8_…` (asistente y recorrido de enlaces con sesión) |
+| P9 | `test_envio_unico.py::test_p9_…` (estática sobre `sistema/estaticos/js/`) |
+| P10 | `test_envio_unico.py::test_p10_…` |
+
+Supuestos: en cierre y reconteo «sin piezas» es un envío sin ninguna casilla `d_` (unas casillas en cero son un conteo legítimo); «lo que el bloqueo necesita» es cargar `js/sistema.js` y tener botón de envío; el ayudante único vive en `sistema.js` y puede tener una sola llamada directa a `submit`. Los nombres están al principio de `pulido/ayudas.py`.
+
+    python -m pytest -q selladas/pulido -p no:randomly
