@@ -8,7 +8,9 @@ from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from caja.models import Traslado
@@ -256,6 +258,14 @@ def aplicar_varios(request):
     return redirect("conciliacion:cola")
 
 
+def _aviso_de_parecido(objeto, matricula):
+    if objeto.estado != MovimientoBancario.POR_IDENTIFICAR:
+        return ""
+    titular = Titular.objects.filter(matricula=matricula).exclude(estado=Titular.RECHAZADO).first() if matricula else None
+    otro = (conciliacion.parecido(objeto, titular) if titular else None) or objeto.parecido_a
+    return conciliacion.texto_parecido(otro) if otro else ""
+
+
 @requiere_permiso(*VEN_COLA)
 @requiere_ingresos
 def movimiento(request, pk):
@@ -272,28 +282,40 @@ def movimiento(request, pk):
             filtro |= Q(matricula__startswith=digitos)
         encontrados = Titular.objects.filter(filtro).exclude(estado=Titular.RECHAZADO).select_related("familia", "agrupacion").order_by(*orden.campos)[:30]
     elegida = normalizar(request.GET.get("matricula", "")[:20])
+    matricula = elegida or (objeto.propuesta.matricula if objeto.propuesta else objeto.sugerencia)
     contexto = {
         "movimiento": objeto,
         "concilia": concilia,
         "sugeridos": sugeridos,
-        "parecido": conciliacion.texto_parecido(objeto.parecido_a) if objeto.parecido_a_id else "",
+        "parecido": _aviso_de_parecido(objeto, matricula),
+        "matricula_aviso": matricula,
         "q": consulta,
         "orden": orden,
         "encontrados": encontrados,
-        "formulario": FormularioMatricula(initial={"matricula": elegida or (objeto.propuesta.matricula if objeto.propuesta else objeto.sugerencia)}),
+        "formulario": FormularioMatricula(initial={"matricula": matricula}),
         "motivo": FormularioMotivo(),
         "depositos": list(conciliacion.candidatos_deposito(objeto.cuenta, objeto.importe, objeto.fecha)) if objeto.clase == MovimientoBancario.EFECTIVO and objeto.estado == MovimientoBancario.POR_IDENTIFICAR else [],
     }
     return render(request, "banco/movimiento.html", contexto)
 
 
-def _resolver(request, pk, accion):
+def _resolver(request, pk, accion, matricula="", exito=""):
     objeto = get_object_or_404(MovimientoBancario, pk=pk)
     try:
         accion(objeto)
+    except conciliacion.ErrorParecido as error:
+        messages.error(request, str(error))
+        return redirect(f"{reverse('conciliacion:movimiento', args=[pk])}?{urlencode({'matricula': matricula})}")
     except conciliacion.ErrorConciliacion as error:
         messages.error(request, str(error))
+    else:
+        if exito:
+            messages.info(request, exito)
     return redirect("conciliacion:movimiento", pk=pk)
+
+
+def _es_otro_pago(request):
+    return request.POST.get("es_otro_pago") == "si"
 
 
 @requiere_permiso(*VEN_COLA)
@@ -304,9 +326,11 @@ def proponer(request, pk):
     if not formulario.is_valid():
         messages.error(request, "; ".join(formulario.errors.get("matricula", [f"{vocabulario()['matricula']}: no es válida."])))
         return redirect("conciliacion:movimiento", pk=pk)
-    respuesta = _resolver(request, pk, lambda m: conciliacion.proponer(m, formulario.cleaned_data["matricula"], request.user, request))
-    messages.info(request, f"Propuesta registrada; la confirmará {quienes('conciliar_banco')}.")
-    return respuesta
+    titular = formulario.cleaned_data["matricula"]
+    return _resolver(
+        request, pk, lambda m: conciliacion.proponer(m, titular, request.user, request, _es_otro_pago(request)), titular.matricula,
+        f"Propuesta registrada; la confirmará {quienes('conciliar_banco')}.",
+    )
 
 
 @requiere_permiso(CONCILIA)
@@ -316,7 +340,8 @@ def confirmar(request, pk):
     if not formulario.is_valid():
         messages.error(request, "; ".join(formulario.errors.get("matricula", [f"{vocabulario()['matricula']}: no es válida."])))
         return redirect("conciliacion:movimiento", pk=pk)
-    return _resolver(request, pk, lambda m: conciliacion.confirmar(m, formulario.cleaned_data["matricula"], request.user, request))
+    titular = formulario.cleaned_data["matricula"]
+    return _resolver(request, pk, lambda m: conciliacion.confirmar(m, titular, request.user, request, _es_otro_pago(request)), titular.matricula)
 
 
 @requiere_permiso(CONCILIA)
