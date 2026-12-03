@@ -24,8 +24,19 @@ def foto_cuenta(cuenta):
     }
 
 
+class ErrorCuenta(ValueError):
+    pass
+
+
+def aviso_de_clabe_repetida(clabe, cuenta=None):
+    otra = CuentaBancaria.objects.filter(clabe=clabe).exclude(pk=getattr(cuenta, "pk", None)).first() if clabe else None
+    return f"Esa CLABE ya está en la cuenta «{otra}». Reactívala en vez de crear otra." if otra else ""
+
+
 def guardar_cuenta(formulario, usuario, cuenta=None, request=None, forzar_principal=False):
     datos = formulario.cleaned_data
+    if datos.get("tipo", CuentaBancaria.CLABE) == CuentaBancaria.CLABE and (aviso := aviso_de_clabe_repetida(datos.get("clabe"), cuenta)):
+        raise ErrorCuenta(aviso)
     with transaction.atomic():
         antes = foto_cuenta(cuenta)
         banco = datos.get("banco")

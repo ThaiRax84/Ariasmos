@@ -29,7 +29,11 @@
 <section class="panel">
   <h2>Puede ser la misma transferencia</h2>
   <p>{{ parecido }}</p>
-  {% if concilia %}<form method="post" action="{% url 'conciliacion:mismo' movimiento.pk %}" class="formulario">{% csrf_token %}<button class="boton secundario" type="submit">Es el mismo movimiento</button></form>{% endif %}
+  {% if identidades %}<p>{{ identidades }}</p>{% endif %}
+  <div class="acciones">
+    {% if concilia and movimiento.parecido_a_id %}<form method="post" action="{% url 'conciliacion:mismo' movimiento.pk %}" class="formulario">{% csrf_token %}<button class="boton secundario" type="submit">Es el mismo movimiento</button></form>{% endif %}
+    {% if matricula_aviso %}<form method="post" action="{% if concilia %}{% url 'conciliacion:confirmar' movimiento.pk %}{% else %}{% url 'conciliacion:proponer' movimiento.pk %}{% endif %}" class="formulario">{% csrf_token %}<input type="hidden" name="matricula" value="{{ matricula_aviso }}"><input type="hidden" name="es_otro_pago" value="si"><button class="boton secundario" type="submit">{% if concilia %}Es otro pago: aplicarlo{% else %}Es otro pago: proponerlo{% endif %}</button></form>{% endif %}
+  </div>
 </section>
 {% endif %}
 {% if movimiento.estado == "por_identificar" %}

@@ -178,6 +178,9 @@ class FormularioParametros(forms.Form):
             raise forms.ValidationError(f"Escribe un número entre {minimo} y {maximo}.")
         return valor
 
+    def clean_dias_tolerancia_transferencia(self):
+        return self._entre("dias_tolerancia_transferencia", 0, 7)
+
     def clean_porcentaje_aviso_tope(self):
         return self._entre("porcentaje_aviso_tope", 1, 100)
 
