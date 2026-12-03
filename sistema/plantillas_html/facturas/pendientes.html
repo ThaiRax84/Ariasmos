@@ -17,7 +17,7 @@
   <div class="fila">
     <div class="persona">
       <span class="avatar tono-{% cycle 'a' 'b' 'c' 'd' 'e' %}" aria-hidden="true">{{ fila.dueno|iniciales }}</span>
-      <div><strong>{{ fila.dueno }}</strong><small>{{ fila.recibo }} · {{ fila.cuando }}</small></div>
+      <div><strong>{{ fila.dueno }}</strong><small>{{ fila.recibo }} · {{ fila.cuando }}</small><small>{{ fila.fiscal }}</small></div>
     </div>
     <strong>{{ fila.importe|dinero }}</strong>
     <span class="estado {{ fila.estado }}">{% if fila.estado == "facturada" %}{% include "comun/_icono.html" with nombre="palomita" %}Facturada{% elif fila.estado == "faltan" %}{% include "comun/_icono.html" with nombre="alerta" %}Faltan datos{% elif fila.estado == "cancelada" %}Cancelada{% else %}{% include "comun/_icono.html" with nombre="reloj" %}Pendiente{% endif %}</span>

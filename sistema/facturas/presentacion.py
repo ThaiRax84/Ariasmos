@@ -129,4 +129,4 @@ def fila_de(solicitud, colegiaturas):
     estado = estado_de(solicitud, faltas)
     detalle = {"facturada": f"Folio {folio_corto(solicitud.folio_fiscal)}", "faltan": str(faltas[0]) if faltas else "", "cancelada": "Recibo cancelado"}.get(estado, "")
     dueno = perfil.familia.nombre if perfil.familia_id else perfil.titular.nombre_completo
-    return {"solicitud": solicitud, "dueno": dueno, "recibo": recibo, "cuando": cuando(recibo.pago.fecha), "importe": recibo.pago.importe, "estado": estado, "detalle": detalle}
+    return {"solicitud": solicitud, "dueno": dueno, "fiscal": perfil.nombre, "recibo": recibo, "cuando": cuando(recibo.pago.fecha), "importe": recibo.pago.importe, "estado": estado, "detalle": detalle}

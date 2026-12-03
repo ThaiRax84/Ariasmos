@@ -1448,3 +1448,13 @@ Reemplaza el envío por Central/Twilio de las fases 14a y 14b: el servidor prepa
 - **Escritorio.** El puente acepta solo cuatro mensajes: los dos anteriores más `abrir_whatsapp` y `copiar_imagen`. `Nucleo/Whatsapp.cs` valida con una expresión anclada con `\z` (esquema y host fijos, solo dígitos en `phone`, texto de hasta 4000 caracteres `[A-Za-z0-9%._~-]`) y la imagen (PNG o JPEG, hasta 4 MB); `abrir_whatsapp` usa `Process.Start` con ese enlace ya validado.
 - **Dependencia nueva.** `pypdfium2` 5.14.0 (Apache-2.0 o BSD-3-Clause), fijada con hash en `instalacion/requisitos-windows.txt` y declarada en `instalacion/dependencias.json`.
 - **Sin probar:** el código C# no se compiló en este entorno (sin .NET) ni se probó con WhatsApp real.
+
+## Versión 0.15: facturas, preparar y llevar (fase 20)
+
+El sistema no emite facturas: deja listos los datos y registra el resultado. App `facturas`: `PerfilFiscal` (de una familia o de un titular, uno solo de los dos), `NivelEscolar` con su RVOE, `DatoEscolar` (CURP y nivel del alumno) y `SolicitudFactura` (una por recibo, `pendiente` o `facturada`, con el folio fiscal único y una copia inmutable de los datos usados).
+
+- Permisos `hacer_facturas` (delegable) y `administrar_facturas`; parámetros `facturas_activas`, `facturas_colegiaturas` y `facturas_programa`. Con `facturas_activas` en 0 todas las rutas dan 404 y no se ve nada en pantalla.
+- RFC y CURP se validan con `facturas/identificadores.py` (copia sin cambios del algoritmo verificado). Un dígito dudoso avisa y se guarda solo si la persona confirma que lo revisó.
+- Catálogos del SAT escritos a mano en `facturas/catalogos.py`: deben contrastarse con el catálogo publicado antes de salir.
+- «Abrir programa» solo redirige a la dirección https guardada; el escritorio decide en `Nucleo/Direcciones.cs` si se abre en el navegador del sistema.
+- La lista «sin factura» del mes (CSV, con `ver_ingresos`) neutraliza celdas y no lleva datos personales. No hay sondeos ni tareas periódicas.
