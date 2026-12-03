@@ -6,7 +6,7 @@ from django.urls import reverse
 from auditoria.models import Evento
 from caja import piezas as control_piezas
 from caja import servicios as caja
-from caja.models import Arqueo, Caja, ConteoArqueo, MovimientoPiezas, RegistroInmutable, Turno
+from caja.models import Arqueo, Caja, ConteoArqueo, Denominacion, MovimientoPiezas, RegistroInmutable, Turno
 from cobros import libro
 from cobros.models import Pago
 from configuracion.models import Parametro
@@ -41,6 +41,17 @@ def test_conteo_que_coincide_cierra_y_revela(base):
     arqueo = Arqueo.objects.get()
     assert (arqueo.contado, arqueo.esperado, arqueo.diferencia, arqueo.con_reconteo, arqueo.primer_contado) == (15000, 15000, 0, False, 15000)
     assert "150.00" in op.get(respuesta.url).content.decode()
+
+
+def test_conteo_con_todas_las_casillas_en_blanco_se_rechaza_y_un_cero_cuenta(base):
+    personas, _ = base
+    turno = turno_de(personas["op"])
+    op = cliente(personas["op"])
+    ruta = reverse("caja:cerrar", args=[turno.pk])
+    blancas = {f"d_{d.valor}": "" for d in Denominacion.objects.filter(activa=True)}
+    respuesta = op.post(ruta, blancas)
+    assert respuesta.status_code == 200 and "Captura el conteo" in respuesta.content.decode() and not Arqueo.objects.exists()
+    assert op.post(ruta, {**blancas, "d_100": "0"}).url == reverse("caja:turno", args=[turno.pk])
 
 
 def test_no_coincide_solo_lo_dice_y_admite_un_reconteo(base):

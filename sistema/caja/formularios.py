@@ -93,7 +93,7 @@ class FormularioArqueo(forms.Form):
 
     def clean(self):
         datos = super().clean()
-        if self.denominaciones and not any(f"d_{d.valor}" in self.data for d in self.denominaciones):
+        if self.denominaciones and not self.errors and all(datos.get(f"d_{d.valor}") is None for d in self.denominaciones):
             raise forms.ValidationError("Captura el conteo; pon 0 donde no haya.")
         return datos
 
