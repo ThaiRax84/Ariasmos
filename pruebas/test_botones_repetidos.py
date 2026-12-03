@@ -1,7 +1,6 @@
 import re
 from pathlib import Path
 
-import pytest
 from django.conf import settings
 from django.test import Client
 from django.urls import reverse
@@ -18,17 +17,17 @@ from tarifas.models import TarifaAgrupacion
 from titulares.models import Agrupacion
 
 from .conftest import CONTRASENA, cliente, codigo_actual, configurar, nuevo_usuario
-from .test_activacion import NUEVA, activar, crear_cuenta
+from .test_activacion import activar, crear_cuenta
 from .test_asistente import paso_inicio, secreto_del_asistente
 from .test_fabrica import formulario
-from .test_licencia_autenticador import CODIGO, activador, ficha_y_codigo  # noqa: F401
+from .test_licencia_autenticador import CODIGO, activador, ficha_y_codigo  # noqa: F401,F811
 from .test_licencias import central  # noqa: F401
 
 RAIZ = Path(__file__).resolve().parents[1]
 JS = RAIZ / "sistema" / "estaticos" / "js"
 
 
-def test_licencia_ya_vigente_no_vuelve_a_activar(activador):
+def test_licencia_ya_vigente_no_vuelve_a_activar(activador):  # noqa: F811
     c = Client()
     assert c.post(reverse("asistente:licencia"), ficha_y_codigo()).url == reverse("asistente:licencia")
     assert activador.recibidos == [CODIGO]

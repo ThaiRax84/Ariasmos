@@ -15,9 +15,10 @@ BASICOS = (("rfc", "RFC"), ("nombre", "Nombre"), ("codigo_postal", "Código post
 
 
 class Falta(str):
-    def __new__(cls, etiqueta, mensaje):
+    def __new__(cls, etiqueta, mensaje, escolar=False):
         falta = super().__new__(cls, etiqueta)
         falta.mensaje = mensaje
+        falta.escolar = escolar
         return falta
 
 
@@ -73,10 +74,10 @@ def _faltas_escolares(titular, voc):
     dato = dato_escolar(titular)
     faltas = []
     if dato is None or not dato.curp:
-        faltas.append(Falta("CURP", con_vocabulario("Falta la CURP del {titular_min}.", voc)))
+        faltas.append(Falta("CURP", con_vocabulario("Falta la CURP del {titular_min}.", voc), escolar=True))
     if dato is None or dato.nivel is None:
-        faltas.append(Falta("Nivel", con_vocabulario("Falta el nivel del {titular_min}.", voc)))
+        faltas.append(Falta("Nivel", con_vocabulario("Falta el nivel del {titular_min}.", voc), escolar=True))
     elif not dato.nivel.rvoe:
-        faltas.append(Falta(f"Clave RVOE de {dato.nivel.nombre}", f"Falta la clave RVOE de {dato.nivel.nombre}: captúrala en Facturas · Configuración."))
+        faltas.append(Falta(f"Clave RVOE de {dato.nivel.nombre}", f"Falta la clave RVOE de {dato.nivel.nombre}: captúrala en Facturas · Configuración.", escolar=True))
     return faltas
 

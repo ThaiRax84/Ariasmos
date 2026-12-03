@@ -128,7 +128,10 @@ class FormularioDevolucion(ConDependencias, forms.Form):
         return control_piezas.leer(self.cleaned_data, self.nombres_piezas)
 
 
-class FormularioRegistro(forms.Form):
+ETIQUETAS_MOTIVO = {RegistroInventario.ENTRADA: "Motivo (compra…)", RegistroInventario.MERMA: "Motivo (daño, pérdida…)"}
+
+
+class FormularioRegistro(ConDependencias, forms.Form):
     tipo = forms.ChoiceField(label="Tipo", choices=RegistroInventario.TIPOS, widget=forms.RadioSelect, initial=RegistroInventario.ENTRADA)
     articulo = forms.ModelChoiceField(label="Artículo", queryset=Articulo.objects.none())
     cantidad = forms.IntegerField(label="Cantidad", min_value=1, max_value=MAXIMO_CANTIDAD)
@@ -139,6 +142,7 @@ class FormularioRegistro(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["articulo"].queryset = Articulo.objects.filter(activo=True).order_by("nombre")
+        depende(self, "motivo", "tipo", list(ETIQUETAS_MOTIVO), etiquetas=ETIQUETAS_MOTIVO)
 
     def clean_comprobante(self):
         archivo = self.cleaned_data.get("comprobante")

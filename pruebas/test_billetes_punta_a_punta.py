@@ -13,7 +13,7 @@ from solicitudes.models import Solicitud
 
 from .conftest import cliente
 from .libro_ayudas import campos_piezas
-from .test_fabrica import _aprobar, _cobrar, _titular, fabrica, formulario, pide_piezas, sin_5xx, solo_piezas
+from .test_fabrica import _aprobar, _cobrar, _titular, fabrica, formulario, pide_piezas, sin_5xx, solo_piezas  # noqa: F401
 
 MODELOS = (Pago, ReversionPago, RetiroCaja, ReversionRetiro, Traslado, Solicitud, MovimientoPiezas, ConteoArqueo, Arqueo, Turno, Venta, Devolucion)
 
@@ -34,7 +34,7 @@ def sin_ni_con_mal(cliente_, ruta, base, piezas_buenas, importe):
     return cliente_.post(ruta, {**base, **piezas_buenas})
 
 
-def test_todo_movimiento_de_efectivo_exige_billetes_en_cada_plantilla(fabrica):
+def test_todo_movimiento_de_efectivo_exige_billetes_en_cada_plantilla(fabrica):  # noqa: F811
     op, sup = cliente(fabrica["op"]), cliente(fabrica["sup"])
     ana = _titular(fabrica)
 

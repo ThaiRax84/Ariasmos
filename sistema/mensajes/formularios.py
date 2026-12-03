@@ -1,6 +1,7 @@
 from django import forms
 
 from configuracion.models import vocabulario
+from proyecto.dependencias import ConDependencias, depende
 from titulares.models import Agrupacion
 
 from . import gestion_avisos, variables
@@ -70,7 +71,10 @@ class FormularioPrueba(forms.Form):
         self.fields["plantilla"].choices = [(p.clave, p.nombre) for p in plantillas]
 
 
-class FormularioAviso(forms.Form):
+ETIQUETAS_DIAS = {Aviso.ANTES: "Días (que faltan)", Aviso.ATRASO: "Días (de atraso)"}
+
+
+class FormularioAviso(ConDependencias, forms.Form):
     momento = forms.ChoiceField(
         label="¿Cuándo se manda?",
         choices=[m for m in Aviso.MOMENTOS if m[0] != Aviso.PAGO],
@@ -93,13 +97,19 @@ class FormularioAviso(forms.Form):
         super().__init__(*args, **kwargs)
         self.aviso = aviso
         self.fields["agrupaciones"].label = f"¿A qué {vocabulario()['agrupaciones_min']}? Si no marcas ninguna, a todos"
-        if aviso is not None:
-            del self.fields["momento"]
-            self.initial = {
-                "dias": aviso.dias,
-                "plantilla": aviso.plantilla_id,
-                "agrupaciones": [a.pk for a in aviso.agrupaciones.all()],
-            }
+        if aviso is None:
+            depende(self, "dias", "momento", list(ETIQUETAS_DIAS), etiquetas=ETIQUETAS_DIAS, maximos=Aviso.MAXIMO_DIAS)
+            return
+        del self.fields["momento"]
+        self.initial = {
+            "dias": aviso.dias,
+            "plantilla": aviso.plantilla_id,
+            "agrupaciones": [a.pk for a in aviso.agrupaciones.all()],
+        }
+        if aviso.momento == Aviso.PAGO:
+            del self.fields["dias"], self.fields["agrupaciones"]
+        else:
+            self.fields["dias"].label = ETIQUETAS_DIAS[aviso.momento]
 
     @property
     def momento_elegido(self):

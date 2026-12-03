@@ -1,5 +1,6 @@
 import re
 from datetime import date, datetime, timedelta
+from typing import NamedTuple
 
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
@@ -81,30 +82,37 @@ def concepto_del_recibo(recibo):
     return "; ".join(nombres) or "Pago a cuenta"
 
 
+class Fila(NamedTuple):
+    etiqueta: str
+    mostrado: str
+    copia: str
+    escolar: bool = False
+
+
 def filas_para_copiar(perfil, recibo, colegiaturas):
     pago = recibo.pago
     filas = [
-        ("RFC", perfil.rfc, perfil.rfc),
-        ("Nombre", perfil.nombre, perfil.nombre),
-        ("Código postal", perfil.codigo_postal, perfil.codigo_postal),
-        ("Régimen", f"{perfil.regimen} · {catalogos.nombre_de_regimen(perfil.regimen)}", perfil.regimen),
-        ("Uso", f"{perfil.uso} · {catalogos.nombre_de_uso(perfil.uso)}", perfil.uso),
+        Fila("RFC", perfil.rfc, perfil.rfc),
+        Fila("Nombre", perfil.nombre, perfil.nombre),
+        Fila("Código postal", perfil.codigo_postal, perfil.codigo_postal),
+        Fila("Régimen", f"{perfil.regimen} · {catalogos.nombre_de_regimen(perfil.regimen)}", perfil.regimen),
+        Fila("Uso", f"{perfil.uso} · {catalogos.nombre_de_uso(perfil.uso)}", perfil.uso),
     ]
     if perfil.correo:
-        filas.append(("Correo", perfil.correo, perfil.correo))
+        filas.append(Fila("Correo", perfil.correo, perfil.correo))
     concepto = concepto_del_recibo(recibo)
-    filas += [("Concepto", concepto, concepto), ("Importe", formatear(pago.importe), importe_plano(pago.importe)), ("Forma de pago", pago.get_medio_display(), pago.get_medio_display())]
+    filas += [Fila("Concepto", concepto, concepto), Fila("Importe", formatear(pago.importe), importe_plano(pago.importe)), Fila("Forma de pago", pago.get_medio_display(), pago.get_medio_display())]
     dato = perfiles.dato_escolar(pago.titular) if colegiaturas else None
     if dato is not None and dato.curp:
-        filas.append((con_vocabulario("CURP del {titular_min}"), dato.curp, dato.curp))
+        filas.append(Fila(con_vocabulario("CURP del {titular_min}"), dato.curp, dato.curp, escolar=True))
     if dato is not None and dato.nivel is not None:
         nivel = f"{dato.nivel.nombre} · {dato.nivel.rvoe}" if dato.nivel.rvoe else dato.nivel.nombre
-        filas.append(("Nivel y RVOE", nivel, nivel))
+        filas.append(Fila("Nivel y RVOE", nivel, nivel, escolar=True))
     return filas
 
 
 def todo_en_lineas(filas):
-    return "\n".join(f"{etiqueta}: {copia}" for etiqueta, _, copia in filas)
+    return "\n".join(f"{fila.etiqueta}: {fila.copia}" for fila in filas)
 
 
 def folio_corto(folio):

@@ -53,7 +53,9 @@ class FormularioAlta(ConDependencias, FormularioContacto):
         self.fields["familia"].queryset = Familia.objects.filter(activa=True)
         self.fields["agrupacion"].label = voc["agrupacion"]
         self.fields["familia"].label = f"{voc['familia']} (opcional)"
+        self.fields["familia"].empty_label = "Ninguna"
         self.fields["familia_nueva"].label = f"O crear {voc['familia_min']} con este nombre"
+        depende(self, "familia_nueva", "familia", [""])
         self.fields["apellidos"].required = bool(parametro("apellidos_obligatorios"))
         if parametro("pedir_consentimiento"):
             self.fields["constancia_consentimiento"].label = str(parametro("texto_consentimiento")).strip() or "Consentimiento"
@@ -68,8 +70,6 @@ class FormularioAlta(ConDependencias, FormularioContacto):
 
     def clean(self):
         datos = super().clean()
-        if datos.get("familia") and (datos.get("familia_nueva") or "").strip():
-            raise forms.ValidationError(f"{self.voc['familia']}: elige una existente o escribe una nueva, no ambas.")
         if self.campos_fiscales:
             facturas.revisar_alta(self)
         return datos

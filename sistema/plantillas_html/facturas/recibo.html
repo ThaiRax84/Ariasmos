@@ -22,11 +22,11 @@
     </div>
     {% if perfil %}
     <ul class="filas-copiar">
-      {% for etiqueta, mostrado, copia in filas %}<li class="fila-copiar"><span>{{ etiqueta }}</span><strong>{{ mostrado }}</strong><button class="boton chico secundario solo-con-js" type="button" hidden data-copiar="{{ copia }}" data-copiado="{{ etiqueta }} copiado" data-no-copiado="No se pudo copiar. Selecciónalo y cópialo a mano." data-copiado-texto="Copiado ✓">Copiar</button></li>{% endfor %}
+      {% for fila in filas %}<li class="fila-copiar"{% if fila.escolar %} data-depende-de="sin_datos_escolares" data-ocultar-si="on"{% endif %}><span>{{ fila.etiqueta }}</span><strong>{{ fila.mostrado }}</strong><button class="boton chico secundario solo-con-js" type="button" hidden data-copiar="{{ fila.copia }}" data-copiado="{{ fila.etiqueta }} copiado" data-no-copiado="No se pudo copiar. Selecciónalo y cópialo a mano." data-copiado-texto="Copiado ✓">Copiar</button></li>{% endfor %}
     </ul>
     <button class="boton chico secundario solo-con-js" type="button" hidden data-copiar="{{ todo }}" data-copiado="Datos copiados" data-no-copiado="No se pudo copiar. Selecciónalo y cópialo a mano." data-copiado-texto="Copiado ✓">{% include "comun/_icono.html" with nombre="copiar" %}<span>Copiar todo</span></button>
     {% endif %}
-    {% for falta in faltas %}{% if perfil %}<p class="mensaje warning" role="status">{{ falta.mensaje }}</p>{% endif %}{% endfor %}
+    {% for falta in faltas %}{% if perfil %}<p class="mensaje warning" role="status"{% if falta.escolar %} data-depende-de="sin_datos_escolares" data-ocultar-si="on"{% endif %}>{{ falta.mensaje }}</p>{% endif %}{% endfor %}
     {% if propio %}
     <form method="post" class="pila">
       {% csrf_token %}
