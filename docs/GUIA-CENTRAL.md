@@ -21,6 +21,17 @@ Si la configuración está dañada o la ruta de la llave no apunta a un archivo 
 
 Si corres `inicializar_central` otra vez sobre la misma carpeta, no cambia la configuración ni las llaves (solo agrega los datos de mensajes que falten, ver la guía de WhatsApp) y vuelve a imprimir la llave pública. Si la configuración existe pero falta el archivo de la llave, se detiene con un aviso y no crea una llave nueva (recupérala de tu respaldo).
 
+## El atajo `central` y cómo actualizar
+
+`central/central` es un atajo para no escribir la ruta completa. Se instala una vez en el servidor:
+
+```
+echo 'alias central="$HOME/ariasmos/central/central"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+Con él, `central <comando>` corre cualquier comando de esta guía (`central negocios`, `central peek …`) y `central update` actualiza Central en cinco pasos: respalda la base en `~/respaldos`, baja el código nuevo, instala las librerías, aplica los cambios de la base sin tocar las llaves y reinicia el servicio (pide la contraseña de `sudo` si hace falta). Si no había nada nuevo, lo dice y no reinicia; `central update --forzar` repite los pasos de todos modos. Si el servicio no arranca, avisa y dice dónde quedó el respaldo. Usa `~/venv-central/bin/python` y el servicio `central`; se cambian con las variables `CENTRAL_PYTHON` y `CENTRAL_SERVICIO`.
+
 ## Dar de alta un negocio
 
 ```
