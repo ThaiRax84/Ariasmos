@@ -44,13 +44,13 @@ def test_aviso_registro_y_recibo_declaran_lo_que_depende_de_una_eleccion(escena)
     nuevo = FormularioAviso({"momento": Aviso.ATRASO, "dias": "400", "plantilla": plantilla.pk})
     assert not nuevo.is_valid() and "dias" in nuevo.errors
     regla = declaradas(FormularioAviso())["dias"]
-    assert regla["valores"] == [Aviso.ANTES, Aviso.ATRASO] and regla["maximos"] == {k: v for k, v in Aviso.MAXIMO_DIAS.items()}
+    assert regla["valores"] is None and set(regla["etiquetas"]) == {Aviso.ANTES, Aviso.ATRASO} and regla["maximos"] == {k: v for k, v in Aviso.MAXIMO_DIAS.items()}
     pago = Aviso.objects.filter(momento=Aviso.PAGO).first() or Aviso.objects.create(momento=Aviso.PAGO, plantilla=plantilla)
     editar = FormularioAviso({"plantilla": plantilla.pk, "dias": "9"}, aviso=pago)
     assert "dias" not in editar.fields and "agrupaciones" not in editar.fields and editar.is_valid()
 
     registro = declaradas(FormularioRegistro())["motivo"]
-    assert set(registro["etiquetas"]) == {RegistroInventario.ENTRADA, RegistroInventario.MERMA}
+    assert registro["valores"] is None and set(registro["etiquetas"]) == {RegistroInventario.ENTRADA, RegistroInventario.MERMA}
 
     Parametro.objects.filter(clave="facturas_colegiaturas").update(valor="1")
     c = cliente(personas["op"])

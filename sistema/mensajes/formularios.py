@@ -98,7 +98,7 @@ class FormularioAviso(ConDependencias, forms.Form):
         self.aviso = aviso
         self.fields["agrupaciones"].label = f"¿A qué {vocabulario()['agrupaciones_min']}? Si no marcas ninguna, a todos"
         if aviso is None:
-            depende(self, "dias", "momento", list(ETIQUETAS_DIAS), etiquetas=ETIQUETAS_DIAS, maximos=Aviso.MAXIMO_DIAS)
+            depende(self, "dias", "momento", etiquetas=ETIQUETAS_DIAS, maximos=Aviso.MAXIMO_DIAS)
             return
         del self.fields["momento"]
         self.initial = {

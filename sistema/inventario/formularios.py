@@ -142,7 +142,7 @@ class FormularioRegistro(ConDependencias, forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["articulo"].queryset = Articulo.objects.filter(activo=True).order_by("nombre")
-        depende(self, "motivo", "tipo", list(ETIQUETAS_MOTIVO), etiquetas=ETIQUETAS_MOTIVO)
+        depende(self, "motivo", "tipo", etiquetas=ETIQUETAS_MOTIVO)
 
     def clean_comprobante(self):
         archivo = self.cleaned_data.get("comprobante")
