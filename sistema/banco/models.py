@@ -211,7 +211,7 @@ class MovimientoBancario(models.Model):
     MUTABLES = {
         "estado", "pago", "traslado", "sugerencia", "alternativas", "motivo", "coincide_importe", "propuesta", "propuesta_por", "propuesta_en", "nota",
         "resuelto_por", "resuelto_en", "confirmado_por", "posible_duplicado", "retencion", "liberado_por", "liberado_en", "sin_respaldo", "sin_respaldo_en",
-        "dia_aplicado_solo",
+        "dia_aplicado_solo", "parecido_a", "mismo_que",
     } | COMPLETABLES
     RETENCIONES = {
         "excede_adeudo": "El importe es mayor que el adeudo vigente de {familia_min}: dejaría saldo a favor",
@@ -247,6 +247,7 @@ class MovimientoBancario(models.Model):
     mismo_que = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="otras_vias")
     confirmado_por = models.OneToOneField("self", null=True, blank=True, on_delete=models.PROTECT, related_name="confirma_a")
     posible_duplicado = models.BooleanField(default=False)
+    parecido_a = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     estado = models.CharField(max_length=16, choices=ESTADOS)
     pago = models.OneToOneField("cobros.Pago", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     traslado = models.OneToOneField("caja.Traslado", null=True, blank=True, on_delete=models.PROTECT, related_name="movimiento")
