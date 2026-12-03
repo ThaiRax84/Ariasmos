@@ -212,3 +212,55 @@ def test_s2_el_mismo_csv_con_fecha_valor_otro_dia_no_paga_dos_veces(escuela, dia
     primero = unico(csv(personas["sup"], fila(dia, de(ana))))
     segundo = unico(csv(personas["sup"], fila(dia + timedelta(days=dias), de(ana))))
     assert segundo.estado == MovimientoBancario.POR_IDENTIFICAR and segundo.parecido_a == primero and pagos() == 1
+
+
+def cuenta_otra(numero="998877", **extra):
+    return CuentaBancaria.objects.create(tipo=CuentaBancaria.OTRA, banco_nombre="Caja local", numero_cuenta=numero, beneficiario="Otra", **extra)
+
+
+@pytest.mark.parametrize("como_cambia", ["a_otra", "otra_clabe"])
+def test_o1_si_la_cuenta_del_comprobante_cambia_y_otra_toma_la_clabe_el_pdf_se_liga_y_el_csv_se_detiene(escuela, como_cambia):
+    personas, ana, *_ = escuela
+    c = comprobante(escuela, "MBAN0100261201407", de(ana))
+    original = c.movimiento.cuenta
+    clabe = original.clabe
+    if como_cambia == "a_otra":
+        CuentaBancaria.objects.filter(pk=original.pk).update(tipo=CuentaBancaria.OTRA, clabe="", banco=None, banco_nombre="Caja", numero_cuenta="4455", principal=False)
+    else:
+        CuentaBancaria.objects.filter(pk=original.pk).update(clabe="014180655501234576", principal=False)
+    nueva = CuentaBancaria.objects.create(banco=Banco.objects.get(clave="014"), clabe=clabe, beneficiario="Nueva", contacto_dudas="5512345678", principal=True)
+    del_pdf = unico(reimportar(nueva, "pdf", fila(c.movimiento.fecha, de(ana), rastreo="MBAN0100261201407"), usuario=personas["sup"]))
+    assert del_pdf.estado == MovimientoBancario.MISMO and del_pdf.mismo_que == c.movimiento
+    del_csv = unico(reimportar(nueva, "csv", fila(c.movimiento.fecha, de(ana)), usuario=personas["sup"]))
+    assert del_csv.estado == MovimientoBancario.POR_IDENTIFICAR and del_csv.parecido_a == c.movimiento and pagos() == 1
+
+
+def test_o1_una_cuenta_otra_con_el_numero_de_la_clabe_no_duplica_el_pago(escuela):
+    personas, ana, *_ = escuela
+    c = comprobante(escuela, "MBAN0100261201408", de(ana))
+    otra = cuenta_otra(numero=c.movimiento.cuenta.clabe)
+    ligado = unico(reimportar(otra, "csv", fila(c.movimiento.fecha, de(ana), rastreo="MBAN0100261201408"), usuario=personas["sup"]))
+    assert ligado.estado == MovimientoBancario.MISMO and ligado.mismo_que == c.movimiento
+    detenido = unico(reimportar(otra, "csv", fila(c.movimiento.fecha, f"pago de {ana.matricula} gracias"), usuario=personas["sup"]))
+    assert detenido.estado == MovimientoBancario.POR_IDENTIFICAR and detenido.parecido_a == c.movimiento and pagos() == 1
+
+
+def test_o1_el_texto_no_liga_en_silencio_entre_cuentas_sin_clabe_compartida(escuela):
+    personas, ana, *_ = escuela
+    dia = timezone.localdate()
+    primero = unico(reimportar(cuenta_principal(), "pdf", fila(dia, de(ana)), usuario=personas["sup"]))
+    segundo = unico(reimportar(cuenta_otra(), "csv", fila(dia, de(ana)), usuario=personas["sup"]))
+    assert primero.estado == MovimientoBancario.APLICADO
+    assert segundo.estado == MovimientoBancario.POR_IDENTIFICAR and segundo.mismo_que_id is None and segundo.parecido_a == primero and pagos() == 1
+    conciliacion.ligar_a_mano(segundo, personas["sup"])
+    segundo.refresh_from_db()
+    assert segundo.estado == MovimientoBancario.MISMO and segundo.mismo_que == primero and pagos() == 1
+
+
+def test_o1_dos_familias_distintas_en_dos_cuentas_el_mismo_dia_se_aplican_solas(escuela):
+    personas, ana, *_ = escuela
+    lola = titular_activo(personas["op"], personas["sup"], "Lola", Familia.objects.create(nombre="Otra familia"))
+    dia = timezone.localdate()
+    primero = unico(reimportar(cuenta_principal(), "csv", fila(dia, de(ana)), usuario=personas["sup"]))
+    segundo = unico(reimportar(cuenta_otra(), "csv", fila(dia, de(lola)), usuario=personas["sup"]))
+    assert primero.estado == segundo.estado == MovimientoBancario.APLICADO and pagos() == 2
