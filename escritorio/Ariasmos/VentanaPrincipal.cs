@@ -40,6 +40,7 @@ namespace Ariasmos
         private bool recreando;
         private DateTime ultimaDescarga = DateTime.MinValue;
         private string estadoSeguridad;
+        private string origenInmediato;
 
         public VentanaPrincipal(Conexion conexion, bool principal, bool verificar, EventWaitHandle aviso)
         {
@@ -358,6 +359,14 @@ namespace Ariasmos
                 limpiando = false;
                 return;
             }
+            Uri salida = Direcciones.SalidaDeFacturas(origenInmediato, evento.IsRedirected, evento.Uri, conexion);
+            origenInmediato = evento.Uri;
+            if (salida != null)
+            {
+                evento.Cancel = true;
+                AbrirProgramaDeFacturas(salida);
+                return;
+            }
             if (!Direcciones.Permitida(evento.Uri, conexion))
             {
                 evento.Cancel = true;
@@ -365,6 +374,20 @@ namespace Ariasmos
                 return;
             }
             documentoVerificado = false;
+        }
+
+        private static void AbrirProgramaDeFacturas(Uri direccion)
+        {
+            try
+            {
+                using (Process.Start(new ProcessStartInfo(direccion.AbsoluteUri) { UseShellExecute = true }))
+                {
+                }
+            }
+            catch (Exception error) when (error is Win32Exception || error is InvalidOperationException || error is FileNotFoundException)
+            {
+                Registro.Escribir("No se pudo abrir el programa de facturas: " + error.Message);
+            }
         }
 
         private void AlEmpezarNavegacionDeMarco(object origen, CoreWebView2NavigationStartingEventArgs evento)

@@ -244,6 +244,25 @@ namespace Ariasmos.Pruebas
             Assert.Equal(esperado, Direcciones.Permitida(url, Con("servidor", 443)));
         }
 
+        [Theory]
+        [InlineData("https://servidor/facturas/abrir/", true, "https://programa.example/inicio", true)]
+        [InlineData("https://servidor/facturas/abrir/", false, "https://programa.example/inicio", false)]
+        [InlineData("https://servidor/facturas/abrir/?siguiente=x", true, "https://programa.example/", false)]
+        [InlineData("https://servidor/facturas/abrir", true, "https://programa.example/", false)]
+        [InlineData("https://servidor/facturas/", true, "https://programa.example/", false)]
+        [InlineData("https://otro/facturas/abrir/", true, "https://programa.example/", false)]
+        [InlineData("https://servidor/facturas/abrir/", true, "http://programa.example/", false)]
+        [InlineData("https://servidor/facturas/abrir/", true, "https://usuario:clave@programa.example/", false)]
+        [InlineData("https://servidor/facturas/abrir/", true, "file:///C:/Windows/", false)]
+        [InlineData("https://servidor/facturas/abrir/", true, "javascript:alert(1)", false)]
+        [InlineData("https://servidor/facturas/abrir/", true, "https://servidor/inicio/", false)]
+        [InlineData("https://servidor/facturas/abrir/", true, "", false)]
+        [InlineData(null, true, "https://programa.example/", false)]
+        public void SoloLaSalidaRedirigidaDeAbrirFacturas(string origen, bool redirigida, string destino, bool esperado)
+        {
+            Assert.Equal(esperado, Direcciones.SalidaDeFacturas(origen, redirigida, destino, Con("servidor", 443)) != null);
+        }
+
         [Fact]
         public void RespetaElPuertoYLaIp()
         {

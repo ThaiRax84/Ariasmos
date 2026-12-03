@@ -103,5 +103,28 @@ namespace Ariasmos.Nucleo
             }
             return uri.Port == conexion.Puerto;
         }
+
+        private const string RutaAbrirFacturas = "/facturas/abrir/";
+        private const int LargoMaximoSalida = 2048;
+
+        public static Uri SalidaDeFacturas(string origenInmediato, bool redirigida, string destino, Conexion conexion)
+        {
+            if (!redirigida || !Permitida(origenInmediato, conexion) || string.IsNullOrEmpty(destino) || destino.Length > LargoMaximoSalida)
+            {
+                return null;
+            }
+            Uri origen;
+            Uri salida;
+            if (!Uri.TryCreate(origenInmediato, UriKind.Absolute, out origen) || origen.PathAndQuery != RutaAbrirFacturas)
+            {
+                return null;
+            }
+            if (!Uri.TryCreate(destino, UriKind.Absolute, out salida) || Permitida(salida, conexion))
+            {
+                return null;
+            }
+            bool segura = string.Equals(salida.Scheme, "https", StringComparison.Ordinal) && string.IsNullOrEmpty(salida.UserInfo) && !string.IsNullOrEmpty(salida.Host);
+            return segura ? salida : null;
+        }
     }
 }
