@@ -80,3 +80,11 @@ El ataque E (escritorio, C#) no se sella aquí.
 - RFC y CURP son los ejemplos públicos de comprobación; ningún dato real. Ninguna prueba sale a Internet.
 
     python -m pytest -q selladas/facturas
+
+## Fase 21 (licencia y autenticador)
+
+Pruebas de ataque escritas contra `contrato-21-licencia-autenticador.md` antes de construir la fase, en `licencia_autenticador/`: `test_licencia.py` cubre C1–C4 (licencia como primer paso, código de activación, pantalla `licencias:estado`, valores de fábrica) y `test_autenticador.py` cubre C5–C10 (autenticador recordado en el equipo).
+Ninguna sale a Internet: `licencias.cliente.enviar` se sustituye por un doble en todas (si una prueba lo olvida, falla). Las licencias se encienden con un `llaves.json` temporal y una llave de prueba generada al vuelo; los vencimientos se simulan moviendo fechas en la base.
+Los nombres que el contrato no fija (cookie, casilla, rutas de «Olvidar equipos», etc.) están juntos al principio de `licencia_autenticador/ayudas.py`.
+
+    python -m pytest -q selladas/licencia_autenticador
