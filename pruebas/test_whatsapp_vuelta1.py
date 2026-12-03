@@ -194,3 +194,41 @@ def test_mandarme_una_prueba_nunca_usa_datos_reales_ni_crea_envios(escenario):
     assert "Revisa el número" in malo and "whatsapp://send" not in malo
     assert not Envio.objects.exists()
     assert cliente(personas["op"]).post(reverse("mensajes:prueba"), {"plantilla": "recibo", "telefono_prueba": "5598765432"}).status_code == 403
+
+
+def _hermanos_con_un_solo_cupo(personas):
+    _parametro("avisos_maximo_semana", 1)
+    campo = CampoContacto.objects.filter(tipo=CampoContacto.TELEFONO).first()
+    familia = Familia.objects.create(nombre="Familia Doble")
+    Contacto.objects.create(familia=familia, nombre="Mamá", principal=True, acepta_whatsapp=True, valores={str(campo.pk): "5512345678"})
+    mayor, menor = (
+        crear_titular(personas["dir"], {"nombre": nombre, "apellidos": "Doble", "familia": familia})
+        for nombre in ("Mayor", "Menor")
+    )
+    aviso = _aviso()
+    cargo_a, cargo_b = _cargo(mayor, atraso=9), _cargo(menor, atraso=6)
+    assert b"whatsapp://send" in _preparar_aviso(personas["op"], aviso, cargo_a).content
+    libro.registrar_pago(mayor, 100000, "banco", personas["op"])
+    return aviso, cargo_b
+
+
+def test_un_envio_preparado_aparta_su_lugar_hasta_liberarse(sin_dias_vedados):
+    personas = sin_dias_vedados
+    aviso, cargo_b = _hermanos_con_un_solo_cupo(personas)
+    assert not [f for f in avisos.pendientes(timezone.now()) if f["situacion"] == avisos.POR_MANDAR]
+    bloqueado = _preparar_aviso(personas["op"], aviso, cargo_b)
+    assert b"whatsapp://send" not in bloqueado.content and Envio.objects.count() == 1
+    envio = Envio.objects.get()
+    cliente(personas["op"]).post(reverse("mensajes:deshacer", args=[envio.pk]))
+    envio.refresh_from_db()
+    assert envio.estado == Envio.SIN_ENVIAR
+    assert b"whatsapp://send" in _preparar_aviso(personas["op"], aviso, cargo_b).content
+
+
+def test_confirmar_marca_enviado_aunque_el_cargo_se_haya_pagado(sin_dias_vedados):
+    personas = sin_dias_vedados
+    _hermanos_con_un_solo_cupo(personas)
+    envio = Envio.objects.get()
+    cliente(personas["op"]).post(reverse("mensajes:confirmar", args=[envio.pk]))
+    envio.refresh_from_db()
+    assert envio.estado == Envio.ENVIADO
