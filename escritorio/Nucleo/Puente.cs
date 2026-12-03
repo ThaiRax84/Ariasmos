@@ -7,6 +7,8 @@ namespace Ariasmos.Nucleo
     {
         ElegirCarpeta,
         DarPermiso,
+        AbrirWhatsapp,
+        CopiarImagen,
     }
 
     public sealed class MensajePuente
@@ -18,16 +20,30 @@ namespace Ariasmos.Nucleo
             Ruta = ruta;
         }
 
+        public MensajePuente(TipoMensaje tipo, string id, string direccion, byte[] imagen)
+        {
+            Tipo = tipo;
+            Id = id;
+            Direccion = direccion;
+            Imagen = imagen;
+        }
+
         public TipoMensaje Tipo { get; private set; }
 
         public string Id { get; private set; }
 
         public string Ruta { get; private set; }
+
+        public string Direccion { get; private set; }
+
+        public byte[] Imagen { get; private set; }
     }
 
     public static class Puente
     {
         public const int LargoMaximo = 1024;
+        public const int LargoMaximoEnlace = 4400;
+        public const int LargoMaximoImagen = Whatsapp.LargoMaximoDatos + 200;
 
         public static MensajePuente Validar(string json, string origen, Conexion conexion, bool principal, bool documentoVerificado)
         {
@@ -39,7 +55,7 @@ namespace Ariasmos.Nucleo
             {
                 return null;
             }
-            if (json == null || json.Length > LargoMaximo)
+            if (json == null || json.Length > LargoMaximoImagen)
             {
                 return null;
             }
@@ -55,6 +71,20 @@ namespace Ariasmos.Nucleo
             string tipo = objeto.ContainsKey("tipo") ? objeto["tipo"] as string : null;
             string id = objeto.ContainsKey("id") ? objeto["id"] as string : null;
             if (!IdValido(id))
+            {
+                return null;
+            }
+            if (tipo == "abrir_whatsapp" && objeto.Count == 3 && json.Length <= LargoMaximoEnlace)
+            {
+                string direccion = objeto.ContainsKey("url") ? objeto["url"] as string : null;
+                return Whatsapp.EnlaceValido(direccion) ? new MensajePuente(TipoMensaje.AbrirWhatsapp, id, direccion, null) : null;
+            }
+            if (tipo == "copiar_imagen" && objeto.Count == 3)
+            {
+                byte[] imagen = Whatsapp.DecodificarImagen(objeto.ContainsKey("datos") ? objeto["datos"] as string : null);
+                return imagen == null ? null : new MensajePuente(TipoMensaje.CopiarImagen, id, null, imagen);
+            }
+            if (json.Length > LargoMaximo)
             {
                 return null;
             }
@@ -99,6 +129,11 @@ namespace Ariasmos.Nucleo
         public static string RespuestaPermiso(string id)
         {
             return "{\"id\":" + Json.Texto(id) + "}";
+        }
+
+        public static string RespuestaResultado(string id, bool correcto)
+        {
+            return "{\"id\":" + Json.Texto(id) + ",\"ok\":" + (correcto ? "true" : "false") + "}";
         }
     }
 }

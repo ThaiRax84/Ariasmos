@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -601,6 +602,15 @@ namespace Ariasmos
                 return;
             }
             var nucleo = vista.CoreWebView2;
+            if (mensaje.Tipo == TipoMensaje.AbrirWhatsapp || mensaje.Tipo == TipoMensaje.CopiarImagen)
+            {
+                bool correcto = mensaje.Tipo == TipoMensaje.AbrirWhatsapp ? AbrirWhatsapp(mensaje.Direccion) : CopiarImagen(mensaje.Imagen);
+                if (nucleo != null && documentoVerificado)
+                {
+                    nucleo.PostWebMessageAsJson(Puente.RespuestaResultado(mensaje.Id, correcto));
+                }
+                return;
+            }
             if (mensaje.Tipo == TipoMensaje.ElegirCarpeta)
             {
                 string ruta = Carpetas.Elegir(this);
@@ -614,6 +624,45 @@ namespace Ariasmos
             if (vista.CoreWebView2 != null && documentoVerificado)
             {
                 vista.CoreWebView2.PostWebMessageAsJson(Puente.RespuestaPermiso(mensaje.Id));
+            }
+        }
+
+        private static bool AbrirWhatsapp(string direccion)
+        {
+            try
+            {
+                using (Process.Start(new ProcessStartInfo(direccion) { UseShellExecute = true }))
+                {
+                }
+                return true;
+            }
+            catch (Exception error) when (error is Win32Exception || error is InvalidOperationException || error is FileNotFoundException)
+            {
+                Registro.Escribir("No se pudo abrir WhatsApp: " + error.Message);
+                return false;
+            }
+        }
+
+        private static bool CopiarImagen(byte[] bytes)
+        {
+            try
+            {
+                using (var flujo = new MemoryStream(bytes))
+                using (var imagen = Image.FromStream(flujo, false, true))
+                {
+                    if (!imagen.RawFormat.Equals(ImageFormat.Png) && !imagen.RawFormat.Equals(ImageFormat.Jpeg))
+                    {
+                        Registro.Escribir("La imagen para copiar no es PNG ni JPEG.");
+                        return false;
+                    }
+                    Clipboard.SetImage(imagen);
+                }
+                return true;
+            }
+            catch (Exception error) when (error is ArgumentException || error is ExternalException || error is OutOfMemoryException || error is ThreadStateException)
+            {
+                Registro.Escribir("No se pudo copiar la imagen: " + error.GetType().Name);
+                return false;
             }
         }
 
