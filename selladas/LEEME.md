@@ -34,6 +34,7 @@ Las llaves de prueba se generan al vuelo; no hay secretos ni datos reales.
 
 - 3 dic 2026, fase 18b, tras el ataque 3. Lo ordenó el arquitecto; Máximo lo ve en el PR.
 - `transferencias_vias/test_vias.py` (`test_v15_…[csv]`): cuando el primer pago llegó por el estado de cuenta en CSV y el segundo llega por otro CSV con otra fecha, ya no se exige que quede detenido: se aplica solo, igual que antes de esta fase. Motivo: dos renglones de la MISMA vía con fechas distintas son transferencias distintas (el banco fecha cada movimiento una sola vez), y detenerlos metía revisiones sin comprobante de por medio (con CSV diarios se aplicaban 3 pagos de 7). El caso con comprobante no cambia: se detiene.
+- 3 dic 2026, fase 18b, tras el ataque 4. Lo ordenó el arquitecto. El cambio anterior a `test_v15_…[csv]` SE DESHACE: la prueba vuelve a exigir que el segundo renglón quede detenido. Motivo: el ataque 4 mostró que el mismo estado de cuenta exportado otra vez con otra columna de fecha (operación contra fecha valor) daba dos pagos de la misma transferencia. Vale más una revisión a mano que un pago doble.
 
 ## Fase 18b (transferencias)
 

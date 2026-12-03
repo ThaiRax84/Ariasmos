@@ -479,13 +479,11 @@ def test_v15_segundo_pago_real_dos_dias_despues_no_se_liga_en_silencio(escuela, 
 
     fila = csv_uno(sup, ana.matricula, "colegiatura", dia=hoy())
     assert fila.mismo_que_id is None, "mismo texto con otra fecha y sin rastreo: nunca se liga en silencio"
-    if primero == "comprobante":
-        assert parecido(fila, raiz) and pagos() == Counter({"Ana": 1})
-        aplicar_a_mano(sup, fila, ana, es_otro_pago=True)
+    assert parecido(fila, raiz) and pagos() == Counter({"Ana": 1})
+
+    aplicar_a_mano(sup, fila, ana, es_otro_pago=True)
     fila.refresh_from_db()
     assert fila.estado == MovimientoBancario.APLICADO and pagos() == Counter({"Ana": 2}), "el segundo pago real queda acreditado"
-    if primero != "comprobante":
-        assert fila.parecido_a_id is None, "dos filas de la misma vía con fechas distintas son transferencias distintas: se aplica sola, sin aviso"
 
 
 # ---------- V16. Comprobante con la matrícula de otra familia, corregido a mano, y luego el CSV ----------
