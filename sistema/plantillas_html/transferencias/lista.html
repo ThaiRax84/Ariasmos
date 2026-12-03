@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load formato %}
+{% block titulo %}Transferencias{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div class="encabezado-texto">
+    <span class="antetitulo">Cobrar · Transferencias</span>
+    <h1>Pagos por transferencia</h1>
+    <p class="subtitulo">Cada transferencia se comprueba antes de aplicarse. Tú solo revisas las que dicen «Necesita tu ayuda».</p>
+  </div>
+  {% if "configurar_transferencias" in permisos %}<div class="encabezado-lado"><a class="boton secundario" href="{% url 'transferencias:configuracion' %}">Configurar</a></div>{% endif %}
+</div>
+<section class="panel" aria-labelledby="como">
+  <h2 id="como">Cuando te manden el comprobante de una transferencia</h2>
+  <ol class="pasos-llanos">
+    <li><span><strong>Copia la clave de rastreo</strong> que viene en el comprobante.</span></li>
+    <li><span><strong>Pégala aquí</strong> con el monto.</span></li>
+    <li><span><strong>Presiona Registrar.</strong> El programa comprueba que el dinero llegó y lo aplica solo al {{ voc.titular_min }} cuya {{ voc.matricula_min }} viene en el concepto.</span></li>
+  </ol>
+</section>
+<section class="panel" aria-labelledby="registrar">
+  <h2 id="registrar">¿Te dieron la clave de rastreo?</h2>
+  {% if encendida %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "comun/_campos.html" %}
+    <div class="acciones"><button class="boton" type="submit">Registrar</button></div>
+  </form>
+  {% else %}
+  <p>El registro de transferencias está apagado.{% if "configurar_transferencias" in permisos %} Enciéndelo en <a href="{% url 'transferencias:configuracion' %}">Configurar</a>.{% endif %}</p>
+  {% endif %}
+</section>
+<section class="panel" aria-labelledby="ultimas">
+  <h2 id="ultimas">Últimos 30 días</h2>
+  <table class="tabla">
+    <thead><tr><th>{{ voc.titular }}</th><th>Monto</th><th>Estado</th><th>Qué pasó</th><th></th></tr></thead>
+    <tbody>{% for fila in filas %}{% with c=fila.comprobante %}<tr>
+      <td class="fuerte">{% if c.titular %}{{ c.titular.nombre_completo }}<br><small class="ayuda">{{ voc.matricula }} {{ c.titular.matricula_formateada }} · hace {{ c.aviso_en|timesince }}</small>{% else %}Sin {{ voc.titular_min }}<br><small class="ayuda">hace {{ c.aviso_en|timesince }}</small>{% endif %}</td>
+      <td>{% if c.monto_centavos is not None %}{{ c.monto_centavos|dinero }}{% else %}—{% endif %}</td>
+      <td><span class="estado {{ fila.clase }}">{{ c.get_estado_display }}</span></td>
+      <td>{{ fila.que_paso }}</td>
+      <td>{% if fila.elegir %}<a class="boton chico" href="{% url 'conciliacion:movimiento' fila.elegir %}">Elegir {{ voc.titular_min }}</a>{% elif fila.recibo %}<a href="{% url 'cobros:recibo' fila.recibo %}">Ver recibo</a>{% endif %}</td>
+    </tr>{% endwith %}{% empty %}<tr><td colspan="5">Todavía no hay transferencias registradas en los últimos 30 días.</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endblock %}

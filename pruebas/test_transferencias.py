@@ -1,6 +1,8 @@
+import re
 from datetime import datetime, timedelta
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
 from banco.models import MovimientoBancario
@@ -9,6 +11,7 @@ from configuracion.trabajador import TAREAS
 from transferencias import agenda, cep, servicios
 from transferencias.models import Comprobante
 
+from .conftest import cliente
 from .banco_ayudas import CLABE, cuenta_principal
 from .libro_ayudas import preparar_conceptos, titular_activo
 from .test_topes_banco import GRANDE, fijar_topes
@@ -83,3 +86,17 @@ def test_lo_que_no_trae_matricula_queda_por_revisar_sin_pago_y_un_sobrante_no_se
     de_mas = servicios.registrar("recepcion", datos(clave="MBAN01002612010099999999", monto=1000), personas["op"])
     assert de_mas.estado == "aplicado" and Pago.objects.get(titular=ana, importe=99000000).medio == Pago.BANCO
     assert not de_mas.movimiento.retencion
+
+
+def test_pantallas_de_transferencias_permisos_registro_y_textos(escuela):
+    personas, ana, responder, consultas = escuela
+    responder(abono(monto=250000, concepto=f"COLEGIATURA {ana.matricula}"))
+    operador = cliente(personas["op"])
+    envio = {"clave_rastreo": " mban0100 2612010012345678 ", "monto": "2,500.00", "emisor": EMISOR, "fecha": timezone.localdate().isoformat()}
+    assert operador.post(reverse("transferencias:lista"), envio).status_code == 302
+    lista = operador.get(reverse("transferencias:lista")).content.decode()
+    assert ana.nombre_completo in lista and "Confirmado" in lista and "$2,500.00" in lista
+    assert operador.get(reverse("transferencias:configuracion")).status_code == 403
+    paginas = [lista, cliente(personas["dir"]).get(reverse("transferencias:configuracion")).content.decode(), operador.get(reverse("titulares:ficha_pago", args=[ana.pk])).content.decode()]
+    assert all(not re.search("banxico|comisi|cuesta|costo", pagina, re.I) for pagina in paginas)
+    assert "Total a pagar" in paginas[2] and ana.matricula in paginas[2]

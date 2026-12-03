@@ -29,4 +29,5 @@ urlpatterns = [
     path("cobros/tarifas/", include("tarifas.urls")),
     path("rezagos/", include("rezagos.urls")),
     path("mensajes/", include("mensajes.urls")),
+    path("transferencias/", include("transferencias.urls")),
 ]

@@ -571,3 +571,35 @@ fieldset.recargo legend { font-weight: 800; padding: 0 6px; }
 .interruptor .pista::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left var(--t-ui) ease; }
 .interruptor[aria-checked="true"] .pista { background: var(--bien-texto); }
 .interruptor[aria-checked="true"] .pista::after { left: 23px; }
+
+.ficha-pago { background: #fff; max-width: 520px; padding: 28px; border: 1px solid var(--borde); border-radius: 18px; box-shadow: none; }
+.ficha-cabeza { display: flex; align-items: center; gap: 14px; }
+.ficha-cabeza h1 { font-family: "Cinzel", serif; font-size: 22px; letter-spacing: 2px; margin: 0; }
+.ficha-cabeza p { margin: 0; font-size: 14px; color: var(--suave); }
+.ficha-logo { width: 52px; height: 52px; border-radius: 12px; object-fit: contain; }
+.ficha-matricula { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px); gap: 4px 12px; align-items: center; margin-top: 18px; padding: 14px 18px; border-radius: 14px; background: #14100D; color: #F7EBD8; }
+.ficha-etiqueta { grid-column: 1; font-size: 13px; font-weight: 700; color: #F2D2B3; }
+.ficha-numero { grid-column: 1; font-family: "Cinzel", serif; font-size: 34px; letter-spacing: 6px; overflow-wrap: anywhere; }
+.ficha-nota { grid-column: 2; grid-row: 1 / span 2; font-size: 12px; line-height: 1.35; text-align: right; color: #F2D2B3; }
+.ficha-datos { display: grid; grid-template-columns: 120px minmax(0, 1fr); margin: 16px 0 0; font-size: 15px; }
+.ficha-datos dt, .ficha-datos dd { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--borde); }
+.ficha-datos dt { color: var(--suave); }
+.ficha-datos dd { font-weight: 700; overflow-wrap: anywhere; }
+.ficha-cuenta { letter-spacing: 1.5px; }
+.ficha-total { font-size: 18px; color: var(--primario); }
+.ficha-pasos { margin: 14px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.4; }
+.ficha-pasos li::marker { color: var(--primario); font-weight: 800; }
+.ficha-extra { font-size: 13px; color: var(--suave); margin: 10px 0 0; }
+.ficha-pie { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--borde); font-size: 13px; color: var(--suave); }
+.ficha-pie img { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--acento); object-fit: cover; }
+.ficha-marca { font-family: "Metamorphous", serif; font-size: 18px; letter-spacing: 1px; color: var(--tinta); }
+@media (max-width: 480px) {
+  .ficha-pago { padding: 18px; }
+  .ficha-matricula { grid-template-columns: minmax(0, 1fr); }
+  .ficha-nota { grid-column: 1; grid-row: auto; text-align: left; }
+  .ficha-datos { grid-template-columns: 96px minmax(0, 1fr); }
+}
+@media print {
+  .ficha-pago { border: 0; max-width: none; padding: 0; }
+  .ficha-matricula { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

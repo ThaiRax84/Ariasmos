@@ -1,4 +1,4 @@
-{% load static %}<!DOCTYPE html>
+{% load static formato %}<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -12,36 +12,38 @@
   <button class="boton" type="button" id="imprimir">Imprimir</button>
   <a class="boton secundario" href="{% url 'titulares:detalle' titular.pk %}">Volver</a>
 </div>
-<article class="hoja">
-  <h1>{{ negocio.nombre }}</h1>
-  <h2>Ficha de pago</h2>
-  <p class="referencia">{{ voc.matricula }}<br><strong>{{ titular.matricula_formateada }}</strong></p>
-  <dl class="datos">
-    <dt>{{ voc.titular }}</dt><dd>{{ titular.nombre_completo }}</dd>
-    {% if titular.agrupacion %}<dt>{{ voc.agrupacion }}</dt><dd>{{ titular.agrupacion }}</dd>{% endif %}
-    <dt>Referencia bancaria</dt><dd>{{ titular.referencia_bancaria }}</dd>
+<article class="hoja ficha-pago">
+  <header class="ficha-cabeza">
+    {% if marca.logo %}<img class="ficha-logo" src="{% url 'marca_logo' %}?v={{ marca.version }}" alt="Logotipo de {{ negocio.nombre }}" width="52" height="52">{% endif %}
+    <div><h1>Ficha de pago</h1><p>{{ negocio.nombre }} · {{ titular.nombre_completo }}{% if titular.agrupacion %} · {{ titular.agrupacion }}{% endif %}</p></div>
+  </header>
+  <section class="ficha-matricula" aria-label="{{ voc.matricula }}">
+    <span class="ficha-etiqueta">Escribe en el «{% if pago %}{{ pago.campo }}{% else %}Concepto{% endif %}»</span>
+    <strong class="ficha-numero">{{ titular.matricula_formateada }}</strong>
+    <span class="ficha-nota">Es tu {{ voc.matricula_min }}.{% if not pago or pago.campo == "Concepto" %} Si tu app pide «Referencia», escríbela ahí también.{% endif %}</span>
+  </section>
+  <dl class="ficha-datos">
+    {% if pago %}
+    <dt>Banco</dt><dd>{{ pago.cuenta.nombre_banco }}</dd>
+    <dt>{{ pago.cuenta.etiqueta_numero }}</dt><dd class="ficha-cuenta">{{ pago.cuenta.numero_formateado }}</dd>
+    <dt>A nombre de</dt><dd>{{ pago.cuenta.beneficiario }}</dd>
+    {% if pago.cuenta.es_clabe and pago.cuenta.numero_cuenta %}<dt>Número de cuenta</dt><dd>{{ pago.cuenta.numero_cuenta }}</dd>{% endif %}
+    {% if pago.cuenta.convenio %}<dt>Convenio</dt><dd>{{ pago.cuenta.convenio }}</dd>{% endif %}
+    {% if pago.medios %}<dt>Medios aceptados</dt><dd>{{ pago.medios|join:", " }}</dd>{% endif %}
+    {% endif %}
+    <dt>{{ pago.campo|default:"Concepto" }}</dt><dd class="ficha-cuenta">{{ titular.matricula }}</dd>
+    <dt>Total a pagar</dt><dd class="ficha-total">{{ total|dinero }}</dd>
     {% if contacto %}<dt>Contacto</dt><dd>{{ contacto.nombre }}{% if contacto.relacion %} ({{ contacto.relacion }}){% endif %}{% for etiqueta, valor, medio in contacto_detalle %}{% if medio %}<br>{{ etiqueta }}: {{ valor }}{% endif %}{% endfor %}</dd>{% endif %}
   </dl>
-  <section class="instrucciones">
-    <h3>Cómo pagar</h3>
-    {% if pago %}
-    <dl class="datos">
-      <dt>Banco</dt><dd>{{ pago.cuenta.nombre_banco }}</dd>
-      <dt>{{ pago.cuenta.etiqueta_numero }}</dt><dd><strong>{{ pago.cuenta.numero_formateado }}</strong></dd>
-      <dt>Beneficiario</dt><dd>{{ pago.cuenta.beneficiario }}</dd>
-      {% if pago.cuenta.es_clabe and pago.cuenta.numero_cuenta %}<dt>Número de cuenta</dt><dd>{{ pago.cuenta.numero_cuenta }}</dd>{% endif %}
-      {% if pago.cuenta.convenio %}<dt>Convenio</dt><dd>{{ pago.cuenta.convenio }}</dd>{% endif %}
-      {% if pago.medios %}<dt>Medios aceptados</dt><dd>{{ pago.medios|join:", " }}</dd>{% endif %}
-    </dl>
-    <p class="indicacion">Escribe <strong>{{ titular.matricula }}</strong> ({{ voc.matricula_min }}) {{ pago.lugar }}.</p>
-    {% if pago.cuenta.contacto_dudas %}<p>Dudas: {{ pago.cuenta.contacto_dudas }}</p>{% endif %}
-    {% if pago.cuenta.nota_adicional %}<p>{{ pago.cuenta.nota_adicional|linebreaksbr }}</p>{% endif %}
-    {% else %}
-    {% if negocio.nota_ficha %}<p>{{ negocio.nota_ficha|linebreaksbr }}</p>{% endif %}
-    <p class="indicacion">Escribe <strong>{{ titular.matricula }}</strong> ({{ voc.matricula_min }}) en referencia numérica y en concepto.</p>
-    {% endif %}
-  </section>
-  <p class="pie">Emitida el {% now "d/m/Y" %}</p>
+  {% if not pago and negocio.nota_ficha %}<p>{{ negocio.nota_ficha|linebreaksbr }}</p>{% endif %}
+  <ol class="ficha-pasos">
+    <li><span>Transfiere desde tu app. Escribe <strong>{{ titular.matricula }}</strong> ({{ voc.matricula_min }}) {% if pago %}{{ pago.lugar }}{% else %}en referencia numérica y en concepto{% endif %}.</span></li>
+    <li><span>Entrega o manda tu comprobante a recepción.</span></li>
+    <li><span>Te damos tu recibo.</span></li>
+  </ol>
+  {% if pago.cuenta.contacto_dudas %}<p class="ficha-extra">Dudas: {{ pago.cuenta.contacto_dudas }}</p>{% endif %}
+  {% if pago.cuenta.nota_adicional %}<p class="ficha-extra">{{ pago.cuenta.nota_adicional|linebreaksbr }}</p>{% endif %}
+  <footer class="ficha-pie"><img src="{% static 'marca/grifo-medallon.jpg' %}" alt="" width="34" height="34"><span>Hecho con</span><span class="ficha-marca">Ariasmos</span></footer>
 </article>
 </body>
 </html>

@@ -7,8 +7,15 @@ LUGARES = {
 }
 
 
+CAMPOS = {
+    CuentaBancaria.AMBOS: "Concepto",
+    CuentaBancaria.NUMERICA: "Referencia",
+    CuentaBancaria.CONCEPTO: "Concepto",
+}
+
+
 def datos_de_pago():
     cuenta = CuentaBancaria.principal_activa()
     if cuenta is None:
         return None
-    return {"cuenta": cuenta, "medios": list(cuenta.medios.filter(activo=True)), "lugar": LUGARES[cuenta.referencia_en]}
+    return {"cuenta": cuenta, "medios": list(cuenta.medios.filter(activo=True)), "lugar": LUGARES[cuenta.referencia_en], "campo": CAMPOS[cuenta.referencia_en]}

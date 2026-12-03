@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from auditoria.servicios import diferencias, registrar
 from banco.ficha import datos_de_pago
-from cobros import estado_pdf
+from cobros import estado_pdf, libro
 from cobros.estado import estado_cuenta
 from configuracion.models import parametro, vocabulario
 from cortes.salida import saneado
@@ -193,7 +193,7 @@ def ficha_pago(request, pk):
     titular = get_object_or_404(Titular, pk=pk)
     contacto = contactos.principal(titular)
     registrar("ficha_pago_consultada", usuario=request.user, objeto=titular, request=request)
-    contexto = {"titular": titular, "contacto": contacto, "contacto_detalle": contactos.detalle(contacto) if contacto else [], "pago": datos_de_pago()}
+    contexto = {"titular": titular, "contacto": contacto, "contacto_detalle": contactos.detalle(contacto) if contacto else [], "pago": datos_de_pago(), "total": sum(p.saldo for p in libro.pendientes_de([titular.pk]))}
     return render(request, "titulares/ficha_pago.html", contexto)
 
 

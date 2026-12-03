@@ -13,7 +13,8 @@
   <a class="acceso" href="{% url 'configuracion:negocio' %}"><span class="acceso-titulo">Datos del negocio</span><span class="acceso-detalle">Nombre, dirección y horario</span></a>
   <a class="acceso" href="{% url 'configuracion:marca' %}"><span class="acceso-titulo">Marca del negocio</span><span class="acceso-detalle">Logo y colores</span></a>
   <a class="acceso" href="{% url 'banco:lista' %}"><span class="acceso-titulo">Datos de pago</span><span class="acceso-detalle">La cuenta donde te depositan</span></a>
-  <a class="acceso" href="{% url 'configuracion:catalogo' 'medios' %}"><span class="acceso-titulo">Medios de pago</span><span class="acceso-detalle">Cómo te pueden pagar</span></a>
+  {% if "configurar_transferencias" in permisos %}<a class="acceso" href="{% url 'transferencias:configuracion' %}"><span class="acceso-titulo">Transferencias</span><span class="acceso-detalle">Cómo se comprueban y aplican los pagos por transferencia</span></a>
+  {% endif %}<a class="acceso" href="{% url 'configuracion:catalogo' 'medios' %}"><span class="acceso-titulo">Medios de pago</span><span class="acceso-detalle">Cómo te pueden pagar</span></a>
   <a class="acceso" href="{% url 'configuracion:catalogo' 'cajas' %}"><span class="acceso-titulo">Cajas</span><span class="acceso-detalle">Los lugares donde se cobra en efectivo</span></a>
   <a class="acceso" href="{% url 'configuracion:catalogo' 'denominaciones' %}"><span class="acceso-titulo">Denominaciones</span><span class="acceso-detalle">Los billetes y monedas que se cuentan</span></a>
   <a class="acceso" href="{% url 'configuracion:caja' %}"><span class="acceso-titulo">Caja: cortes y retiros</span><span class="acceso-detalle">A qué hora se cierra y cuánto se puede sacar</span></a>
