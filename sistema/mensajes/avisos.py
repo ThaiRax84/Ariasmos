@@ -22,7 +22,6 @@ MAXIMOS_POR_SEMANA = (1, 14)
 SIN_DATO = "En pausa: el mensaje usa un dato que este aviso no tiene"
 TOPE = "tope"
 ENVIADO = "enviado"
-PREPARADO = "preparado"
 POR_MANDAR = "por_mandar"
 SIN_PERMISO = "sin_permiso"
 SIN_NUMERO = "sin_numero"
@@ -115,15 +114,17 @@ def _etiqueta(tipo, cargo, hoy):
     return f"{dias} {'día' if dias == 1 else 'días'} de atraso"
 
 
-def _situacion(envio, contacto, numero, inicio_del_dia):
-    if envio is not None and envio.estado == Envio.ENVIADO:
-        return ENVIADO
-    if (
+def _preparado_hoy(envio, inicio_del_dia):
+    return (
         envio is not None
         and envio.estado == Envio.PREPARADO
         and envio.creado >= inicio_del_dia
-    ):
-        return PREPARADO
+    )
+
+
+def _situacion(envio, contacto, numero):
+    if envio is not None and envio.estado == Envio.ENVIADO:
+        return ENVIADO
     falta = servicios.falta_de(contacto, numero) if contacto else "telefono"
     if falta == "telefono":
         return SIN_NUMERO
@@ -133,7 +134,7 @@ def _situacion(envio, contacto, numero, inicio_del_dia):
 def _con_cupo(filas, usados, maximo):
     por_contacto = defaultdict(list)
     for fila in filas:
-        if fila["situacion"] == POR_MANDAR:
+        if fila["situacion"] == POR_MANDAR and not fila["preparado"]:
             por_contacto[fila["contacto"].pk].append(fila)
     admitidas = set()
     for contacto_id, propias in por_contacto.items():
@@ -143,7 +144,7 @@ def _con_cupo(filas, usados, maximo):
     return [
         f
         for f in filas
-        if f["situacion"] != POR_MANDAR or (f["aviso"].pk, f["cargo"].pk) in admitidas
+        if f["situacion"] != POR_MANDAR or f["preparado"] or (f["aviso"].pk, f["cargo"].pk) in admitidas
     ]
 
 
@@ -180,9 +181,7 @@ def pendientes(ahora):
     for aviso, cargo in elegidos:
         contacto = principales[cargo.titular_id]
         envio = envios.get((aviso.pk, cargo.pk))
-        situacion = _situacion(
-            envio, contacto, telefono_de(contacto) if contacto else "", inicio_del_dia
-        )
+        situacion = _situacion(envio, contacto, telefono_de(contacto) if contacto else "")
         tipo = _tipo(aviso, cargo, sin_credito)
         filas.append(
             {
@@ -194,6 +193,8 @@ def pendientes(ahora):
                 "texto": _etiqueta(tipo, cargo, hoy),
                 "tipo": tipo,
                 "situacion": situacion,
+                "preparado": situacion == POR_MANDAR
+                and _preparado_hoy(envio, inicio_del_dia),
                 "envio": envio,
             }
         )

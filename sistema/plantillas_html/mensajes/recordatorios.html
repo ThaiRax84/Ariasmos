@@ -38,16 +38,16 @@
       <div><strong>{{ fila.contacto.nombre|default:"Sin contacto" }}</strong><small>{{ fila.titular.nombre_completo }}{% if fila.grupo %} · {{ fila.grupo }}{% endif %}</small></div>
     </div>
     <span class="aviso-tipo"><span class="cuadrito {{ fila.tipo }}" aria-hidden="true"></span>{{ fila.texto }}</span>
-    <span class="estado {{ fila.situacion }}">{% if fila.situacion == "enviado" %}Enviado{% elif fila.situacion == "por_mandar" %}Por mandar{% elif fila.situacion == "preparado" %}Preparado{% elif fila.situacion == "sin_permiso" %}Sin permiso{% else %}Sin número{% endif %}</span>
+    <span class="estado {{ fila.situacion }}">{% if fila.situacion == "enviado" %}Enviado{% elif fila.situacion == "por_mandar" %}{% if fila.preparado %}Preparado{% else %}Por mandar{% endif %}{% elif fila.situacion == "sin_permiso" %}Sin permiso{% else %}Sin número{% endif %}</span>
     <div class="fila-accion">
-      {% if fila.situacion == "por_mandar" or fila.situacion == "preparado" %}
+      {% if fila.situacion == "por_mandar" %}
       <form method="post" action="{% url 'mensajes:preparar' %}" data-preparar>{% csrf_token %}
         <input type="hidden" name="tipo" value="aviso">
         <input type="hidden" name="aviso" value="{{ fila.aviso.pk }}">
         <input type="hidden" name="cargo" value="{{ fila.cargo.pk }}">
         <button class="boton chico whatsapp" type="submit">{% include "comun/_icono.html" with nombre="wa" %}<span>Mandar</span></button>
       </form>
-      {% if fila.situacion == "preparado" %}<form method="post" action="{% url 'mensajes:deshacer' fila.envio.pk %}">{% csrf_token %}<button class="boton chico secundario" type="submit">No lo envié</button></form>{% endif %}
+      {% if fila.preparado %}<form method="post" action="{% url 'mensajes:deshacer' fila.envio.pk %}">{% csrf_token %}<button class="boton chico secundario" type="submit">No lo envié</button></form>{% endif %}
       {% elif fila.situacion == "enviado" %}
       <form method="post" action="{% url 'mensajes:deshacer' fila.envio.pk %}">{% csrf_token %}<button class="boton chico secundario" type="submit">Deshacer</button></form>
       {% elif fila.ficha %}
