@@ -41,11 +41,13 @@ PERMISOS = {
     "administrar_mensajes": "Administrar los mensajes por WhatsApp",
     "registrar_transferencias": "Registrar transferencias con su clave de rastreo",
     "configurar_transferencias": "Configurar las transferencias",
+    "hacer_facturas": "Preparar facturas y ver los datos fiscales",
+    "administrar_facturas": "Configurar las facturas",
 }
 
 OPCIONES = list(PERMISOS.items())
 
-DELEGABLES = ("alta_baja_directa", "aprobar_solicitudes", "ver_ingresos")
+DELEGABLES = ("alta_baja_directa", "aprobar_solicitudes", "ver_ingresos", "hacer_facturas")
 
 INDISPENSABLES = ("administrar_usuarios", "administrar_roles")
 

@@ -25,6 +25,7 @@
         "solicitar_alta_baja",
         "registrar_pago_efectivo",
         "registrar_transferencias",
+        "hacer_facturas",
         "enviar_whatsapp",
         "turno_caja",
         "solicitar_ajustes",
@@ -48,6 +49,7 @@
         "solicitar_alta_baja",
         "registrar_pago_efectivo",
         "registrar_transferencias",
+        "hacer_facturas",
         "enviar_whatsapp",
         "turno_caja",
         "solicitar_ajustes",
@@ -89,6 +91,7 @@
         "solicitar_alta_baja",
         "registrar_pago_efectivo",
         "registrar_transferencias",
+        "hacer_facturas",
         "enviar_whatsapp",
         "turno_caja",
         "solicitar_ajustes",
@@ -109,6 +112,7 @@
         "administrar_roles",
         "administrar_politicas",
         "administrar_configuracion",
+        "administrar_facturas",
         "administrar_mensajes",
         "configurar_transferencias",
         "ver_auditoria",
@@ -452,5 +456,8 @@
       ]
     }
   ],
-  "credito": {"da_credito": true, "limite_dias": 0, "lista_dia": 1}
+  "credito": {"da_credito": true, "limite_dias": 0, "lista_dia": 1},
+  "facturas": {
+    "facturas_colegiaturas": true
+  }
 }

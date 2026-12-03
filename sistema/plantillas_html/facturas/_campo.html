@@ -1,0 +1,6 @@
+{% load formato %}<div class="campo{% if campo.errors %} con-error{% endif %}{% if campo.widget_type == 'checkbox' %} casilla{% elif campo.widget_type == 'radioselect' %} opciones en-fila{% endif %}"{{ campo.field|dependencia }}>
+  {% if campo.widget_type == 'checkbox' %}{{ campo }} {{ campo.label_tag }}{% else %}<div class="con-ayuda">{{ campo.label_tag }}{% if campo.field.ayuda %}{% include "comun/_ayuda.html" with titulo=campo.label texto=campo.field.ayuda %}{% endif %}</div>{{ campo }}{% endif %}
+  {% if campo.help_text %}<small>{{ campo.help_text }}</small>{% endif %}
+  {{ campo.field|nota_dependencia }}
+  {% for e in campo.errors %}<p class="error">{{ e }}</p>{% endfor %}
+</div>

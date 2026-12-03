@@ -36,6 +36,7 @@ RAIZ = {
     "inventario": False,
     "rezagos": False,
     "credito": False,
+    "facturas": False,
 }
 PERIODOS_RETIRO = ("dia", "semana")
 TOPES_CAJA = {
@@ -44,6 +45,7 @@ TOPES_CAJA = {
 }
 TOPES_CREDITO = {"limite_monto": 10 ** 12, "limite_dias": 3650, "lista_dia": 7}
 LOGICOS_INVENTARIO = ("modulo_inventario", "devoluciones_inventario")
+LOGICOS_FACTURAS = ("facturas_colegiaturas",)
 DIAS_INVENTARIO = {"dias_devolucion": 365, "dias_conteo_sin_aprobar": 60}
 TIPOS_CORTE = ("diario", "mayor", "cobranza")
 NIVELES_CORTE = ("completo", "solo_nombres", "sin_nombres")
@@ -220,6 +222,11 @@ def _inventario(valor, ruta):
     return inventario
 
 
+def _facturas(valor, ruta):
+    _objeto(valor, ruta, LOGICOS_FACTURAS)
+    return {clave: _logico(valor[clave], f"{ruta}.{clave}") for clave in LOGICOS_FACTURAS if clave in valor}
+
+
 def _credito(valor, ruta):
     _objeto(valor, ruta, ("da_credito",) + tuple(TOPES_CREDITO))
     credito = {}
@@ -322,6 +329,7 @@ def validar(datos):
     limpia["caja"] = _caja(datos.get("caja", {}), "caja")
     limpia["inventario"] = _inventario(datos.get("inventario", {}), "inventario")
     limpia["credito"] = _credito(datos.get("credito", {}), "credito")
+    limpia["facturas"] = _facturas(datos.get("facturas", {}), "facturas")
     denominaciones = _lista(datos.get("denominaciones", []), "denominaciones", "denominaciones")
     limpia["denominaciones"] = [_denominacion(v, f"denominaciones[{i}]") for i, v in enumerate(denominaciones)]
     if len({d["centavos"] for d in limpia["denominaciones"]}) != len(limpia["denominaciones"]):

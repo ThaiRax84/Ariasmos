@@ -12,6 +12,7 @@ from cobros.estado import estado_cuenta
 from configuracion.models import parametro, vocabulario
 from cortes.salida import saneado
 from cuentas.decoradores import requiere_permiso
+from facturas import servicios as facturas
 from nucleo.matricula import normalizar
 from solicitudes import motor
 from solicitudes.models import Solicitud
@@ -65,7 +66,7 @@ def nuevo(request):
     voc = vocabulario()
     if not motor.puede_ejecutar_o_solicitar(request.user, "alta"):
         raise PermissionDenied
-    formulario = FormularioAlta(request.POST if request.method == "POST" else None, voc=voc)
+    formulario = FormularioAlta(request.POST if request.method == "POST" else None, voc=voc, con_facturas=facturas.disponibles_para(request.user))
     if request.method == "POST" and formulario.is_valid():
         limite = parametro("maximo_altas_pendientes_por_capturista")
         if Titular.objects.filter(creado_por=request.user, estado=Titular.PENDIENTE).count() >= limite:
@@ -81,6 +82,8 @@ def nuevo(request):
                 request=request,
                 familia_nueva=(formulario.cleaned_data.get("familia_nueva") or "").strip() or None,
             )
+            if formulario.datos_fiscales:
+                facturas.guardar_datos_de_titular(titular, formulario.datos_fiscales, request.user, request)
             resultado = motor.ejecutar("alta", request.user, titular, request=request)
         _avisar_resultado(request, resultado)
         return redirect("titulares:detalle", pk=titular.pk)

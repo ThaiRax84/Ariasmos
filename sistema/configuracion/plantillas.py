@@ -73,7 +73,7 @@ def cargar_datos(datos, origen, usuario=None, request=None):
             Caja.objects.get_or_create(nombre=nombre)
         for nombre in datos["motivos_retiro"]:
             MotivoRetiro.objects.get_or_create(nombre=nombre)
-        for clave, valor in list(datos["caja"].items()) + list(datos["inventario"].items()):
+        for clave, valor in list(datos["caja"].items()) + list(datos["inventario"].items()) + list(datos["facturas"].items()):
             Parametro.objects.update_or_create(clave=clave, defaults={"valor": _texto_parametro(clave, valor)})
         if datos["credito"]:
             from rezagos.servicios import credito_actual, guardar_credito
@@ -123,6 +123,10 @@ def _inventario_exportado():
     for clave, maximo in esquema.DIAS_INVENTARIO.items():
         inventario[clave] = max(0 if clave == "dias_devolucion" else 1, min(int(parametro(clave)), maximo))
     return inventario
+
+
+def _facturas_exportado():
+    return {clave: bool(parametro(clave)) for clave in esquema.LOGICOS_FACTURAS}
 
 
 def rol_inicial(datos):
@@ -191,6 +195,7 @@ def exportar():
         "motivos_retiro": list(MotivoRetiro.objects.filter(activo=True).values_list("nombre", flat=True)),
         "caja": _caja_exportada(),
         "inventario": _inventario_exportado(),
+        "facturas": _facturas_exportado(),
         "denominaciones": [{"centavos": valor, "tipo": tipo} for valor, tipo in Denominacion.objects.filter(activa=True).values_list("valor", "tipo")],
         "cortes": [{"tipo": d.tipo, "nombre": d.nombre, "nivel": d.nivel, "activa": d.activa} for d in DefinicionCorte.objects.all()],
         "rezagos": exportar_reglas(),

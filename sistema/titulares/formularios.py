@@ -2,6 +2,8 @@ from django import forms
 
 from cobros.models import ConceptoCobro
 from configuracion.models import parametro, vocabulario
+from facturas import formularios as facturas
+from facturas import servicios as servicios_facturas
 from proyecto.dependencias import ConDependencias, depende
 
 from .contactos import FormularioContacto
@@ -28,7 +30,7 @@ class FormularioTitular(forms.ModelForm):
         self.fields["apellidos"].required = bool(parametro("apellidos_obligatorios"))
 
 
-class FormularioAlta(FormularioContacto):
+class FormularioAlta(ConDependencias, FormularioContacto):
     nombre = forms.CharField(label="Nombre", max_length=100)
     apellidos = forms.CharField(label="Apellidos", max_length=150)
     agrupacion = forms.ModelChoiceField(label="Grupo", queryset=Agrupacion.objects.none(), required=False)
@@ -39,10 +41,12 @@ class FormularioAlta(FormularioContacto):
     constancia_consentimiento = forms.BooleanField(label="Consentimiento", required=True)
     acepta_whatsapp = forms.BooleanField(label="Acepta recibir mensajes por WhatsApp", required=False)
 
-    def __init__(self, *args, voc=None, **kwargs):
+    def __init__(self, *args, voc=None, con_facturas=False, **kwargs):
         super().__init__(*args, exigir_obligatorios=True, **kwargs)
         voc = voc or vocabulario()
         self.voc = voc
+        self.campos_fiscales = {}
+        self.datos_fiscales = {}
         self.fields["agrupacion"].queryset = Agrupacion.objects.filter(activa=True)
         self.fields["conceptos"].queryset = ConceptoCobro.objects.filter(activo=True)
         self.fields["familia"].queryset = Familia.objects.filter(activa=True)
@@ -58,11 +62,15 @@ class FormularioAlta(FormularioContacto):
         orden += [c.clave for c in self.campos]
         orden += ["acepta_whatsapp", "conceptos", "notas", "constancia_consentimiento"]
         self.order_fields(orden)
+        if con_facturas:
+            facturas.agregar_al_alta(self, servicios_facturas.con_colegiaturas(), servicios_facturas.niveles())
 
     def clean(self):
         datos = super().clean()
         if datos.get("familia") and (datos.get("familia_nueva") or "").strip():
             raise forms.ValidationError(f"{self.voc['familia']}: elige una existente o escribe una nueva, no ambas.")
+        if self.campos_fiscales:
+            facturas.revisar_alta(self)
         return datos
 
     def datos_titular(self):

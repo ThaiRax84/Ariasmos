@@ -219,10 +219,17 @@ MATRIZ = {
     "mensajes:confirmar": ("enviar_whatsapp",),
     "mensajes:deshacer": ("enviar_whatsapp",),
     "mensajes:recordatorios": ("enviar_whatsapp",),
+    "facturas:pendientes": ("hacer_facturas",),
+    "facturas:sin_factura": ("hacer_facturas",),
+    "facturas:del_recibo": ("hacer_facturas",),
+    "facturas:perfil_familia": ("hacer_facturas",),
+    "facturas:perfil_titular": ("hacer_facturas",),
+    "facturas:abrir": ("hacer_facturas",),
+    "facturas:configurar": ("administrar_facturas",),
 }
 
-EXIGEN_INGRESOS = {"conciliacion:cola", "conciliacion:movimiento", "conciliacion:proponer", "conciliacion:importaciones", "conciliacion:importacion", "conciliacion:revisada", "conciliacion:liberar"}
-CARGA_DE_OTRO = {"conciliacion:columnas", "conciliacion:previa", "configuracion:padron_revisar"}
+EXIGEN_INGRESOS = {"facturas:sin_factura", "conciliacion:cola", "conciliacion:movimiento", "conciliacion:proponer", "conciliacion:importaciones", "conciliacion:importacion", "conciliacion:revisada", "conciliacion:liberar"}
+CARGA_DE_OTRO = {"facturas:abrir", "conciliacion:columnas", "conciliacion:previa", "configuracion:padron_revisar"}
 LOTE_DE_OTRO = {"configuracion:padron_lote", "configuracion:padron_matriculas", "configuracion:padron_fichas"}
 
 OBJETO_PROPIO = {"caja:confirmar": {"Supervisión"}, "solicitudes:codigo": {"Operación"}, "solicitudes:detalle": None, "caja:cerrar": {"Operación"}, "caja:reconteo": {"Operación"}, "cortes:detalle": {"Supervisión", "Dirección"}, "cortes:descargar": {"Supervisión", "Dirección"}}
@@ -390,6 +397,9 @@ def escenario(db):
         "tarifas:editar": {"pk": tarifa.pk},
         "rezagos:excepcion": {"pk": titular.pk},
         "rezagos:regla_editar": {"pk": regla_rezago.pk},
+        "facturas:del_recibo": {"pk": pago.recibo.pk},
+        "facturas:perfil_familia": {"pk": familia.pk},
+        "facturas:perfil_titular": {"pk": titular.pk},
     }
     return usuarios, argumentos
 

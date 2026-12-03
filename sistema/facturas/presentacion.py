@@ -1,0 +1,132 @@
+import re
+from datetime import date, datetime, timedelta
+
+from django.db.models import Count, Q, Sum
+from django.utils import timezone
+
+from cobros.models import Pago, Recibo
+from configuracion.models import hoy_negocio, zona_negocio
+from configuracion.moneda import formatear
+
+from . import catalogos, perfiles
+from .models import SolicitudFactura
+
+MES = re.compile(r"(\d{4})-(0[1-9]|1[0-2])")
+PAGOS_FACTURABLES = (Pago.EFECTIVO, Pago.BANCO)
+POR_PAGINA = 25
+
+
+def mes_de(texto):
+    if not texto:
+        return hoy_negocio().replace(day=1)
+    encontrado = MES.fullmatch(texto)
+    if encontrado is None or not 1900 <= int(encontrado.group(1)) <= 2999:
+        raise ValueError(texto)
+    return date(int(encontrado.group(1)), int(encontrado.group(2)), 1)
+
+
+def _limites(mes):
+    siguiente = (mes.replace(day=28) + timedelta(days=4)).replace(day=1)
+    zona = zona_negocio()
+    return datetime.combine(mes, datetime.min.time(), zona), datetime.combine(siguiente, datetime.min.time(), zona)
+
+
+def recibos_del_mes(mes):
+    inicio, fin = _limites(mes)
+    return Recibo.objects.filter(pago__fecha__gte=inicio, pago__fecha__lt=fin, pago__medio__in=PAGOS_FACTURABLES, pago__reversion__isnull=True)
+
+
+def sin_factura(mes):
+    return recibos_del_mes(mes).exclude(solicitud_factura__estado=SolicitudFactura.FACTURADA)
+
+
+def _tramos(facturados, pendientes, sin_pedir):
+    cantidades = (facturados, pendientes, sin_pedir)
+    total = sum(cantidades)
+    anchos = [facturados * 1000 // total, pendientes * 1000 // total] if total else [0, 0]
+    anchos.append(1000 - sum(anchos) if total else 0)
+    tramos, desde = [], 0
+    for clase, cantidad, ancho in zip(("facturado", "pendiente", "sin-factura"), cantidades, anchos):
+        if cantidad:
+            tramos.append({"clase": clase, "desde": desde, "ancho": ancho})
+            desde += ancho
+    return tramos
+
+
+def cifras_del_mes(mes):
+    facturada = Q(solicitud_factura__estado=SolicitudFactura.FACTURADA)
+    resumen = recibos_del_mes(mes).aggregate(
+        facturados=Count("pk", filter=facturada),
+        pendientes=Count("pk", filter=Q(solicitud_factura__estado=SolicitudFactura.PENDIENTE)),
+        pagos=Count("pk", filter=~facturada),
+        importe=Sum("pago__importe", filter=~facturada),
+    )
+    resumen["importe"] = resumen["importe"] or 0
+    resumen["sin_pedir"] = resumen["pagos"] - resumen["pendientes"]
+    resumen["tramos"] = _tramos(resumen["facturados"], resumen["pendientes"], resumen["sin_pedir"])
+    return resumen
+
+
+def importe_plano(centavos):
+    enteros, resto = divmod(centavos, 100)
+    return f"{enteros}.{resto:02d}"
+
+
+def concepto_del_recibo(recibo):
+    nombres = dict.fromkeys(str(aplicacion.cargo) for aplicacion in recibo.pago.aplicaciones.select_related("cargo__concepto"))
+    return "; ".join(nombres) or "Pago a cuenta"
+
+
+def filas_para_copiar(perfil, recibo, colegiaturas):
+    pago = recibo.pago
+    filas = [
+        ("RFC", perfil.rfc, perfil.rfc),
+        ("Nombre", perfil.nombre, perfil.nombre),
+        ("Código postal", perfil.codigo_postal, perfil.codigo_postal),
+        ("Régimen", f"{perfil.regimen} · {catalogos.nombre_de_regimen(perfil.regimen)}", perfil.regimen),
+        ("Uso", f"{perfil.uso} · {catalogos.nombre_de_uso(perfil.uso)}", perfil.uso),
+    ]
+    if perfil.correo:
+        filas.append(("Correo", perfil.correo, perfil.correo))
+    concepto = concepto_del_recibo(recibo)
+    filas += [("Concepto", concepto, concepto), ("Importe", formatear(pago.importe), importe_plano(pago.importe)), ("Forma de pago", pago.get_medio_display(), pago.get_medio_display())]
+    dato = perfiles.dato_escolar(pago.titular) if colegiaturas else None
+    if dato is not None and dato.curp:
+        filas.append(("CURP del alumno", dato.curp, dato.curp))
+    if dato is not None and dato.nivel is not None:
+        nivel = f"{dato.nivel.nombre} · {dato.nivel.rvoe}" if dato.nivel.rvoe else dato.nivel.nombre
+        filas.append(("Nivel y RVOE", nivel, nivel))
+    return filas
+
+
+def todo_en_lineas(filas):
+    return "\n".join(f"{etiqueta}: {copia}" for etiqueta, _, copia in filas)
+
+
+def folio_corto(folio):
+    return f"{folio[:4]}…{folio[-4:]}" if folio else ""
+
+
+def cuando(fecha):
+    dias = (hoy_negocio() - timezone.localtime(fecha, zona_negocio()).date()).days
+    if dias <= 0:
+        return "hoy"
+    return "ayer" if dias == 1 else f"hace {dias} días"
+
+
+def estado_de(solicitud, faltas):
+    if solicitud.estado == SolicitudFactura.FACTURADA:
+        return "facturada"
+    if perfiles.revertido(solicitud.recibo):
+        return "cancelada"
+    return "faltan" if faltas else "pendiente"
+
+
+def fila_de(solicitud, colegiaturas):
+    recibo = solicitud.recibo
+    perfil = solicitud.perfil
+    faltas = perfiles.faltantes(perfil, recibo, colegiaturas)
+    estado = estado_de(solicitud, faltas)
+    detalle = {"facturada": f"Folio {folio_corto(solicitud.folio_fiscal)}", "faltan": str(faltas[0]) if faltas else "", "cancelada": "Recibo cancelado"}.get(estado, "")
+    dueno = perfil.familia.nombre if perfil.familia_id else perfil.titular.nombre_completo
+    return {"solicitud": solicitud, "dueno": dueno, "recibo": recibo, "cuando": cuando(recibo.pago.fecha), "importe": recibo.pago.importe, "estado": estado, "detalle": detalle}

@@ -1,0 +1,4 @@
+{% if estado %}<div class="factura-del-recibo">
+  <a class="boton secundario" href="{% url 'facturas:del_recibo' recibo.pk %}">{% include "comun/_icono.html" with nombre="factura" %}<span>Factura</span></a>
+  <span class="estado {% if estado == 'facturada' %}facturada{% elif estado == 'pendiente' %}pendiente{% else %}calma{% endif %}">{% if estado == "facturada" %}Facturada{% elif estado == "pendiente" %}Pendiente{% else %}Sin pedir{% endif %}</span>
+</div>{% endif %}

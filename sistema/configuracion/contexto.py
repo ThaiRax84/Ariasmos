@@ -2,7 +2,7 @@ from django.urls import reverse
 
 from proyecto.version import actual as version_actual
 
-from .models import inventario_activo, vocabulario
+from .models import inventario_activo, parametro, vocabulario
 
 MAXIMO_VISIBLES = 7
 PERMISOS_INVENTARIO = ("vender_articulos", "registrar_movimientos_inventario", "subir_conteo_inventario", "devolver_articulos", "revisar_inventario", "administrar_articulos")
@@ -43,6 +43,7 @@ def _demas(permisos, voc):
         ("Reglas de rezago", "rezagos:reglas", "configurar_rezagos" in permisos, ("/rezagos/reglas/",), ()),
         ("Topes del banco", "conciliacion:topes", "configurar_topes_banco" in permisos and not _ve_cola_del_banco(permisos), ("/banco/topes/",), ()),
         ("Transferencias", "transferencias:lista", "registrar_transferencias" in permisos, ("/transferencias/",), ()),
+        ("Facturas", "facturas:pendientes", "hacer_facturas" in permisos and bool(parametro("facturas_activas")), ("/facturas/",), ()),
         ("Configuración", "configuracion:indice", "administrar_configuracion" in permisos, ("/configuracion/", "/actualizaciones/"), ()),
         ("Mensajes", "mensajes:panel", "administrar_mensajes" in permisos, ("/mensajes/",), ()),
         ("Respaldos", "respaldos:panel", "administrar_respaldos" in permisos, ("/respaldos/",), ()),

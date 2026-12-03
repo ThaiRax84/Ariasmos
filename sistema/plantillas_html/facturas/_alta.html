@@ -1,0 +1,21 @@
+{% load facturas %}<section class="panel factura-alta" aria-label="Factura">
+  {% include "facturas/_campo.html" with campo=formulario.requiere_factura %}
+  <div data-depende-de="requiere_factura" data-mostrar-si="si">
+    <div class="linea-titulo"><span class="insignia ocre chica" aria-hidden="true">{% include "comun/_icono.html" with nombre="factura" %}</span><h3>Datos fiscales de la {{ voc.familia_min }}</h3></div>
+    {% if formulario.perfil_existente %}
+    <p class="ayuda">Esta {{ voc.familia_min }} ya tiene datos fiscales ({{ formulario.perfil_existente.rfc }}). <a href="{% url 'facturas:perfil_familia' formulario.perfil_existente.familia_id %}">Editar datos</a></p>
+    {% else %}
+    <p class="ayuda">No hace falta la constancia. Si eliges una {{ voc.familia_min }} que ya tiene datos fiscales, se usan esos.</p>
+    <div class="rejilla-fiscal">
+      {% for campo in formulario|del_bloque_fiscal %}{% if not campo.field.escolar and campo.name != "revisado" %}{% include "facturas/_campo.html" %}{% endif %}{% endfor %}
+    </div>
+    {% endif %}
+    {% if formulario.colegiaturas %}
+    <h3>Para deducir colegiaturas</h3>
+    <div class="rejilla-fiscal">
+      {% for campo in formulario|del_bloque_fiscal %}{% if campo.field.escolar %}{% include "facturas/_campo.html" %}{% endif %}{% endfor %}
+    </div>
+    {% endif %}
+    {% if formulario|pide_revisar %}{% include "facturas/_campo.html" with campo=formulario.revisado %}{% endif %}
+  </div>
+</section>
