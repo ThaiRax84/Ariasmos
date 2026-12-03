@@ -6,6 +6,7 @@ from configuracion.models import parametro
 from .models import Denominacion, MovimientoPiezas
 
 MAXIMO_PIEZAS = 100000
+SIN_BILLETES = "Se pidió sin billetes. Hay que volver a pedirla con los billetes."
 
 
 class ErrorPiezas(ValueError):
@@ -67,6 +68,20 @@ def exigir_total(piezas, importe, mensaje):
     if total(limpio) != importe:
         raise ErrorPiezas(mensaje)
     return limpio
+
+
+def exigir_al_aprobar(importe, piezas, cobro=False):
+    if not activo():
+        return
+    try:
+        if cobro:
+            if not isinstance(piezas, dict):
+                raise ErrorPiezas(SIN_BILLETES)
+            validar_cobro(importe, piezas.get("recibidas"), piezas.get("cambio"))
+        else:
+            exigir_total(piezas, importe, SIN_BILLETES)
+    except ErrorPiezas:
+        raise ErrorPiezas(SIN_BILLETES)
 
 
 def validar_cobro(importe, recibidas, cambio):

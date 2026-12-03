@@ -1,5 +1,6 @@
 from configuracion.models import vocabulario
 
+from . import piezas as control_piezas
 from .models import RetiroCaja, Turno
 from .servicios import ErrorCaja, neto_de, recibe_movimientos, turno_abierto
 
@@ -59,6 +60,10 @@ class RetiroSobreTope(AccionCaja):
     def aplicar(self, titular, datos, contexto):
         from . import retiros
 
+        try:
+            control_piezas.exigir_al_aprobar(_entero(datos.get("importe"), "El importe"), datos.get("piezas"))
+        except control_piezas.ErrorPiezas as error:
+            raise ErrorAccion(str(error))
         importe, motivo, piezas = self.validar(titular, datos)
         turno = Turno.objects.select_related("caja").filter(pk=datos.get("turno"), usuario=contexto.solicitante, estado=Turno.ABIERTO).first()
         if turno is None or not recibe_movimientos(turno):
@@ -107,7 +112,8 @@ class RevertirRetiro(AccionCaja):
         if turno is None:
             raise ErrorAccion(f"Para regresar el efectivo, {contexto.solicitante} necesita un turno de caja abierto.")
         try:
+            control_piezas.exigir_al_aprobar(retiro.importe, datos.get("piezas"))
             contexto.resultado = retiros.revertir(retiro, motivo, contexto.ejecutor, turno, contexto.autorizador, contexto.solicitud, contexto.request, datos.get("piezas"))
-        except ErrorCaja as error:
+        except (ErrorCaja, control_piezas.ErrorPiezas) as error:
             raise ErrorAccion(str(error))
         return {"retiro": retiro.pk, "folio": str(retiro), "importe": retiro.importe}
