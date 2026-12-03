@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from django.urls import reverse
 
 from banco import conciliacion
 from banco.models import MovimientoBancario, ReglaPagador
@@ -13,6 +14,7 @@ from solicitudes.models import Solicitud
 from transferencias import agenda, cep, presentacion, servicios
 from transferencias.models import Comprobante
 
+from .conftest import cliente
 from .libro_ayudas import preparar_conceptos, titular_activo
 from .test_fase_9b import _cargo_manual, activo, deuda, fijar, limite
 from .test_transferencias import CLAVE, abono, datos, escuela  # noqa: F401
@@ -99,3 +101,12 @@ def test_la_plantilla_exportada_conserva_el_limite_y_una_sin_credito_no_lo_borra
     sin_clave["credito"] = {"da_credito": True}
     plantillas.cargar_datos(sin_clave, "prueba")
     assert LimiteAdeudo.actual().importe_maximo == 150000 and rezagos.credito_actual()["limite_dias"] == 30
+
+
+def test_sin_credito_el_boton_de_cargo_manual_no_se_muestra(personas):
+    preparar_conceptos()
+    ana = activo(personas, "Ana")
+    ruta = reverse("titulares:detalle", args=[ana.pk])
+    assert "Cargo manual" in cliente(personas["op"]).get(ruta).content.decode()
+    fijar("se_da_credito", 0)
+    assert "Cargo manual" not in cliente(personas["op"]).get(ruta).content.decode()

@@ -105,6 +105,7 @@ def detalle(request, pk):
         "estado": estado_cuenta([titular]),
         "contacto_familia": contactos.principal(titular) if titular.familia_id else None,
         "editables": {c.pk: contactos.editables(c) for c, _ in lista_contactos},
+        "da_credito": bool(parametro("se_da_credito")),
     }
     return render(request, "titulares/detalle.html", contexto)
 
