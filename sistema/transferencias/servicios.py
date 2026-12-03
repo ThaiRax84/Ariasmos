@@ -29,7 +29,7 @@ ESTADO_DE = {
 FALLO_AL_COMPROBAR = "No se pudo comprobar por un fallo del sistema."
 DESCARTADO = 'Ese movimiento se marcó como "no es cobro" en Conciliación.'
 SIN_CUENTA = "Primero registra la CLABE de tu cuenta en Datos de pago."
-CUENTA_INCIERTA = "El pago está comprobado, pero no se pudo saber con certeza a qué cuenta del negocio llegó. Revísalo en Conciliación."
+CUENTA_INCIERTA = "El pago está comprobado, pero no se pudo saber con certeza a qué cuenta del negocio llegó. Revísalo en Cobrar · Transferencias."
 
 
 def reintentos_validos(texto):

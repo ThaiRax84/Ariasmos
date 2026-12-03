@@ -11,7 +11,7 @@ from nucleo import matricula as generador
 from titulares.models import Titular
 
 from . import lectura
-from .models import Importacion, MovimientoBancario
+from .models import CuentaBancaria, Importacion, MovimientoBancario
 
 MAXIMO_VENTANA = 7
 MINIMO_CASI_IGUAL = 6
@@ -137,17 +137,8 @@ class Grupo:
     def todos(self):
         return [self.raiz, *self.miembros]
 
-    @property
-    def con_comprobante(self):
-        return any(via[0] for via in self.vias)
-
     def a_menos_de(self, fecha, dias):
         return any(abs((m.fecha - fecha).days) <= dias for m in self.datos)
-
-    # Entre dos renglones de estado de cuenta de la misma vía, sin comprobante de por medio, son otra transferencia si la fecha difiere.
-    def cerca_de(self, via, fecha, dias):
-        estrecha = via is not None and not via[0] and not self.con_comprobante
-        return any(abs((m.fecha - fecha).days) <= (0 if estrecha and m.via == via else dias) for m in self.datos)
 
     def claves_de_identidad(self):
         return set().union(*(_claves_de_titular(t) for t in self.identidades))
@@ -286,6 +277,11 @@ def _datos_de(movimiento):
     return {"fecha": movimiento.fecha, "importe": movimiento.importe, "sentido": movimiento.sentido, "rastreo": movimiento.rastreo}
 
 
+def _cuentas_con_la_clabe(cuenta_id):
+    clabe = CuentaBancaria.objects.filter(pk=cuenta_id).values_list("clabe", flat=True).first()
+    return list(CuentaBancaria.objects.filter(clabe=clabe).values_list("pk", flat=True)) if clabe else [cuenta_id]
+
+
 def cargar(cuenta_id, filas):
     filas = [_fila(f) for f in filas]
     claves = {(f.sentido, f.importe) for f in filas}
@@ -294,7 +290,7 @@ def cargar(cuenta_id, filas):
     importes = [f.importe for f in filas]
     por_fecha = Q(fecha__range=(min(cerca), max(cerca)))
     por_rastreo = ~Q(rastreo="") & Q(importe__range=(min(importes), max(importes)))
-    vistos = MovimientoBancario.objects.filter(cuenta_id=cuenta_id).filter(por_fecha | por_rastreo).values_list("pk", "mismo_que_id", "sentido", "importe", "fecha", "rastreo", "importacion_id")
+    vistos = MovimientoBancario.objects.filter(cuenta_id__in=_cuentas_con_la_clabe(cuenta_id)).filter(por_fecha | por_rastreo).values_list("pk", "mismo_que_id", "sentido", "importe", "fecha", "rastreo", "importacion_id")
     ids, de_otro_importe = set(), defaultdict(list)
     for pk, raiz, sentido, importe, fecha, rastreo, importacion_id in vistos:
         rastreo = _rastreo(rastreo)
@@ -326,10 +322,11 @@ def _ligan_por_texto(candidatos, fila, via, titular, filas_iguales):
 def buscar_el_mismo(candidatos, datos, via, importacion_id=None, titular=None, filas_iguales=1):
     """Devuelve (grupo al que se liga, es dudoso, raíz más antigua con la que se parece)."""
     fila = _fila(datos)
-    con_rastreo = {g for g in candidatos.con_rastreo(fila) if via not in g.vias} if fila.rastreo else set()
+    iguales = candidatos.con_rastreo(fila) if fila.rastreo else _VACIO
+    con_rastreo = {g for g in iguales if via not in g.vias}
     en_plazo = {g for g in con_rastreo if g.a_menos_de(fila.fecha, MAXIMO_VENTANA)}
     ligan = en_plazo or _ligan_por_texto(candidatos, fila, via, titular, filas_iguales)
-    posibles = ligan | (con_rastreo - en_plazo)
+    posibles = ligan | (con_rastreo - en_plazo) | (iguales - con_rastreo)
     if len(posibles) == 1 and ligan:
         return next(iter(ligan)), False, None
     if posibles:
@@ -344,24 +341,17 @@ def parecido_sin_titular(movimiento, via, candidatos=None):
     return iguales[0].raiz if len(iguales) == 1 else None
 
 
-def _se_parece(grupo, movimiento, titular, dias, via):
+def _se_parece(grupo, movimiento, titular, dias):
     if grupo.raiz.pk in (movimiento.pk, movimiento.mismo_que_id) or movimiento.importacion_id in grupo.importaciones:
         return False
-    if not grupo.cerca_de(via, movimiento.fecha, dias) or grupo.comparar(_rastreo(movimiento.rastreo)) == DISTINTO:
+    if not grupo.a_menos_de(movimiento.fecha, dias) or grupo.comparar(_rastreo(movimiento.rastreo)) == DISTINTO:
         return False
     return grupo.de_la_familia(titular) or grupo.misma_cuenta(_digitos(movimiento.cuenta_pagador))
 
 
-def _via_del_movimiento(movimiento):
-    if movimiento.importacion_id is None:
-        return None
-    return via_de(movimiento.importacion.origen, movimiento.importacion.adaptador)
-
-
-def parecido(movimiento, titular, candidatos=None, via=None):
+def parecido(movimiento, titular, candidatos=None):
     candidatos = candidatos or de_movimiento(movimiento)
-    via = via or _via_del_movimiento(movimiento)
     claves = _claves_de_titular(titular) | _claves_de_cuenta(_digitos(movimiento.cuenta_pagador))
     cercanos = candidatos.de_las_claves(movimiento.sentido, movimiento.importe, movimiento.fecha, claves)
-    parecidos = [g for g in cercanos if _se_parece(g, movimiento, titular, candidatos.dias, via)]
+    parecidos = [g for g in cercanos if _se_parece(g, movimiento, titular, candidatos.dias)]
     return min(parecidos, key=lambda g: g.raiz.pk).raiz if parecidos else None
