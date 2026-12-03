@@ -42,3 +42,21 @@ Pruebas de ataque escritas contra `contrato-18b-transferencias.md` (sección 6, 
 `cep.consultar` siempre se sustituye (`cep_falso`) y `threading.Timer` también: ninguna prueba sale a Internet ni espera.
 
     python -m pytest -q selladas/transferencias
+
+## Fase 18b, vuelta 3 (una transferencia, un solo registro)
+
+Pruebas de ataque escritas contra la sección 12 del contrato antes de construir, en `transferencias_vias/test_vias.py`, una (o un grupo parametrizado) por caso:
+
+- V1 y V2: comprobante → PDF → CSV y PDF → comprobante → CSV, con el CSV de texto igual (se liga al grupo) y distinto (queda por identificar con `parecido_a` = raíz): un solo pago.
+- V3: CSV → PDF → comprobante tardío; si queda retenido se libera: un solo pago y el comprobante ligado al grupo.
+- V4: `liberar` un retenido cuyo gemelo ya se aplicó, en los dos sentidos: no paga otra vez.
+- V5: comprobante del día D y CSV de D+1, D+3 (se detiene) y D+4 (se aplica); ventana de fábrica 3 y leída de `dias_tolerancia_transferencia`.
+- V6: pendiente sugerido (retenido) o propuesto a un hermano y comprobante del otro: nada se aplica solo, ni al liberar.
+- V7: familias distintas, mismo importe y día: los dos se aplican.
+- V8: dos transferencias de la misma familia con rastreos distintos: las dos se aplican; las filas del CSV sin rastreo quedan para revisar.
+- V9: ligar a mano contra un movimiento «no es cobro» se rechaza; contra un grupo confirmado por el PDF se permite.
+- V10: mismo rastreo con otro importe, en los dos sentidos: posible duplicado sin pago.
+
+`cep.consultar` y los temporizadores se sustituyen; las ayudas están en `transferencias_vias/ayudas.py`.
+
+    python -m pytest -q selladas/transferencias_vias -p no:randomly
