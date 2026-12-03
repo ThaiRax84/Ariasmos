@@ -74,6 +74,10 @@ def test_cada_paso_del_asistente_aguanta_el_mismo_post_dos_veces(db, tmp_path):
     _enviar_dos_veces(c, "reglas", {"omitir": "1"})
     _enviar_dos_veces(c, "cortes", {"carpeta_entrega": str(tmp_path), "guardada": "on"})
     assert Destino.objects.count() == 1 and ReglaDestino.objects.count() == len(TIPOS)
+    otra = tmp_path / "otra"
+    otra.mkdir()
+    _enviar_dos_veces(c, "cortes", {"carpeta_entrega": str(otra), "guardada": "on"})
+    assert Destino.objects.get().ruta == str(otra) and ReglaDestino.objects.count() == len(TIPOS)
     _enviar_dos_veces(c, "usuario", {"usuario": "jefa", "nombre": "Jefa", "contrasena1": CONTRASENA, "contrasena2": CONTRASENA})
     codigo = {"codigo": totp.codigo(secreto_del_asistente(), totp.paso_actual())}
     assert c.post(reverse("asistente:codigo"), codigo).url == reverse("primeros_pasos")

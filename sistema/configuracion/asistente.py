@@ -741,7 +741,12 @@ def reglas(request):
 
 
 def _guardar_destino(request, datos):
-    destino, _ = Destino.objects.get_or_create(nombre="Carpeta de cortes", ruta=datos["carpeta_entrega"])
+    destino = Destino.objects.filter(nombre="Carpeta de cortes").order_by("pk").first()
+    if destino is None:
+        destino = Destino.objects.create(nombre="Carpeta de cortes", ruta=datos["carpeta_entrega"])
+    elif destino.ruta != datos["carpeta_entrega"]:
+        destino.ruta = datos["carpeta_entrega"]
+        destino.save(update_fields=["ruta", "actualizado"])
     for tipo, _ in TIPOS_CORTE:
         ReglaDestino.objects.update_or_create(destino=destino, tipo=tipo, defaults={"entregar": True, "nivel": datos[f"nivel_{tipo}"]})
     registrar("destino_guardado", objeto=destino, datos={"origen": "asistente", "niveles": {t: datos[f"nivel_{t}"] for t, _ in TIPOS_CORTE}}, request=request)
