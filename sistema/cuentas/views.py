@@ -17,12 +17,13 @@ from auditoria.servicios import diferencias, registrar
 from nucleo import totp
 
 from . import conectar as conectar_mod
-from . import qr, secretos, servicios
+from . import qr, recordados, secretos, servicios
 from .decoradores import requiere_permiso, requiere_sesion
 from .formularios import (
     FormularioActivacion,
     FormularioAprobarDispositivo,
     FormularioCambioPropio,
+    FormularioCodigoDeEntrada,
     FormularioCodigo,
     FormularioConfirmar,
     FormularioDelegacion,
@@ -45,13 +46,14 @@ def _destino_seguro(request, valor, defecto="inicio"):
     return defecto
 
 
-def _completar_inicio(request, usuario):
+def _completar_inicio(request, usuario, con_reingreso=True):
     siguiente = request.session.get("siguiente_tras_entrar")
     servicios.reiniciar_intentos(usuario)
     login(request, usuario, backend="django.contrib.auth.backends.ModelBackend")
     request.session["ultima_actividad"] = timezone.now().timestamp()
     servicios.ligar_sesion(request)
-    servicios.marcar_reingreso(request)
+    if con_reingreso:
+        servicios.marcar_reingreso(request)
     registrar("inicio_sesion", usuario=usuario, objeto=usuario, datos={"dispositivo": request.dispositivo.pk if request.dispositivo else None}, request=request)
     if servicios.tiene_avisos(usuario):
         messages.warning(request, "Hay avisos sobre tu código de autorización. Revísalos.")
@@ -82,6 +84,9 @@ def entrar(request):
                 servicios.registrar_fallo(usuario, request)
             elif not usuario.activo:
                 registrar("inicio_sesion_fallido", objeto=usuario, datos={"motivo": "inactivo"}, request=request)
+            elif (recuerdo := recordados.vigente(request, usuario)) is not None:
+                recordados.usar(recuerdo, request)
+                return _completar_inicio(request, usuario, con_reingreso=False)
             elif usuario.totp_confirmado:
                 request.session["pendiente_codigo"] = usuario.pk
                 request.session["pendiente_codigo_en"] = timezone.now().timestamp()
@@ -99,7 +104,7 @@ def entrar_codigo(request):
         request.session.pop("pendiente_codigo", None)
         return redirect("entrar")
     usuario = get_object_or_404(Usuario, pk=pendiente, activo=True)
-    formulario = FormularioCodigo(request.POST if request.method == "POST" else None)
+    formulario = FormularioCodigoDeEntrada(request.POST if request.method == "POST" else None, dias=recordados.dias_vigentes())
     if request.method == "POST":
         if servicios.limite_intentos_superado(request):
             messages.error(request, "Demasiados intentos desde este equipo. Espera unos minutos.")
@@ -113,7 +118,10 @@ def entrar_codigo(request):
             usado, motivo = servicios.consumir_codigo(usuario, formulario.cleaned_data["codigo"], CodigoUsado.INICIO_SESION)
             if usado is not None:
                 request.session.pop("pendiente_codigo", None)
-                return _completar_inicio(request, usuario)
+                respuesta = _completar_inicio(request, usuario)
+                if formulario.cleaned_data.get("recordar"):
+                    recordados.recordar(request, respuesta, usuario)
+                return respuesta
             servicios.registrar_fallo(usuario, request, motivo=f"codigo_{motivo}")
             messages.error(request, "El código no es válido o ya se usó.")
     return render(request, "cuentas/entrar_codigo.html", {"formulario": formulario})
@@ -161,6 +169,7 @@ def activar(request):
                     if quemado == 1:
                         usuario.set_password(datos["contrasena1"])
                         usuario.save(update_fields=["password"])
+                        recordados.olvidar(usuario=usuario)
                         servicios.invalidar_activaciones(usuario)
                         registrar("cuenta_activada", usuario=usuario, objeto=usuario, datos={"codigo": activacion.pk, "generado_por": activacion.creado_por_id}, request=request)
                 if quemado == 1:
@@ -217,6 +226,7 @@ def alta_totp(request):
             secretos.guardar(usuario, secreto)
             usuario.totp_confirmado = True
             usuario.save(update_fields=["totp_cifrado", "totp_confirmado"])
+            recordados.olvidar(usuario=usuario)
             request.session.pop("totp_propuesto", None)
             registrar("totp_alta", usuario=usuario, objeto=usuario, request=request)
             messages.success(request, "Autenticador activado.")
@@ -234,13 +244,14 @@ def cambiar_contrasena(request):
     if request.method == "POST" and formulario.is_valid():
         request.user.set_password(formulario.cleaned_data["contrasena1"])
         request.user.save(update_fields=["password"])
+        recordados.olvidar(usuario=request.user)
         login(request, request.user, backend="django.contrib.auth.backends.ModelBackend")
         request.session["ultima_actividad"] = timezone.now().timestamp()
         servicios.ligar_sesion(request)
         registrar("contrasena_cambiada", usuario=request.user, objeto=request.user, request=request)
         messages.success(request, "Contraseña actualizada.")
         return redirect("inicio")
-    return render(request, "comun/formulario.html", {"formulario": formulario, "titulo": "Cambiar mi contraseña", "boton": "Guardar"})
+    return render(request, "cuentas/contrasena.html", {"formulario": formulario, "titulo": "Cambiar mi contraseña", "boton": "Guardar", "recordados": request.user.equipos_recordados.exists()})
 
 
 @requiere_sesion
@@ -357,6 +368,8 @@ def usuario_editar(request, pk):
                 cambiado.totp_cifrado = ""
                 cambiado.totp_confirmado = False
             cambiado.save()
+            if datos.get("reiniciar_totp") or not cambiado.activo:
+                recordados.olvidar(usuario=cambiado)
             if not servicios.quedan_administradores():
                 transaction.set_rollback(True)
                 messages.error(request, "El cambio dejaría el sistema sin nadie que administre usuarios y roles.")
@@ -548,3 +561,21 @@ def conectar_archivo(request):
     respuesta["Content-Disposition"] = f'attachment; filename="{conectar_mod.NOMBRE_ARCHIVO}"'
     respuesta["X-Content-Type-Options"] = "nosniff"
     return respuesta
+
+
+@requiere_permiso("administrar_usuarios", reingreso=True)
+@require_POST
+def olvidar_equipos(request):
+    olvidados = recordados.olvidar()
+    registrar("equipos_olvidados", usuario=request.user, datos={"cantidad": olvidados}, request=request)
+    messages.success(request, "Se pedirá el código del autenticador en todos los equipos.")
+    return redirect("configuracion:parametros")
+
+
+@requiere_sesion
+@require_POST
+def olvidar_mis_equipos(request):
+    olvidados = recordados.olvidar(usuario=request.user)
+    registrar("equipos_propios_olvidados", usuario=request.user, datos={"cantidad": olvidados}, request=request)
+    messages.success(request, "Se te pedirá el código del autenticador en todos tus equipos.")
+    return redirect("contrasena")

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block contenido %}
+<div class="encabezado">
+  <div class="encabezado-texto">
+    <span class="antetitulo">Configuración</span>
+    <h1>Parámetros</h1>
+    <p class="subtitulo">Ajustes finos del programa. Los valores de fábrica sirven para la mayoría de los negocios; cambia solo lo que necesites.</p>
+  </div>
+</div>
+<form method="post" class="formulario" novalidate>
+  {% csrf_token %}
+  {% include "comun/_campos.html" %}
+  <div class="acciones">
+    <button class="boton" type="submit">Guardar</button>
+    <a class="boton secundario" href="{% url 'configuracion:indice' %}">Cancelar</a>
+  </div>
+</form>
+{% if puede_olvidar %}
+<form method="post" action="{% url 'olvidar_equipos' %}" class="formulario angosto">
+  {% csrf_token %}
+  <h2>Seguridad</h2>
+  <div class="acciones"><button class="boton secundario" type="submit">Olvidar todos los equipos</button></div>
+</form>
+{% endif %}
+{% endblock %}

@@ -16,7 +16,7 @@ from configuracion.models import parametro
 from nucleo import totp
 from proyecto.red import ip_cliente
 
-from . import secretos
+from . import recordados, secretos
 from .models import CodigoActivacion, CodigoUsado, Delegacion, Dispositivo, Usuario
 from .permisos import INDISPENSABLES
 
@@ -93,6 +93,7 @@ def revocar_dispositivo(dispositivo, usuario, request=None):
     dispositivo.revocado_por = usuario
     dispositivo.revocado_en = timezone.now()
     dispositivo.save()
+    recordados.olvidar(dispositivo=dispositivo)
     registrar("dispositivo_revocado", usuario=usuario, objeto=dispositivo, datos={"nombre": dispositivo.nombre}, request=request)
 
 
@@ -283,6 +284,7 @@ def cerrar_sesiones(usuario):
 def restablecer_acceso(usuario, actor, request=None):
     usuario.set_unusable_password()
     usuario.save(update_fields=["password"])
+    recordados.olvidar(usuario=usuario)
     cerradas = cerrar_sesiones(usuario)
     registrar("acceso_restablecido", usuario=actor, objeto=usuario, datos={"para": usuario.usuario, "sesiones_cerradas": cerradas}, request=request)
     return generar_activacion(usuario, actor, request)

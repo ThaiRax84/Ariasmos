@@ -29,7 +29,7 @@ PUBLICAS = {
     "asistente:vista_marca", "asistente:logo", "asistente:credito", "asistente:pago", "asistente:caja", "asistente:reglas", "asistente:cortes", "asistente:usuario", "asistente:codigo", "asistente:licencia",
 }
 
-SOLO_SESION = {"ir", "pulso", "ultimo", "rezagos:lista", "inicio", "primeros_pasos", "marca_vista_css", "marca_css", "marca_logo", "salir", "confirmar", "totp", "contrasena", "autorizaciones", "revisar_autorizacion", "aviso_enterado", "actualizaciones:descargar"}
+SOLO_SESION = {"ir", "pulso", "ultimo", "rezagos:lista", "inicio", "primeros_pasos", "marca_vista_css", "marca_css", "marca_logo", "salir", "confirmar", "totp", "contrasena", "autorizaciones", "revisar_autorizacion", "aviso_enterado", "actualizaciones:descargar", "olvidar_mis_equipos"}
 
 MATRIZ = {
     "titulares:lista": ("ver_titulares",),
@@ -58,6 +58,7 @@ MATRIZ = {
     "rol_nuevo": ("administrar_roles",),
     "rol_editar": ("administrar_roles",),
     "dispositivos": ("aprobar_dispositivos",),
+    "olvidar_equipos": ("administrar_usuarios",),
     "conectar": ("aprobar_dispositivos",),
     "conectar_archivo": ("aprobar_dispositivos",),
     "dispositivos_descartar": ("aprobar_dispositivos",),
@@ -434,7 +435,7 @@ def test_matriz_url_por_rol(escenario, nombre):
             assert respuesta.status_code == 403, (nombre, nombre_rol, respuesta.status_code)
 
 
-@pytest.mark.parametrize("nombre", sorted(SOLO_SESION - {"revisar_autorizacion", "aviso_enterado", "salir"}))
+@pytest.mark.parametrize("nombre", sorted(SOLO_SESION - {"revisar_autorizacion", "aviso_enterado", "salir", "olvidar_mis_equipos"}))
 def test_rutas_de_sesion_piden_sesion(escenario, nombre):
     usuarios, _ = escenario
     respuesta = cliente().get(reverse(nombre))

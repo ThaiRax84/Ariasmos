@@ -130,6 +130,18 @@ class Dispositivo(models.Model):
         return self.estado == self.APROBADO
 
 
+class EquipoRecordado(models.Model):
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name="equipos_recordados")
+    dispositivo = models.ForeignKey(Dispositivo, on_delete=models.CASCADE, related_name="recuerdos")
+    huella = models.CharField(max_length=64, unique=True)
+    creado = models.DateTimeField(default=timezone.now)
+    vence = models.DateTimeField()
+    ultimo_uso = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["usuario", "dispositivo"], name="equipo_recordado_unico")]
+
+
 class ConsultaDelegaciones(models.QuerySet):
     def vigentes(self, ahora=None):
         ahora = ahora or timezone.now()

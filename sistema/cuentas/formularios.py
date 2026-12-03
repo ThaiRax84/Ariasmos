@@ -18,6 +18,13 @@ class FormularioCodigo(forms.Form):
     codigo = CampoDigitos(label="Código de 6 dígitos", max_length=10, maximo_tecleo=6, widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "autofocus": True}))
 
 
+class FormularioCodigoDeEntrada(FormularioCodigo):
+    def __init__(self, *args, dias=0, **kwargs):
+        super().__init__(*args, **kwargs)
+        if dias:
+            self.fields["recordar"] = forms.BooleanField(required=False, label=f"No pedirlo en este equipo por {dias} días")
+
+
 class FormularioConfirmar(forms.Form):
     contrasena = CampoContrasena(label="Tu contraseña", enfocar=True)
 

@@ -155,7 +155,7 @@ def parametros(request):
             registrar("parametros_cambiados", usuario=request.user, datos={"cambios": diferencias(antes, {clave: parametro(clave) for clave in PARAMETROS})}, request=request)
         messages.success(request, "Parámetros guardados.")
         return redirect("configuracion:indice")
-    return render(request, "comun/formulario.html", {"formulario": formulario, "titulo": "Parámetros", "subtitulo": "Ajustes finos del programa. Los valores de fábrica sirven para la mayoría de los negocios; cambia solo lo que necesites.", "antetitulo": "Configuración", "boton": "Guardar", "volver": "configuracion:indice"})
+    return render(request, "configuracion/parametros.html", {"formulario": formulario, "puede_olvidar": request.user.tiene_permiso("administrar_usuarios")})
 
 
 @requiere_permiso(PERMISO, reingreso=True)

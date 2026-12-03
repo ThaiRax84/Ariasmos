@@ -26,6 +26,7 @@ PARAMETROS = {
     "minutos_bloqueo_maximo": (1440, "Minutos máximos de bloqueo"),
     "minutos_validez_reingreso": (5, "Minutos que vale el reingreso de contraseña para acciones delicadas"),
     "ventana_codigo_pasos": (1, "Periodos de 30 segundos de tolerancia para los códigos del autenticador"),
+    "autenticador_recordar_dias": (30, "Días que un equipo aprobado recuerda el código del autenticador (0, 7, 30 o 90; 0 para pedirlo siempre)"),
     "dias_maximos_delegacion": (30, "Días máximos de una delegación temporal"),
     "intentos_por_equipo_cada_5_minutos": (30, "Intentos de inicio de sesión permitidos por equipo cada 5 minutos"),
     "intentos_codigo_por_solicitud": (5, "Códigos erróneos permitidos por solicitud antes de exigir la bandeja"),
@@ -97,6 +98,7 @@ PARAMETROS = {
 }
 
 ESPECIALES = (
+    "autenticador_recordar_dias",
     "calendario_corte",
     "recargos_tras_alta",
     "control_denominaciones",

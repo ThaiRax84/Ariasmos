@@ -8,6 +8,7 @@ from caja.models import Caja, Denominacion
 from cobros.formularios import MAXIMO_ABSURDO, CampoImporte, CampoImportePositivo, CampoPorcentaje, valor_de_recargo
 from cobros.libro import ErrorLibro, validar_orden
 from cobros.models import ConceptoCobro, ReglaRecargo
+from cuentas import recordados
 from cuentas.formularios import ContrasenaNueva
 from licencias.formularios import FormularioCodigoDeActivacion
 from nucleo.dinero import ErrorImporte, a_centavos
@@ -140,14 +141,20 @@ ETIQUETAS_ORDEN = {
 }
 
 
+OPCIONES_RECORDAR = [(dias, f"Cada {dias} días" if dias else "Siempre") for dias in recordados.OPCIONES]
+
+
 class FormularioParametros(forms.Form):
     def __init__(self, *args, valores=None, **kwargs):
         super().__init__(*args, **kwargs)
         for clave, (defecto, _) in PARAMETROS.items():
+            inicial = (valores or {}).get(clave, defecto)
+            if clave == "autenticador_recordar_dias":
+                self.fields[clave] = forms.TypedChoiceField(label="Pedir el código del autenticador", choices=OPCIONES_RECORDAR, coerce=int, initial=inicial)
+                continue
             if clave in ESPECIALES:
                 continue
             descripcion = descripcion_parametro(clave)
-            inicial = (valores or {}).get(clave, defecto)
             if isinstance(defecto, str):
                 self.fields[clave] = forms.CharField(label=descripcion, max_length=200, initial=inicial)
             else:

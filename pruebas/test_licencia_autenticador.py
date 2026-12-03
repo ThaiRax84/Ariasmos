@@ -1,20 +1,31 @@
+import base64
+import hashlib
 import json
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
+from actualizaciones import servicios as actualizaciones
 from auditoria.models import Evento
-from configuracion.models import AvanceAsistente
-from licencias import servicios
+from configuracion.models import AvanceAsistente, Parametro
+from cuentas import recordados, secretos
+from cuentas import servicios as cuentas
+from cuentas.models import Dispositivo, EquipoRecordado, Usuario
+from licencias import cliente, llaves, servicios
+from nucleo import totp
 
+from .conftest import CONTRASENA, codigo_actual, configurar, equipo_aprobado, nuevo_usuario
 from .conftest import cliente as cliente_web
-from .conftest import configurar, nuevo_usuario
 from .test_asistente import paso_inicio
 from .test_licencias import central  # noqa: F401
 
+RAIZ = Path(__file__).resolve().parents[1]
 CODIGO = "ABCDE-FGHJK-LMNPQ-RSTUV"
 PASOS_BLOQUEADOS = ("asistente:marca", "asistente:personalizar", "asistente:grupos", "asistente:conceptos", "asistente:usuario", "asistente:codigo")
 
@@ -91,3 +102,159 @@ def test_pantalla_de_licencia_pide_permiso_y_reingreso_y_pasa_el_candado_en_solo
     assert web.post(reverse("licencias:estado"), {"codigo": CODIGO}).status_code == 200
     assert activador.recibidos == [CODIGO, CODIGO]
     assert web.post(reverse("usuario_nuevo"), {}).status_code == 403
+
+
+def test_valores_de_fabrica_llaves_central_y_repositorio(settings, tmp_path, monkeypatch, db):
+    vacio = tmp_path / "llaves.json"
+    vacio.write_text('{"licencias": []}')
+    monkeypatch.setattr(llaves, "RUTA", vacio)
+    publica = base64.b64encode(bytes(range(32))).decode()
+    settings.FABRICA = {"licencias": [publica], "central": "https://fabrica.example", "actualizaciones": "dueno/repo"}
+    assert llaves.publicas() == (bytes(range(32)),)
+    settings.FABRICA = {"licencias": ["no-es-una-llave"]}
+    with pytest.raises(ImproperlyConfigured, match="Una llave de licencias no es válida"):
+        llaves.publicas()
+    settings.FABRICA = {"central": "https://fabrica.example", "actualizaciones": "dueno/repo"}
+    settings.CENTRAL_URL = ""
+    assert cliente.central() == "https://fabrica.example"
+    settings.CENTRAL_URL = "https://propio.example"
+    assert cliente.central() == "https://propio.example"
+    assert actualizaciones.configuracion().repositorio == "dueno/repo"
+    texto = (RAIZ / "sistema" / "instalacion" / "fabrica.json").read_text(encoding="utf-8")
+    real = json.loads(texto)
+    assert set(real) == {"central", "licencias", "actualizaciones"} and "PRIVATE" not in texto.upper()
+    assert all(len(base64.b64decode(llave, validate=True)) == 32 for llave in real["licencias"])
+
+
+def entrar(c, usuario, recordar=False, desfase=0, contrasena=CONTRASENA):
+    c.post(reverse("entrar"), {"usuario": usuario.usuario, "contrasena": contrasena})
+    datos = {"codigo": codigo_actual(usuario, desfase)}
+    if recordar:
+        datos["recordar"] = "on"
+    return c.post(reverse("entrar_codigo"), datos)
+
+
+def equipo_con(c, recordada):
+    otro = Client()
+    otro.cookies[settings.COOKIE_DISPOSITIVO] = c.cookies[settings.COOKIE_DISPOSITIVO].value
+    if recordada is not None:
+        otro.cookies[recordados.COOKIE] = recordada
+    return otro
+
+
+def entra_sin_codigo(c, usuario):
+    return c.post(reverse("entrar"), {"usuario": usuario.usuario, "contrasena": CONTRASENA}).url == reverse("inicio")
+
+
+@pytest.fixture
+def jefa(roles):
+    return nuevo_usuario("jefa", roles["Dirección"], con_totp=True)
+
+
+def test_equipo_recordado_salta_el_codigo_solo_en_su_usuario_y_su_equipo(jefa, roles):
+    c = cliente_web()
+    respuesta = entrar(c, jefa, recordar=True)
+    galleta = respuesta.cookies[recordados.COOKIE]
+    assert respuesta.url == reverse("inicio") and galleta["httponly"] and galleta["samesite"] == "Lax" and galleta["path"] == "/"
+    valor = galleta.value
+    guardado = EquipoRecordado.objects.get()
+    assert guardado.huella == hashlib.sha256(valor.encode()).hexdigest() and valor not in json.dumps([e.datos for e in Evento.objects.all()], default=str)
+    assert entra_sin_codigo(equipo_con(c, valor), jefa)
+    assert Evento.objects.filter(accion="entrada_equipo_recordado").count() == 1
+    sin_reingreso = equipo_con(c, valor)
+    entra_sin_codigo(sin_reingreso, jefa)
+    assert reverse("confirmar") in sin_reingreso.get(reverse("configuracion:negocio")).url
+    otro_usuario = nuevo_usuario("otra", roles["Dirección"], con_totp=True)
+    for galletas in (valor + "x", "", valor[::-1]):
+        assert entrar_sin_saltar(equipo_con(c, galletas), jefa)
+    assert entrar_sin_saltar(equipo_con(c, valor), otro_usuario)
+    assert entrar_sin_saltar(cliente_web(), jefa, valor)
+    mala = equipo_con(c, valor)
+    assert mala.post(reverse("entrar"), {"usuario": "jefa", "contrasena": "equivocada"}).status_code == 200
+    jefa.refresh_from_db()
+    assert jefa.intentos_fallidos == 1
+    EquipoRecordado.objects.update(vence=timezone.now() - timedelta(minutes=1))
+    assert entrar_sin_saltar(equipo_con(c, valor), jefa)
+    assert not EquipoRecordado.objects.exists()
+
+
+def entrar_sin_saltar(c, usuario, galleta=None, contrasena=CONTRASENA):
+    if galleta is not None:
+        c.cookies[recordados.COOKIE] = galleta
+    return c.post(reverse("entrar"), {"usuario": usuario.usuario, "contrasena": contrasena}).url == reverse("entrar_codigo")
+
+
+def fijar_dias(dias):
+    Parametro.objects.update_or_create(clave="autenticador_recordar_dias", defaults={"valor": str(dias)})
+
+
+def test_parametro_cero_apaga_el_recuerdo_y_bajarlo_acorta_los_vigentes(jefa, roles):
+    c = cliente_web()
+    c.post(reverse("entrar"), {"usuario": "jefa", "contrasena": CONTRASENA})
+    assert "No pedirlo en este equipo por 30 días" in c.get(reverse("entrar_codigo")).content.decode()
+    assert c.post(reverse("entrar_codigo"), {"codigo": "000000", "recordar": "on"}).status_code == 200
+    assert not EquipoRecordado.objects.exists()
+    valor = entrar(c, jefa, recordar=True).cookies[recordados.COOKIE].value
+    EquipoRecordado.objects.update(creado=timezone.now() - timedelta(days=10), vence=timezone.now() + timedelta(days=20))
+    fijar_dias(90)
+    assert entra_sin_codigo(equipo_con(c, valor), jefa)
+    fijar_dias(7)
+    assert entrar_sin_saltar(equipo_con(c, valor), jefa)
+    fijar_dias(0)
+    otro = cliente_web()
+    otro.post(reverse("entrar"), {"usuario": "jefa", "contrasena": CONTRASENA})
+    assert "No pedirlo" not in otro.get(reverse("entrar_codigo")).content.decode()
+    EquipoRecordado.objects.all().delete()
+    assert recordados.COOKIE not in otro.post(reverse("entrar_codigo"), {"codigo": codigo_actual(jefa, 1), "recordar": "on"}).cookies
+    assert not EquipoRecordado.objects.exists()
+    sin_autenticador = nuevo_usuario("sinapp", roles["Operación"], con_totp=False)
+    assert cliente_web().post(reverse("entrar"), {"usuario": "sinapp", "contrasena": CONTRASENA, "recordar": "on"}).url == reverse("inicio")
+    assert not EquipoRecordado.objects.filter(usuario=sin_autenticador).exists()
+
+
+def con_recuerdo(roles, nombre):
+    usuario = nuevo_usuario(nombre, roles["Dirección"], con_totp=True)
+    c = cliente_web()
+    valor = entrar(c, usuario, recordar=True).cookies[recordados.COOKIE].value
+    assert EquipoRecordado.objects.filter(usuario=usuario).count() == 1
+    return usuario, c, valor
+
+
+def sin_recuerdos(usuario, c, valor, contrasena=CONTRASENA):
+    assert not EquipoRecordado.objects.filter(usuario=usuario).exists()
+    assert entrar_sin_saltar(equipo_con(c, valor), usuario, contrasena=contrasena)
+
+
+def test_cambios_de_seguridad_borran_los_recuerdos(roles):
+    admin = nuevo_usuario("admin", roles["Dirección"], con_totp=True)
+    editor = cliente_web(admin)
+    nueva = "Otra-contrasena-2026-x"
+    contrasena = con_recuerdo(roles, "uno")
+    cliente_web(contrasena[0]).post(reverse("contrasena"), {"actual": CONTRASENA, "contrasena1": nueva, "contrasena2": nueva})
+    sin_recuerdos(*contrasena, contrasena=nueva)
+    reinicio = con_recuerdo(roles, "dos")
+    datos = {"nombre": "Dos", "rol": reinicio[0].rol_id, "activo": "on"}
+    editor.post(reverse("usuario_editar", args=[reinicio[0].pk]), {**datos, "reiniciar_totp": "on"})
+    assert not EquipoRecordado.objects.filter(usuario=reinicio[0]).exists()
+    desactivado = con_recuerdo(roles, "tres")
+    editor.post(reverse("usuario_editar", args=[desactivado[0].pk]), {"nombre": "Tres", "rol": desactivado[0].rol_id})
+    assert not Usuario.objects.get(pk=desactivado[0].pk).activo
+    assert not EquipoRecordado.objects.filter(usuario=desactivado[0]).exists()
+    revocado = con_recuerdo(roles, "cuatro")
+    cuentas.revocar_dispositivo(Dispositivo.objects.get(pk=EquipoRecordado.objects.get(usuario=revocado[0]).dispositivo_id), admin)
+    assert not EquipoRecordado.objects.filter(usuario=revocado[0]).exists()
+
+
+def test_olvidar_equipos_pide_permiso_y_reingreso_y_cada_quien_olvida_los_suyos(roles):
+    admin = nuevo_usuario("admin", roles["Dirección"], con_totp=True)
+    propio, c_propio, valor_propio = con_recuerdo(roles, "uno")
+    ajeno = con_recuerdo(roles, "dos")
+    assert cliente_web(nuevo_usuario("caja", roles["Operación"])).post(reverse("olvidar_equipos")).status_code == 403
+    assert cliente_web(admin, reingreso=False).post(reverse("olvidar_equipos")).status_code == 302
+    assert EquipoRecordado.objects.count() == 2
+    assert cliente_web().post(reverse("olvidar_mis_equipos")).status_code == 302 and EquipoRecordado.objects.count() == 2
+    assert cliente_web(propio).post(reverse("olvidar_mis_equipos")).url == reverse("contrasena")
+    sin_recuerdos(propio, c_propio, valor_propio)
+    assert EquipoRecordado.objects.filter(usuario=ajeno[0]).exists()
+    assert cliente_web(admin).post(reverse("olvidar_equipos")).status_code == 302
+    sin_recuerdos(*ajeno)
