@@ -1,6 +1,9 @@
 import base64
 import hashlib
+import importlib
 import json
+import logging
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -18,6 +21,7 @@ from cuentas import recordados
 from cuentas import servicios as cuentas
 from cuentas.models import Dispositivo, EquipoRecordado, Usuario
 from licencias import cliente, llaves, servicios
+from proyecto import fabrica, instancia
 
 from .conftest import CONTRASENA, codigo_actual, configurar, nuevo_usuario
 from .conftest import cliente as cliente_web
@@ -123,6 +127,68 @@ def test_valores_de_fabrica_llaves_central_y_repositorio(settings, tmp_path, mon
     real = json.loads(texto)
     assert set(real) == {"central", "licencias", "actualizaciones"} and "PRIVATE" not in texto.upper()
     assert all(len(base64.b64decode(llave, validate=True)) == 32 for llave in real["licencias"])
+
+
+def ajustes_con(monkeypatch, instalacion, de_fabrica):
+    monkeypatch.setattr(instancia, "leer", lambda: instalacion)
+    monkeypatch.setattr(fabrica, "leer", lambda: de_fabrica)
+    monkeypatch.delitem(sys.modules, "proyecto.ajustes", raising=False)
+    return importlib.import_module("proyecto.ajustes")
+
+
+def test_central_url_al_cargar_toma_la_de_fabrica_si_la_instancia_no_trae_una(monkeypatch):
+    de_fabrica = {"central": "https://fabrica.example"}
+    base = {**instancia.nueva(https=False), "base_datos": ":memory:"}
+    assert ajustes_con(monkeypatch, base, de_fabrica).CENTRAL_URL == "https://fabrica.example"
+    assert ajustes_con(monkeypatch, {**base, "central": ""}, de_fabrica).CENTRAL_URL == "https://fabrica.example"
+    assert ajustes_con(monkeypatch, {**base, "central": "https://propio.example"}, de_fabrica).CENTRAL_URL == "https://propio.example"
+
+
+@pytest.mark.parametrize(
+    "de_fabrica, esperado",
+    [
+        ("https://github.com/ThaiRax84/Ariasmos-Upd.git", "ThaiRax84/Ariasmos-Upd"),
+        ("https://github.com/dueno/repo", "dueno/repo"),
+        ("dueno/repo", "dueno/repo"),
+        ("https://otro.example/dueno/repo.git", ""),
+        ("", ""),
+    ],
+)
+def test_repositorio_de_fabrica_se_normaliza_a_propietario_nombre(settings, db, de_fabrica, esperado):
+    settings.FABRICA = {"actualizaciones": de_fabrica}
+    assert actualizaciones.configuracion().repositorio == esperado
+
+
+@pytest.mark.parametrize(
+    "contenido",
+    [
+        "{no es json",
+        "[]",
+        '{"central": "http://central.example"}',
+        '{"central": "https://usuario:clave@central.example"}',
+        '{"central": "https://"}',
+        '{"central": 7}',
+        '{"licencias": "una-llave"}',
+        '{"licencias": [1]}',
+        '{"actualizaciones": ["a/b"]}',
+        '{"otra": "cosa"}',
+    ],
+)
+def test_fabrica_danada_o_con_tipos_malos_arranca_vacia_y_lo_registra(tmp_path, monkeypatch, caplog, contenido):
+    archivo = tmp_path / "fabrica.json"
+    archivo.write_text(contenido, encoding="utf-8")
+    monkeypatch.setattr(fabrica, "RUTA", archivo)
+    with caplog.at_level(logging.ERROR, logger=fabrica.__name__):
+        assert fabrica.leer() == {}
+    assert caplog.records
+
+
+def test_fabrica_que_falta_arranca_vacia_y_la_real_es_valida(tmp_path, monkeypatch, caplog):
+    assert fabrica.leer() == json.loads(fabrica.RUTA.read_text(encoding="utf-8"))
+    monkeypatch.setattr(fabrica, "RUTA", tmp_path / "no-existe.json")
+    with caplog.at_level(logging.ERROR, logger=fabrica.__name__):
+        assert fabrica.leer() == {}
+    assert caplog.records
 
 
 def entrar(c, usuario, recordar=False, desfase=0, contrasena=CONTRASENA):

@@ -21,6 +21,7 @@ from nucleo import sobre
 from proyecto.version import actual as version_instalada
 
 from . import aviso, canales, llaves
+from .canales.github import clave_valida, repositorio_valido
 from .models import Configuracion, Descarga, LlaveDeUso, RechazoReciente, VersionPublicada
 
 AVISO = "version.json"
@@ -49,8 +50,14 @@ class ErrorActualizacion(ValueError):
     pass
 
 
+def repositorio_de_fabrica():
+    texto = settings.FABRICA.get("actualizaciones", "").strip().removeprefix("https://github.com/")
+    texto = texto.removesuffix("/").removesuffix(".git")
+    return texto if repositorio_valido(texto) else ""
+
+
 def configuracion():
-    return Configuracion.objects.get_or_create(pk=1, defaults={"repositorio": settings.FABRICA.get("actualizaciones", "")})[0]
+    return Configuracion.objects.get_or_create(pk=1, defaults={"repositorio": repositorio_de_fabrica()})[0]
 
 
 def _clave_cifrado():
@@ -92,8 +99,6 @@ def instalada():
 
 
 def guardar_configuracion(activa, repositorio, clave_nueva, usuario=None, request=None, origen=""):
-    from .canales.github import clave_valida, repositorio_valido
-
     repositorio = (repositorio or "").strip()
     clave_nueva = (clave_nueva or "").strip()
     if activa and not llaves.disponibles():

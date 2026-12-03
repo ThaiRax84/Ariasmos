@@ -28,7 +28,7 @@ if _datos is None:
     RUTA_ACTUALIZACIONES = ""
     DATABASES = base_de_datos(":memory:")
     ALLOWED_HOSTS = []
-    CENTRAL_URL = ""
+    CENTRAL_URL = FABRICA.get("central", "")
 else:
     SECRET_KEY = _datos["clave_django"]
     CLAVE_MATRICULA = bytes.fromhex(_datos["clave_matricula"])
@@ -51,7 +51,7 @@ else:
     HTTPS_ACTIVO = bool(_datos.get("https", True))
     CERTIFICADO_SERVIDOR = str(_datos.get("certificado_servidor", ""))
     PUERTO_HTTPS = int(_datos.get("puerto", 443))
-    CENTRAL_URL = str(_datos.get("central", ""))
+    CENTRAL_URL = str(_datos.get("central", "")) or FABRICA.get("central", "")
     if _datos.get("https", True):
         from . import equipo as _equipo
 
