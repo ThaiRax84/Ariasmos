@@ -1,0 +1,23 @@
+<section class="ventana-wa" data-ventana data-enlace="{{ enlace }}"{% if con_imagen %} data-imagen="{% url 'mensajes:imagen_de_prueba' plantilla.clave %}"{% endif %} aria-labelledby="ventana-titulo">
+  <div class="ventana-cuerpo">
+    {% if con_imagen %}<img class="miniatura-wa" src="{% url 'mensajes:imagen_de_prueba' plantilla.clave %}" alt="Imagen de «{{ plantilla.nombre }}», tal como te llega" width="150">{% endif %}
+    <div class="ventana-texto">
+      <div>
+        <h2 id="ventana-titulo" data-titulo{% if titulo_copiado %} data-copiado="{{ titulo_copiado }}"{% endif %}>{{ titulo_listo }}</h2>
+        <p class="ayuda" data-linea data-copiado="WhatsApp ya está en tu chat." data-fallo="No se abrió WhatsApp. Inténtalo de nuevo.">Abre WhatsApp en tu chat.</p>
+      </div>
+      <ul class="pasos-teclas">
+        {% if con_imagen %}<li><span class="verbo">Pega</span><kbd class="tecla">Ctrl</kbd> + <kbd class="tecla despues">V</kbd></li>{% endif %}
+        <li><span class="verbo">Envía</span><kbd class="tecla quieta">Enter</kbd></li>
+      </ul>
+      <p class="ayuda" data-aviso-copia hidden>No se pudo copiar la imagen. Descárgala y pégala en WhatsApp.</p>
+    </div>
+  </div>
+  <div class="ventana-acciones">
+    <a class="boton whatsapp" href="{{ enlace }}" data-mandar data-sin-js>{% include "comun/_icono.html" with nombre="wa" %}<span>Abrir WhatsApp</span></a>
+    {% if con_imagen %}<a class="boton secundario" href="{% url 'mensajes:imagen_de_prueba' plantilla.clave %}" download data-descargar>{% include "comun/_icono.html" with nombre="descargar" %}<span>Descargar imagen</span></a>
+    <button class="boton secundario" type="button" data-copiar hidden>{% include "comun/_icono.html" with nombre="copiar" %}<span>Copiar otra vez</span></button>{% endif %}
+    <a class="boton secundario" href="{% url 'mensajes:panel' %}" data-cerrar-ventana>Listo</a>
+    <a class="boton secundario" href="{{ enlace }}" data-abrir data-reabrir hidden><span>¿No se abrió? Intentar de nuevo</span></a>
+  </div>
+</section>

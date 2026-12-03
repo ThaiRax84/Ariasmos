@@ -2,6 +2,7 @@
   "use strict";
 
   var CABECERA = "X-Ariasmos-Fragmento";
+  var PLAZO_MS = 5000;
   var dialogo = null;
   var cambio = false;
 
@@ -25,12 +26,18 @@
     });
   }
 
-  function copiarEnEscritorio(blob) {
+  function copiarEnEscritorio(blob, plazo) {
     return aBase64(blob).then(function (datos) {
       return new Promise(function (resolver, rechazar) {
-        window.Ariasmos.copiarImagen(datos, function (correcto) {
-          if (correcto) { resolver(); } else { rechazar(new Error("No se copió.")); }
-        });
+        window.Ariasmos.copiarImagen(datos, function (correcto, tarde) {
+          if (tarde) {
+            if (correcto) { plazo.alLlegarTarde.copia(); }
+          } else if (correcto) {
+            resolver();
+          } else {
+            rechazar(new Error("No se copió."));
+          }
+        }, plazo.resta());
       });
     });
   }
@@ -42,19 +49,53 @@
     return navigator.clipboard.write([new ClipboardItem(pieza)]);
   }
 
-  function copiar(direccion) {
+  function copiar(direccion, plazo) {
     return traerImagen(direccion).then(function (blob) {
-      return enEscritorio() ? copiarEnEscritorio(blob) : copiarEnNavegador(blob);
+      return enEscritorio() ? copiarEnEscritorio(blob, plazo) : copiarEnNavegador(blob);
     });
   }
 
-  function abrir(enlace) {
-    if (!enlace) { return; }
-    if (enEscritorio()) {
-      window.Ariasmos.abrirWhatsapp(enlace, function () {});
-      return;
+  function copiarSiHay(direccion, plazo) {
+    if (!direccion) { return Promise.resolve(true); }
+    return copiar(direccion, plazo).then(function () { return true; }, function () { return false; });
+  }
+
+  function abrirEnEscritorio(enlace, plazo) {
+    return new Promise(function (resolver) {
+      window.Ariasmos.abrirWhatsapp(enlace, function (abierta, tarde) {
+        if (!tarde) {
+          resolver(abierta);
+        } else if (abierta) {
+          plazo.alLlegarTarde.apertura();
+        }
+      }, plazo.resta());
+    });
+  }
+
+  function abrirEnNavegador(enlace, pestana) {
+    if (enlace.indexOf("whatsapp://") === 0) {
+      if (pestana) { pestana.close(); }
+      window.location.href = enlace;
+      return true;
     }
-    window.open(enlace, "_blank", "noopener");
+    var destino = pestana || window.open("about:blank", "_blank");
+    if (!destino) { return false; }
+    destino.opener = null;
+    destino.location.href = enlace;
+    return true;
+  }
+
+  function abrir(enlace, pestana, plazo) {
+    if (!enlace) {
+      if (pestana) { pestana.close(); }
+      return Promise.resolve(false);
+    }
+    if (enEscritorio()) { return abrirEnEscritorio(enlace, plazo); }
+    return Promise.resolve(abrirEnNavegador(enlace, pestana));
+  }
+
+  function reservarPestana() {
+    return enEscritorio() ? null : window.open("about:blank", "_blank");
   }
 
   function ventanaDe(elemento) {
@@ -65,36 +106,78 @@
     Array.prototype.forEach.call(elementos, function (elemento) { elemento.hidden = !visible; });
   }
 
-  function marcarCopiado(ventana, correcto) {
+  function marcarCopia(ventana, copiada) {
     var titulo = ventana.querySelector("[data-titulo]");
+    if (copiada && titulo && titulo.hasAttribute("data-copiado")) { titulo.textContent = titulo.getAttribute("data-copiado"); }
+    mostrar(ventana.querySelectorAll("[data-aviso-copia]"), !copiada);
+    mostrar(ventana.querySelectorAll("[data-descargar]"), !copiada);
+  }
+
+  function marcarApertura(ventana, abierta) {
     var linea = ventana.querySelector("[data-linea]");
-    if (correcto && titulo) { titulo.textContent = titulo.getAttribute("data-copiado"); }
-    if (linea) { linea.textContent = linea.getAttribute("data-copiado"); }
-    mostrar(ventana.querySelectorAll("[data-aviso-copia]"), !correcto);
-    mostrar(ventana.querySelectorAll("[data-descargar]"), !correcto);
+    if (linea) { linea.textContent = linea.getAttribute(abierta ? "data-copiado" : "data-fallo"); }
+    if (!abierta) { mostrar(ventana.querySelectorAll("[data-descargar]"), true); }
   }
 
   function pasarAJs(ventana) {
-    mostrar(ventana.querySelectorAll("[data-sin-js]"), false);
+    mostrar(ventana.querySelectorAll("[data-sin-js], [data-descargar]"), false);
     mostrar(ventana.querySelectorAll("[data-copiar], [data-reabrir]"), true);
   }
 
-  function mandar(ventana) {
+  function crearPlazo(ventana) {
+    var limite = Date.now() + PLAZO_MS;
+    return {
+      resta: function () { return Math.max(0, limite - Date.now()); },
+      alLlegarTarde: {
+        copia: function () { marcarCopia(ventana, true); },
+        apertura: function () { marcarApertura(ventana, true); }
+      }
+    };
+  }
+
+  function ocupar(ventana, ocupada) {
+    if (ocupada) { ventana.setAttribute("data-ocupada", ""); } else { ventana.removeAttribute("data-ocupada"); }
+    Array.prototype.forEach.call(ventana.querySelectorAll("[data-abrir], [data-copiar]"), function (elemento) {
+      if (ocupada) { elemento.setAttribute("aria-disabled", "true"); } else { elemento.removeAttribute("aria-disabled"); }
+    });
+  }
+
+  function mandar(ventana, pestana) {
     var imagen = ventana.getAttribute("data-imagen");
     var enlace = ventana.getAttribute("data-enlace");
+    var plazo = crearPlazo(ventana);
     pasarAJs(ventana);
-    var copiada = imagen ? copiar(imagen) : Promise.resolve();
-    return copiada.then(function () { return true; }, function () { return false; }).then(function (correcto) {
-      marcarCopiado(ventana, correcto);
-      abrir(enlace);
+    ocupar(ventana, true);
+    var copiada, abierta;
+    if (enEscritorio()) {
+      copiada = copiarSiHay(imagen, plazo);
+      abierta = copiada.then(function () { return abrir(enlace, null, plazo); });
+    } else {
+      abierta = abrir(enlace, pestana, plazo);
+      copiada = copiarSiHay(imagen, plazo);
+    }
+    return Promise.all([copiada, abierta]).then(function (resultados) {
+      marcarCopia(ventana, resultados[0]);
+      marcarApertura(ventana, resultados[1]);
+      ocupar(ventana, false);
     });
   }
 
   function copiarOtraVez(ventana) {
-    copiar(ventana.getAttribute("data-imagen")).then(
-      function () { marcarCopiado(ventana, true); },
-      function () { marcarCopiado(ventana, false); }
-    );
+    var plazo = crearPlazo(ventana);
+    ocupar(ventana, true);
+    copiarSiHay(ventana.getAttribute("data-imagen"), plazo).then(function (copiada) {
+      marcarCopia(ventana, copiada);
+      ocupar(ventana, false);
+    });
+  }
+
+  function abrirOtraVez(ventana) {
+    ocupar(ventana, true);
+    abrir(ventana.getAttribute("data-enlace"), null, crearPlazo(ventana)).then(function (abierta) {
+      marcarApertura(ventana, abierta);
+      ocupar(ventana, false);
+    });
   }
 
   function cerrar() {
@@ -143,15 +226,17 @@
     });
   }
 
-  function preparar(formulario) {
-    var boton = formulario.querySelector("button[type=submit]");
+  function preparar(formulario, boton) {
     if (boton) { boton.disabled = true; }
+    var pestana = reservarPestana();
     enviar(formulario).then(function (html) {
       var caja = poner(html);
       var ventana = caja.querySelector("[data-ventana]");
       cambio = true;
-      if (ventana) { return mandar(ventana); }
+      if (ventana) { return mandar(ventana, pestana); }
+      if (pestana) { pestana.close(); }
     }).catch(function () {
+      if (pestana) { pestana.close(); }
       avisarError("No se pudo preparar el mensaje. Intenta de nuevo.");
     }).then(function () {
       if (boton) { boton.disabled = false; }
@@ -172,7 +257,7 @@
     if (!(formulario instanceof HTMLFormElement) || !window.fetch || !window.Promise) { return; }
     if (formulario.hasAttribute("data-preparar")) {
       evento.preventDefault();
-      preparar(formulario);
+      preparar(formulario, evento.submitter);
     } else if (formulario.hasAttribute("data-ventana-accion") && dialogo && dialogo.contains(formulario)) {
       evento.preventDefault();
       accion(formulario);
@@ -186,15 +271,16 @@
     if (objetivo.hasAttribute("data-cerrar-ventana") && dialogo && dialogo.contains(objetivo)) {
       evento.preventDefault();
       cerrar();
-    } else if (objetivo.hasAttribute("data-mandar") && ventana) {
+    } else if (ventana && !objetivo.hasAttribute("data-cerrar-ventana")) {
       evento.preventDefault();
-      mandar(ventana);
-    } else if (objetivo.hasAttribute("data-abrir") && ventana) {
-      evento.preventDefault();
-      abrir(ventana.getAttribute("data-enlace"));
-    } else if (objetivo.hasAttribute("data-copiar") && ventana) {
-      evento.preventDefault();
-      copiarOtraVez(ventana);
+      if (ventana.hasAttribute("data-ocupada")) { return; }
+      if (objetivo.hasAttribute("data-mandar")) {
+        mandar(ventana);
+      } else if (objetivo.hasAttribute("data-abrir")) {
+        abrirOtraVez(ventana);
+      } else {
+        copiarOtraVez(ventana);
+      }
     }
   });
 })();

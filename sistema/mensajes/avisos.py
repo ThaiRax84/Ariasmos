@@ -1,16 +1,17 @@
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
-from django.db.models import Count
+from django.db.models import Count, Q
+from django.utils import timezone
 
 from cobros import libro
 from cobros.models import Cargo
-from configuracion.models import parametro
+from configuracion.models import parametro, zona_negocio
 from rezagos import calculo as rezagos
 from rezagos.calculo import ESTADOS, con_efectivo
 from titulares import contactos
 
-from . import servicios, variables
+from . import servicios, texto, variables
 from .models import Aviso, Envio
 
 SEMANA = timedelta(days=7)
@@ -21,6 +22,7 @@ MAXIMOS_POR_SEMANA = (1, 14)
 SIN_DATO = "En pausa: el mensaje usa un dato que este aviso no tiene"
 TOPE = "tope"
 ENVIADO = "enviado"
+PREPARADO = "preparado"
 POR_MANDAR = "por_mandar"
 SIN_PERMISO = "sin_permiso"
 SIN_NUMERO = "sin_numero"
@@ -44,12 +46,16 @@ def dias_sin_envio():
     return {int(d) for d in texto.split(",") if d.strip().isdigit() and int(d) <= 6}
 
 
-def _de_la_semana(ahora):
+def _inicio_del_dia(hoy):
+    return timezone.make_aware(datetime.combine(hoy, time.min), zona_negocio())
+
+
+def _usados(ahora, inicio_del_dia):
     filas = (
-        Envio.objects.filter(
-            momento__in=MOMENTOS_DEL_MAXIMO,
-            estado=Envio.ENVIADO,
-            confirmado_en__gte=ahora - SEMANA,
+        Envio.objects.filter(momento__in=MOMENTOS_DEL_MAXIMO)
+        .filter(
+            Q(estado=Envio.ENVIADO, confirmado_en__gte=ahora - SEMANA)
+            | Q(estado=Envio.PREPARADO, creado__gte=inicio_del_dia)
         )
         .order_by()
         .values("contacto_id")
@@ -109,19 +115,43 @@ def _etiqueta(tipo, cargo, hoy):
     return f"{dias} {'día' if dias == 1 else 'días'} de atraso"
 
 
-def _situacion(envio, contacto, numero):
+def _situacion(envio, contacto, numero, inicio_del_dia):
     if envio is not None and envio.estado == Envio.ENVIADO:
         return ENVIADO
+    if (
+        envio is not None
+        and envio.estado == Envio.PREPARADO
+        and envio.creado >= inicio_del_dia
+    ):
+        return PREPARADO
     falta = servicios.falta_de(contacto, numero) if contacto else "telefono"
     if falta == "telefono":
         return SIN_NUMERO
     return SIN_PERMISO if falta else POR_MANDAR
 
 
+def _con_cupo(filas, usados, maximo):
+    por_contacto = defaultdict(list)
+    for fila in filas:
+        if fila["situacion"] == POR_MANDAR:
+            por_contacto[fila["contacto"].pk].append(fila)
+    admitidas = set()
+    for contacto_id, propias in por_contacto.items():
+        propias.sort(key=lambda f: (f["cargo"].efectivo, f["cargo"].pk, f["aviso"].pk))
+        cupo = max(maximo - usados[contacto_id], 0)
+        admitidas.update((f["aviso"].pk, f["cargo"].pk) for f in propias[:cupo])
+    return [
+        f
+        for f in filas
+        if f["situacion"] != POR_MANDAR or (f["aviso"].pk, f["cargo"].pk) in admitidas
+    ]
+
+
 def pendientes(ahora):
     hoy = libro.fecha_local(ahora)
     if hoy.weekday() in dias_sin_envio():
         return []
+    inicio_del_dia = _inicio_del_dia(hoy)
     activos = _activos()
     elegidos = [
         (aviso, cargo)
@@ -146,15 +176,13 @@ def pendientes(ahora):
         ).items()
         if situacion.sin_credito
     }
-    semanales = _de_la_semana(ahora)
-    maximo = maximo_por_semana()
     filas = []
     for aviso, cargo in elegidos:
         contacto = principales[cargo.titular_id]
         envio = envios.get((aviso.pk, cargo.pk))
-        situacion = _situacion(envio, contacto, telefono_de(contacto) if contacto else "")
-        if situacion != ENVIADO and contacto and semanales[contacto.pk] >= maximo:
-            continue
+        situacion = _situacion(
+            envio, contacto, telefono_de(contacto) if contacto else "", inicio_del_dia
+        )
         tipo = _tipo(aviso, cargo, sin_credito)
         filas.append(
             {
@@ -169,4 +197,38 @@ def pendientes(ahora):
                 "envio": envio,
             }
         )
-    return filas
+    return _con_cupo(filas, _usados(ahora, inicio_del_dia), maximo_por_semana())
+
+
+def preparar_aviso(aviso, cargo_pk, usuario, ahora):
+    servicios.exigir_permisos(usuario)
+    fila = next(
+        (
+            f
+            for f in pendientes(ahora)
+            if f["aviso"].pk == aviso.pk and f["cargo"].pk == cargo_pk
+        ),
+        None,
+    )
+    if fila is None:
+        raise servicios.NoSePuedeEnviar(servicios.SIN_ENVIO_DEL_AVISO)
+    contacto, numero = servicios.destinatario(fila["titular"], usuario)
+    servicios.comprobar_enlace(
+        contacto, numero, texto.del_cargo(fila["cargo"], contacto, aviso.plantilla)
+    )
+    envio = servicios.obtener_o_crear(
+        f"aviso-{aviso.pk}-{cargo_pk}",
+        usuario,
+        plantilla=aviso.plantilla,
+        contacto=contacto,
+        titular=fila["titular"],
+        aviso=aviso,
+        cargo=fila["cargo"],
+        destino_final=numero[-4:],
+    )
+    if envio.estado != Envio.ENVIADO:
+        Envio.objects.filter(pk=envio.pk).update(
+            estado=Envio.PREPARADO, creado=ahora, motivo=""
+        )
+        envio.refresh_from_db()
+    return envio

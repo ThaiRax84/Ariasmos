@@ -2,6 +2,7 @@
   "use strict";
 
   var AGENTE_PRINCIPAL = /\bAriasmos\/\d+\.\d+\.\d+ principal\b/;
+  var ESPERA_MS = 5000;
   var pendientes = {};
   var contador = 0;
   var escuchando = false;
@@ -78,6 +79,20 @@
     mensaje.id = id;
     pendientes[id] = alResponder;
     window.chrome.webview.postMessage(mensaje);
+    return id;
+  }
+
+  function pedirResultado(mensaje, alResponder, espera) {
+    var vencido = false;
+    var reloj = null;
+    pedir(mensaje, function (respuesta) {
+      clearTimeout(reloj);
+      alResponder(respuesta.ok === true, vencido);
+    });
+    reloj = setTimeout(function () {
+      vencido = true;
+      alResponder(false, false);
+    }, espera === undefined ? ESPERA_MS : espera);
   }
 
   function recibir(evento) {
@@ -144,12 +159,12 @@
     Array.prototype.forEach.call(campos, function (campo) { prepararCarpeta(campo, principal); });
   }
 
-  function abrirWhatsapp(direccion, alResponder) {
-    pedir({ tipo: "abrir_whatsapp", url: direccion }, function (respuesta) { alResponder(respuesta.ok === true); });
+  function abrirWhatsapp(direccion, alResponder, espera) {
+    pedirResultado({ tipo: "abrir_whatsapp", url: direccion }, alResponder, espera);
   }
 
-  function copiarImagen(datos, alResponder) {
-    pedir({ tipo: "copiar_imagen", datos: datos }, function (respuesta) { alResponder(respuesta.ok === true); });
+  function copiarImagen(datos, alResponder, espera) {
+    pedirResultado({ tipo: "copiar_imagen", datos: datos }, alResponder, espera);
   }
 
   var A = window.Ariasmos = window.Ariasmos || {};

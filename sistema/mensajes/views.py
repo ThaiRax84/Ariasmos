@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
@@ -18,14 +19,20 @@ from .formularios import (
     FormularioAviso,
     FormularioLimites,
     FormularioPanel,
+    FormularioPrueba,
     FormularioPreparar,
 )
 from .models import Aviso, PlantillaMensaje
 
 ADMINISTRAR = "administrar_mensajes"
 ENVIAR = "enviar_whatsapp"
+VER_TITULARES = "ver_titulares"
 CABECERA_DE_FRAGMENTO = "X-Ariasmos-Fragmento"
 TIPOS_MIME = {PlantillaMensaje.PNG: "image/png", PlantillaMensaje.JPEG: "image/jpeg"}
+
+
+def _con_acceso(vista):
+    return requiere_permiso(ENVIAR)(requiere_permiso(VER_TITULARES)(vista))
 
 
 def _acceso_denegado(request):
@@ -51,8 +58,8 @@ def _pagina(request, nombre, contexto):
     return render(request, f"mensajes/{prefijo}{nombre}.html", contexto)
 
 
-def _ventana(request, envio, numero):
-    return _pagina(request, "ventana", servicios.ventana(envio, numero))
+def _ventana(request, envio):
+    return _pagina(request, "ventana", servicios.ventana(envio))
 
 
 def _preparar(datos, usuario):
@@ -65,53 +72,73 @@ def _preparar(datos, usuario):
         Aviso.objects.select_related("plantilla").defer("plantilla__imagen"),
         pk=datos["aviso"],
     )
-    return servicios.preparar_aviso(aviso, datos["cargo"], usuario)
+    return calculo.preparar_aviso(aviso, datos["cargo"], usuario, timezone.now())
 
 
-@requiere_permiso(ENVIAR)
+@_con_acceso
 @require_POST
 def preparar(request):
     formulario = FormularioPreparar(request.POST)
     if not formulario.is_valid():
         raise Http404
     try:
-        envio, numero = _preparar(formulario.cleaned_data, request.user)
+        envio = _preparar(formulario.cleaned_data, request.user)
     except PermissionDenied:
         _acceso_denegado(request)
         raise
     except servicios.NoSePuedeEnviar as falta:
         volver = servicios.volver_a(formulario.cleaned_data["recibo"])
         return _pagina(request, "sin_envio", {"falta": falta, "volver": volver})
-    return _ventana(request, envio, numero)
+    return _ventana(request, envio)
 
 
-@requiere_permiso(ENVIAR)
+@_con_acceso
 @require_GET
 def imagen(request, pk):
     envio = _envio_con_acceso(request, pk)
     resultado = servicios.imagen_del_envio(envio)
     if resultado is None:
         raise Http404
-    contenido, tipo = resultado
+    return _imagen(*resultado)
+
+
+def _imagen(contenido, tipo):
     respuesta = HttpResponse(contenido, content_type=TIPOS_MIME[tipo])
     respuesta["Cache-Control"] = "no-store"
     respuesta["X-Content-Type-Options"] = "nosniff"
     return respuesta
 
 
+@_con_acceso
+@require_GET
+def imagen_del_recibo(request, pk):
+    recibo = get_object_or_404(
+        Recibo.objects.select_related("pago__titular", "pago__reversion"), pk=pk
+    )
+    try:
+        servicios.exigir_permisos(request.user, recibo)
+    except PermissionDenied:
+        _acceso_denegado(request)
+        raise
+    contenido = servicios.imagen_del_recibo(recibo)
+    if contenido is None:
+        raise Http404
+    return _imagen(contenido, PlantillaMensaje.PNG)
+
+
 def _cambiar(request, pk, accion):
     envio = _envio_con_acceso(request, pk)
     accion(envio, request.user)
-    return _ventana(request, envio, servicios.numero_de(envio))
+    return _ventana(request, envio)
 
 
-@requiere_permiso(ENVIAR)
+@_con_acceso
 @require_POST
 def confirmar(request, pk):
     return _cambiar(request, pk, servicios.confirmar)
 
 
-@requiere_permiso(ENVIAR)
+@_con_acceso
 @require_POST
 def deshacer(request, pk):
     return _cambiar(request, pk, servicios.deshacer)
@@ -131,7 +158,7 @@ def _resumen_de_recordatorios(filas):
     }
 
 
-@requiere_permiso(ENVIAR)
+@_con_acceso
 @require_GET
 def recordatorios(request):
     filas = calculo.pendientes(timezone.now())
@@ -171,8 +198,38 @@ def panel(request):
         {
             "formulario": formulario,
             "filas": servicios.filas_del_panel(formulario, plantillas),
+            "prueba": FormularioPrueba(plantillas=plantillas),
         },
     )
+
+
+@requiere_permiso(ADMINISTRAR, reingreso=True)
+@require_POST
+def prueba(request):
+    plantillas = list(PlantillaMensaje.objects.defer("imagen"))
+    formulario = FormularioPrueba(request.POST, plantillas=plantillas)
+    volver = reverse("mensajes:panel")
+    if not formulario.is_valid():
+        falta = servicios.NoSePuedeEnviar("Elige el mensaje y escribe tu número de WhatsApp.")
+        return _pagina(request, "sin_envio", {"falta": falta, "volver": volver})
+    plantilla = get_object_or_404(PlantillaMensaje, clave=formulario.cleaned_data["plantilla"])
+    try:
+        contexto = servicios.ventana_de_prueba(
+            plantilla, formulario.cleaned_data["telefono_prueba"]
+        )
+    except servicios.NoSePuedeEnviar as falta:
+        return _pagina(request, "sin_envio", {"falta": falta, "volver": volver})
+    return _pagina(request, "ventana_de_prueba", contexto)
+
+
+@requiere_permiso(ADMINISTRAR, reingreso=True)
+@require_GET
+def imagen_de_prueba(request, clave):
+    plantilla = get_object_or_404(PlantillaMensaje, clave=clave)
+    contenido = servicios.imagen_de_prueba(plantilla)
+    if contenido is None:
+        raise Http404
+    return _imagen(*contenido)
 
 
 def _pantalla_de_avisos(request, formulario, limites):
