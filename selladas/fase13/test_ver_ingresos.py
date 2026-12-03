@@ -278,6 +278,11 @@ def _migrar(destino=None):
     ejecutor.migrate(destino or ejecutor.loader.graph.leaf_nodes())
 
 
+def _permisos_de_entonces():
+    estado = MigrationExecutor(connection).loader.project_state(HOJAS_ANTES_DE_LA_FASE)
+    return {clave for clave, _ in estado.apps.get_model("cuentas", "PermisoRol")._meta.get_field("permiso").choices}
+
+
 @pytest.mark.django_db(transaction=True)
 def test_7_instalacion_existente_recibe_ver_ingresos_donde_hay_ver_cortes():
     try:
@@ -290,7 +295,8 @@ def test_7_instalacion_existente_recibe_ver_ingresos_donde_hay_ver_cortes():
     con_cortes = {n for n, lista in antes.items() if "ver_cortes" in lista}
     assert con_cortes == {"Supervisión", "Dirección", "Contabilidad"}
     assert set(PermisoRol.objects.filter(permiso="ver_ingresos").values_list("rol__nombre", flat=True)) == con_cortes
-    assert {rol.nombre: rol.permisos() for rol in Rol.objects.all()} == {n: lista | ({"ver_ingresos"} if n in con_cortes else set()) | ({"enviar_whatsapp"} if "registrar_pago_efectivo" in lista else set()) for n, lista in antes.items()}
+    de_entonces = _permisos_de_entonces() | {"ver_ingresos"}
+    assert {rol.nombre: rol.permisos() & de_entonces for rol in Rol.objects.all()} == {n: (lista & de_entonces) | ({"ver_ingresos"} if n in con_cortes else set()) for n, lista in antes.items()}
     eventos = [e.datos for e in Evento.objects.filter(accion="permiso_agregado")]
     assert sorted(json.dumps(d, sort_keys=True) for d in eventos) == sorted(json.dumps({"permiso": "ver_ingresos", "papel": n}, sort_keys=True) for n in con_cortes)
 

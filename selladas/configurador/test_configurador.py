@@ -18,7 +18,7 @@ from tarifas.models import TarifaAgrupacion
 from titulares.models import Agrupacion
 
 INICIO = reverse("asistente:inicio")
-PASOS_NUEVOS = ("inicio", "marca", "personalizar", "grupos", "conceptos", "pago", "caja", "reglas", "cortes", "usuario", "codigo")
+PASOS_NUEVOS = ("inicio", "marca", "personalizar", "grupos", "conceptos", "credito", "pago", "caja", "reglas", "cortes", "usuario", "codigo")
 NOMBRES = {"grupo_1": "Grupo norte", "grupo_2": "Grupo sur"}
 
 
@@ -131,12 +131,12 @@ def test_importes_por_grupo_quedan_exactos_y_uno_invalido_no_guarda_ninguno():
         assert not TarifaAgrupacion.objects.exists(), f"Con la casilla «{malo}» se guardaron tarifas"
         assert importes() == antes
     datos = {f"importe_{primero.pk}": "1000", f"importe_{segundo.pk}": "80", casilla(primero, norte): "1250.50", casilla(primero, sur): "1300", casilla(segundo, norte): "99.99", casilla(segundo, sur): ""}
-    assert destino(c.post(ruta("conceptos"), datos)) == ruta("pago")
+    assert destino(c.post(ruta("conceptos"), datos)) == ruta("credito")
     assert tarifas() == {(primero.pk, norte.pk, 125050, True), (primero.pk, sur.pk, 130000, True), (segundo.pk, norte.pk, 9999, True)}
     despues = {**antes, primero.pk: 100000, segundo.pk: 8000}
     assert importes() == despues
     datos[casilla(segundo, norte)] = ""
-    assert destino(c.post(ruta("conceptos"), datos)) == ruta("pago")
+    assert destino(c.post(ruta("conceptos"), datos)) == ruta("credito")
     assert tarifas() == {(primero.pk, norte.pk, 125050, True), (primero.pk, sur.pk, 130000, True)}, "La casilla vaciada no borró su tarifa"
     assert importes() == despues
 
@@ -162,7 +162,7 @@ def test_casillas_ajenas_no_truenan_ni_crean_tarifas():
     }
     respuesta = c.post(ruta("conceptos"), datos)
     assert respuesta.status_code < 500
-    assert destino(respuesta) == ruta("pago"), "Las casillas ajenas impidieron guardar"
+    assert destino(respuesta) == ruta("credito"), "Las casillas ajenas impidieron guardar"
     assert tarifas() == {(primero.pk, norte.pk, 20000, True)}
     assert (ConceptoCobro.objects.count(), Agrupacion.objects.count()) == cuenta
     assert not Agrupacion.objects.get(pk=cerrada.pk).activa
@@ -203,7 +203,7 @@ def test_sin_grupos_los_importes_van_al_concepto_como_hoy():
     html = c.get(ruta("conceptos")).content.decode()
     assert f'name="importe_{primero.pk}"' in html
     assert f'name="importe_{primero.pk}_' not in html
-    assert destino(c.post(ruta("conceptos"), {f"importe_{primero.pk}": "1500"})) == ruta("pago")
+    assert destino(c.post(ruta("conceptos"), {f"importe_{primero.pk}": "1500"})) == ruta("credito")
     assert ConceptoCobro.objects.get(pk=primero.pk).importe_centavos == 150000
     assert not TarifaAgrupacion.objects.exists()
     assert Agrupacion.objects.filter(pk=previa.pk, activa=True).exists()
@@ -215,10 +215,12 @@ def test_cambiar_a_no_borra_las_tarifas_guardadas():
     autorizar(c)
     norte, sur = con_grupos(c)
     primero = conceptos(1)[0]
-    assert destino(c.post(ruta("conceptos"), {f"importe_{primero.pk}": "150", casilla(primero, norte): "100", casilla(primero, sur): "200"})) == ruta("pago")
+    assert destino(c.post(ruta("conceptos"), {f"importe_{primero.pk}": "150", casilla(primero, norte): "100", casilla(primero, sur): "200"})) == ruta("credito")
     assert TarifaAgrupacion.objects.count() == 2
     assert c.get(ruta("grupos")).status_code == 200
-    assert destino(c.post(ruta("grupos"), {"por_grupo": "no"})) == ruta("conceptos")
+    assert c.post(ruta("grupos"), {"por_grupo": "no"}).status_code == 200
+    assert TarifaAgrupacion.objects.count() == 2, "Sin confirmar no se borra ningún precio"
+    assert destino(c.post(ruta("grupos"), {"por_grupo": "no", "confirmar_borrado": "1"})) == ruta("conceptos")
     assert not TarifaAgrupacion.objects.exists()
     assert set(Agrupacion.objects.values_list("nombre", flat=True)) == set(NOMBRES.values())
 
