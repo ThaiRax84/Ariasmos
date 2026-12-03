@@ -23,3 +23,22 @@ Las llaves de prueba se generan al vuelo; no hay secretos ni datos reales.
 - `asistente/test_enter_y_autenticador.py` y `configurador/test_configurador.py`: la lista de pasos lleva `credito` entre `conceptos` y `pago`, y lo que antes esperaba llegar a `pago` después de `conceptos` ahora espera `credito`. Motivo: el paso «Crédito y adeudos» que Máximo aprobó. Lo que comprueban (Enter hace la acción principal, orden de punta a punta, importes por grupo) no cambió.
 - `configurador/test_configurador.py` (`test_cambiar_a_no_borra_las_tarifas_guardadas`): al pasar a «no uso grupos» ahora se exige que el primer envío no borre ningún precio y que solo con `confirmar_borrado=1` se borren. Motivo: el aviso antes de borrar precios (contrato 18b, secciones 5 y 8). La prueba quedó más estricta.
 - `fase13/test_ver_ingresos.py` (`test_7_…`): la comparación de permisos se hace solo sobre los permisos que existían antes de la fase 13 (leídos del estado de las migraciones) más `ver_ingresos`. Motivo: cada fase que agrega permisos (18b: `registrar_transferencias`) rompía la igualdad exacta sin que cambiara nada de `ver_ingresos`. Sigue exigiendo que ningún permiso de entonces se pierda ni se gane.
+
+## Fase 18b (transferencias)
+
+Pruebas de ataque escritas contra `contrato-18b-transferencias.md` (sección 6, con los ajustes de la sección 7: solo recepción, sin `transferencias_whatsapp`), en `transferencias/test_transferencias.py`, una por ataque:
+
+1. `test_1_…`: sin `registrar_transferencias`, `transferencias:lista` niega GET y POST; ni comprobante ni consulta.
+2. `test_2_…`: misma clave con otras mayúsculas/espacios y dos envíos simultáneos: un solo pago; el otro `ya_registrado`.
+3. `test_3_…`: `no_encontrado`, `no_coincide` u otra cuenta: sin pago ni movimiento.
+4. `test_4_…`: se aplica el monto comprobado, no el tecleado.
+5. `test_5_…`: matrícula en el concepto aplica a ese titular; referencia y concepto con matrículas distintas → `por_revisar` sin pago.
+6. `test_6_…`: pago mayor que el adeudo: sin retener, sobrante a hermanos y resto como saldo a favor.
+7. `test_7_…`: `pendiente` sigue el plan exacto (`agenda.vencidos(ahora)` con horas fijas), nunca más consultas que el plan, agotado → `por_revisar`; plan inválido → el de fábrica; `trabajador.TAREAS` sin cambios.
+8. `test_8_…`: lista, configuración, ficha de pago y `mensajes:panel` sin «Banxico», «comisión», «cuesta» ni «costo».
+9. `test_9_…`: paso `credito` del asistente (sin token → inicio; «No» y «Sí, con límite») y venta a cuenta rechazada sin crédito.
+10. `test_10_…`: quitar un grupo con precios no borra tarifas sin `confirmar_borrado=1`.
+
+`cep.consultar` siempre se sustituye (`cep_falso`) y `threading.Timer` también: ninguna prueba sale a Internet ni espera.
+
+    python -m pytest -q selladas/transferencias
