@@ -196,7 +196,7 @@ class Revertir(AccionLibro):
             if turno is None:
                 raise ErrorAccion(f"Para devolver efectivo, {responsable} necesita un turno de caja abierto.")
         piezas = datos.get("piezas") if pago.medio == Pago.EFECTIVO else None
-        if pago.medio == Pago.EFECTIVO:
+        if pago.medio == Pago.EFECTIVO and contexto.solicitud is not None:
             self._exigir_billetes(pago.importe, piezas)
         contexto.resultado = libro.revertir_pago(pago, _motivo(datos), contexto.ejecutor, turno, contexto.autorizador, contexto.solicitud, contexto.request, piezas=piezas)
         from inventario import servicios as inventario
