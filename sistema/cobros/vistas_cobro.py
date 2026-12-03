@@ -402,7 +402,9 @@ def cargo_manual(request, pk):
         precio = tarifas.precio(concepto, titular)
         unitario = datos.get("importe_unitario") or precio
         error_cantidad = tarifas.error_cargo(concepto, titular, datos["cantidad"])
-        if error_cantidad:
+        if not parametro("se_da_credito"):
+            formulario.add_error(None, "Este negocio no da crédito: no se pueden agregar cargos a cuenta.")
+        elif error_cantidad:
             formulario.add_error("cantidad", error_cantidad)
         elif unitario != precio and not request.user.tiene_permiso_de_rol("aplicar_ajustes"):
             registrar("cargo_manual_importe_rechazado", objeto=titular, request=request, datos={"concepto": str(concepto), "importe_pedido": unitario})

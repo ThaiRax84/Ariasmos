@@ -13,6 +13,7 @@ urlpatterns = [
     path("marca/", asistente.marca, name="marca"),
     path("marca/vista.css", asistente.vista_marca_css, name="vista_marca"),
     path("marca/logo", asistente.logo_asistente, name="logo"),
+    path("credito/", asistente.credito, name="credito"),
     path("pago/", asistente.pago, name="pago"),
     path("caja/", asistente.caja, name="caja"),
     path("reglas/", asistente.reglas, name="reglas"),

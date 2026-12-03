@@ -31,6 +31,7 @@ from cortes.models import DefinicionCorte, Destino, ReglaDestino
 from nucleo import sobre, totp
 from respaldos.servicios import clave_respaldo
 from rezagos.servicios import cargar_de_plantilla as cargar_reglas_de_rezago
+from rezagos.servicios import credito_actual, guardar_credito
 from titulares.models import Agrupacion
 
 from . import esquema, plantillas, zonas
@@ -38,6 +39,7 @@ from . import marca as marca_negocio
 from .formularios import (
     IMPORTAR,
     FormularioAsistenteConceptos,
+    FormularioAsistenteCredito,
     FormularioAsistenteCortes,
     FormularioAsistenteGrupos,
     FormularioAsistenteInicio,
@@ -141,6 +143,7 @@ PASOS = (
     ("Lo que cobras", "personalizar", "Palabras y conceptos"),
     ("Lo que cobras", "grupos", "Grupos"),
     ("Lo que cobras", "conceptos", "Importes"),
+    ("Cómo cobras", "credito", "Crédito y adeudos"),
     ("Cómo cobras", "pago", "Datos de pago"),
     ("Cómo cobras", "caja", "Caja: cortes y retiros"),
     ("Cómo cobras", "reglas", "Reglas del negocio"),
@@ -163,6 +166,7 @@ INTROS = {
     "grupos": "¿Cobras distinto según el {agrupacion_min}? Por ejemplo, si Primaria paga una colegiatura y Secundaria otra. Lo puedes cambiar después en Configuración.",
     "conceptos_por_grupo": "Escribe el importe de cada concepto para cada {agrupacion_min}. Si cuesta lo mismo para todos, llena la primera casilla y da clic en «Igual para todos».",
     "conceptos": "Escribe cuánto cuesta cada cosa y cuándo se paga. Lo que dejes vacío se llena después.",
+    "credito": "Por ejemplo, si pagan unos días después o se llevan algo y lo pagan luego. Lo puedes cambiar después en Configuración.",
     "pago": "Los datos de tu cuenta para que te paguen. Salen en la ficha de pago. Puedes saltarlo.",
     "caja": "Cuándo haces tu corte y cuánto efectivo puede salir de la caja sin pedir permiso.",
     "reglas": "Detalles de cómo trabajas. Si no sabes qué poner, deja lo que ya viene.",
@@ -468,8 +472,8 @@ def conceptos(request):
     if request.method == "POST" and not igual and formulario.is_valid():
         _olvidar(request, "conceptos")
         _guardar_conceptos(request, formulario, lista)
-        return _seguir(request, "pago")
-    return _paso(request, "asistente/conceptos.html", formulario, "conceptos", "¿Cuánto cobras?" if por_grupo else "Importes de los conceptos", omitir="asistente:pago")
+        return _seguir(request, "credito")
+    return _paso(request, "asistente/conceptos.html", formulario, "conceptos", "¿Cuánto cobras?" if por_grupo else "Importes de los conceptos", omitir="asistente:credito")
 
 
 def _guardar_conceptos(request, formulario, lista):
@@ -569,6 +573,27 @@ def logo_asistente(request):
     respuesta["X-Content-Type-Options"] = "nosniff"
     respuesta["Cache-Control"] = "no-store"
     return respuesta
+
+
+def credito(request):
+    negocio = _exigir_autorizado(request, "credito")
+    if negocio is None:
+        return _sin_acceso(request)
+    if _pide_atras(request, "credito"):
+        return _atras(request, "credito")
+    if request.method == "POST" and request.POST.get("omitir"):
+        registrar("asistente_credito_omitido", request=request)
+        return _seguir(request, "pago")
+    antes = credito_actual()
+    formulario = FormularioAsistenteCredito(request.POST if request.method == "POST" else None, valores=antes, textos=_textos(request))
+    _recordar(request, "credito", formulario)
+    if request.method == "POST" and formulario.is_valid():
+        _olvidar(request, "credito")
+        with transaction.atomic():
+            guardar_credito(formulario.credito(), request=request)
+            registrar("asistente_credito", datos={"cambios": diferencias(antes, credito_actual()), "origen": "asistente"}, request=request)
+        return _seguir(request, "pago")
+    return _paso(request, "asistente/credito.html", formulario, "credito", "Crédito y adeudos", omitir=True)
 
 
 def pago(request):

@@ -75,6 +75,10 @@ def cargar_datos(datos, origen, usuario=None, request=None):
             MotivoRetiro.objects.get_or_create(nombre=nombre)
         for clave, valor in list(datos["caja"].items()) + list(datos["inventario"].items()):
             Parametro.objects.update_or_create(clave=clave, defaults={"valor": _texto_parametro(clave, valor)})
+        if datos["credito"]:
+            from rezagos.servicios import CREDITO_DE_FABRICA, guardar_credito
+
+            guardar_credito({**CREDITO_DE_FABRICA, **datos["credito"]}, request=request)
         negocio = Negocio.actual()
         if datos["moneda"] == (negocio.moneda if negocio else moneda.POR_DEFECTO):
             for denominacion in datos["denominaciones"]:
@@ -130,7 +134,7 @@ def recargos(datos):
 
 
 def exportar():
-    from rezagos.servicios import exportar_reglas
+    from rezagos.servicios import exportar_credito, exportar_reglas
     from tarifas.servicios import exportar_concepto
 
     roles = list(Rol.objects.prefetch_related("asignaciones").order_by("nivel", "nombre"))
@@ -190,6 +194,7 @@ def exportar():
         "denominaciones": [{"centavos": valor, "tipo": tipo} for valor, tipo in Denominacion.objects.filter(activa=True).values_list("valor", "tipo")],
         "cortes": [{"tipo": d.tipo, "nombre": d.nombre, "nivel": d.nivel, "activa": d.activa} for d in DefinicionCorte.objects.all()],
         "rezagos": exportar_reglas(),
+        "credito": exportar_credito(),
     }
     esquema.validar(datos)
     return datos

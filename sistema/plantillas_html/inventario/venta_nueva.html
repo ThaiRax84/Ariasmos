@@ -76,7 +76,7 @@
     {% if formulario.modo %}
     <fieldset class="como-se-paga{% if formulario.modo.errors %} con-error{% endif %}">
       <legend class="etiqueta-campo">¿Cómo se paga?</legend>
-      {% for opcion in formulario.modo %}<label class="opcion" data-boton="{% if opcion.data.value == 'ahora' and puede_cobrar %}Continuar al cobro{% else %}Registrar la venta{% endif %}">{{ opcion.tag }}<span><span class="opcion-titulo">{{ opcion.choice_label }}</span><span class="opcion-detalle">{% if opcion.data.value == 'ahora' %}Sigue al cobro y se da recibo{% else %}Se cobra después, junto con lo demás{% endif %}</span></span></label>{% endfor %}
+      {% for opcion in formulario.modo %}{% if opcion.data.value == 'ahora' or da_credito %}<label class="opcion" data-boton="{% if opcion.data.value == 'ahora' and puede_cobrar %}Continuar al cobro{% else %}Registrar la venta{% endif %}">{{ opcion.tag }}<span><span class="opcion-titulo">{{ opcion.choice_label }}</span><span class="opcion-detalle">{% if opcion.data.value == 'ahora' %}Sigue al cobro y se da recibo{% else %}Se cobra después, junto con lo demás{% endif %}</span></span></label>{% endif %}{% endfor %}
       {% for e in formulario.modo.errors %}<p class="error">{{ e }}</p>{% endfor %}
     </fieldset>
     {% endif %}

@@ -440,5 +440,6 @@
         "cobranza"
       ]
     }
-  ]
+  ],
+  "credito": {"da_credito": true, "limite_dias": 0, "lista_dia": 1}
 }

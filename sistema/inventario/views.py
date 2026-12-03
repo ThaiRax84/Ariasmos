@@ -128,7 +128,8 @@ def vender_titular(request, pk):
     if titular.estado not in (Titular.ACTIVO, Titular.PENDIENTE):
         raise PermissionDenied
     formulario = FormularioVenta(request.POST if request.method == "POST" else None)
-    if request.method == "POST" and formulario.is_valid() and sin_credito(titular) and (formulario.cleaned_data["modo"] == Venta.ADEUDO or not _puede_cobrar_ya(request.user)):
+    da_credito = bool(parametro("se_da_credito"))
+    if request.method == "POST" and formulario.is_valid() and da_credito and sin_credito(titular) and (formulario.cleaned_data["modo"] == Venta.ADEUDO or not _puede_cobrar_ya(request.user)):
         respuesta, error = solicitar_venta(request, titular, formulario.cleaned_data["renglones"])
         if respuesta is not None:
             return respuesta
@@ -145,7 +146,7 @@ def vender_titular(request, pk):
                 return redirect(reverse("cobros:cobrar", args=[titular.pk]) + f"?venta={venta.pk}")
             messages.success(request, f"Venta {venta} registrada{' y cargada a su adeudo' if venta.modo == Venta.ADEUDO else ''}.")
             return redirect("inventario:venta", pk=venta.pk)
-    return render(request, "inventario/venta_nueva.html", {"formulario": formulario, "titular": titular, "catalogo": _catalogo(formulario), "puede_cobrar": request.user.tiene_permiso("registrar_pago_efectivo")})
+    return render(request, "inventario/venta_nueva.html", {"formulario": formulario, "titular": titular, "catalogo": _catalogo(formulario), "puede_cobrar": request.user.tiene_permiso("registrar_pago_efectivo"), "da_credito": da_credito})
 
 
 def _catalogo(formulario):

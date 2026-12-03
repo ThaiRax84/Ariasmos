@@ -538,6 +538,60 @@ class FormularioAsistenteGrupos(ConDependencias, forms.Form):
         return datos
 
 
+OPCIONES_CREDITO = (
+    ("no", "No, todo se paga en el momento", "Las ventas se cobran al momento y no se lleva lista de adeudos."),
+    ("si", "Sí, les doy crédito", "Ariasmos lleva la cuenta de lo que te deben y te avisa cuando alguien se pasa."),
+)
+DIAS_DE_LISTA = [(str(numero), nombre) for numero, nombre in enumerate(("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"), start=1)]
+
+
+class FormularioAsistenteCredito(ConDependencias, forms.Form):
+    da_credito = forms.ChoiceField(widget=forms.RadioSelect, label="¿Te pueden quedar a deber?", choices=[(valor, titulo) for valor, titulo, _ in OPCIONES_CREDITO])
+    limite = forms.ChoiceField(widget=forms.RadioSelect, label="¿Hasta cuánto te pueden deber?", choices=[("sin_limite", "Sin límite"), ("con_limite", "Con límite")])
+    limite_importe = CampoImportePositivo(label="Hasta un monto", required=False)
+    limite_dias = forms.IntegerField(label="O hasta estos días", min_value=1, max_value=3650, required=False)
+    lista_adeudos = forms.BooleanField(label="Hacer una lista de quién te debe", required=False)
+    lista_dia = forms.ChoiceField(label="Cada semana, el día", choices=DIAS_DE_LISTA, required=False)
+
+    def __init__(self, *args, valores, textos=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        textos = textos if textos is not None else vocabulario()
+        self.fields["da_credito"].label = con_vocabulario("¿Tus {titulares_min} te pueden quedar a deber?", textos)
+        self.initial.update(
+            da_credito="si" if valores["da_credito"] else "no",
+            limite="con_limite" if valores["limite_importe"] or valores["limite_dias"] else "sin_limite",
+            limite_importe=valores["limite_importe"] or None,
+            limite_dias=valores["limite_dias"] or None,
+            lista_adeudos=valores["lista_dia"] > 0,
+            lista_dia=str(valores["lista_dia"] or 1),
+        )
+        depende(self, "limite", "da_credito", ["si"])
+        depende(self, "lista_adeudos", "da_credito", ["si"])
+        depende(self, "limite_importe", "limite", ["con_limite"])
+        depende(self, "limite_dias", "limite", ["con_limite"])
+        depende(self, "lista_dia", "lista_adeudos")
+
+    def opciones(self):
+        return [(opcion, detalle) for opcion, (_, _, detalle) in zip(self["da_credito"], OPCIONES_CREDITO)]
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("limite") == "con_limite" and not self.errors and not (datos.get("limite_importe") or datos.get("limite_dias")):
+            self.add_error("limite_importe", "Escribe un monto, los días, o los dos.")
+        return datos
+
+    def credito(self):
+        datos = self.cleaned_data
+        da_credito = datos["da_credito"] == "si"
+        con_limite = da_credito and datos["limite"] == "con_limite"
+        return {
+            "da_credito": da_credito,
+            "limite_importe": (datos["limite_importe"] or 0) if con_limite else 0,
+            "limite_dias": (datos["limite_dias"] or 0) if con_limite else 0,
+            "lista_dia": int(datos["lista_dia"]) if da_credito and datos["lista_adeudos"] else 0,
+        }
+
+
 class CampoHora(CampoGuiadoTexto):
     acepta = "hora"
     maximo_tecleo = 5

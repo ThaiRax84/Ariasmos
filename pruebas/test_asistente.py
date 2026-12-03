@@ -63,14 +63,16 @@ def test_asistente_completo_deja_instalacion_usable():
     colegiatura = ConceptoCobro.objects.get(tipo="recurrente")
     datos = {f"importe_{c_.pk}": "100" for c_ in ConceptoCobro.objects.all()}
     datos.update({f"importe_{colegiatura.pk}": "1500.50", f"dia_{colegiatura.pk}": 10, f"recargo_tipo_{colegiatura.pk}": "porcentaje", f"recargo_porcentaje_{colegiatura.pk}": "10", f"recargo_gracia_{colegiatura.pk}": 3})
-    assert c.post(reverse("asistente:conceptos"), datos).url == reverse("asistente:pago")
-    assert "Cómo cobras, paso 1 de 3" in c.get(reverse("asistente:pago")).content.decode()
+    assert c.post(reverse("asistente:conceptos"), datos).url == reverse("asistente:credito")
+    assert "Cómo cobras, paso 1 de 4" in c.get(reverse("asistente:credito")).content.decode()
+    assert c.post(reverse("asistente:credito"), {"omitir": "1"}).url == reverse("asistente:pago")
+    assert "Cómo cobras, paso 2 de 4" in c.get(reverse("asistente:pago")).content.decode()
     colegiatura.refresh_from_db()
     assert colegiatura.importe_centavos == 150050 and colegiatura.dia_vencimiento == 10 and colegiatura.regla_recargo.valor == 1000
     respuesta = c.post(reverse("asistente:pago"), {"clabe": "002 010 07777777777 1", "beneficiario": "Mi negocio SA", "medios": [], "referencia_en": "ambos", "contacto_dudas": "55 1234 5678"})
     assert respuesta.url == reverse("asistente:caja")
     pagina_caja = c.get(reverse("asistente:caja")).content.decode()
-    assert "Cómo cobras, paso 2 de 3" in pagina_caja and 'name="corte_0" value="18:00"' in pagina_caja and 'name="corte_6"' in pagina_caja and 'name="corte_6" value=' not in pagina_caja
+    assert "Cómo cobras, paso 3 de 4" in pagina_caja and 'name="corte_0" value="18:00"' in pagina_caja and 'name="corte_6"' in pagina_caja and 'name="corte_6" value=' not in pagina_caja
     caja = {f"corte_{dia}": "18:00" for dia in range(6)}
     caja.update({"corte_5": "14:00", "periodo_retiros": "semana", "tope_retiro_individual": "500", "tope_retiros_periodo": "2,000", "maximo_retiros_periodo": "5", "maximo_efectivo_caja": "0", "dias_retiro_sin_revisar": "3", "control_denominaciones": "on"})
     assert c.post(reverse("asistente:caja"), caja).url == reverse("asistente:reglas")
@@ -153,7 +155,7 @@ def test_enter_en_cada_formulario_del_asistente_hace_la_accion_principal():
     pago = {"clabe": "002 010 07777777777 1", "beneficiario": "Mi negocio SA", "medios": [], "referencia_en": "ambos", "contacto_dudas": "55 1234 5678"}
     caja = {f"corte_{dia}": "18:00" for dia in range(6)}
     caja.update({"periodo_retiros": "semana", "tope_retiro_individual": "500", "tope_retiros_periodo": "2,000", "maximo_retiros_periodo": "5", "maximo_efectivo_caja": "0", "dias_retiro_sin_revisar": "3", "control_denominaciones": "on"})
-    avance = [("marca", {"omitir": "1"}), ("grupos", {"por_grupo": "no"}), ("conceptos", {f"importe_{c_.pk}": "100" for c_ in ConceptoCobro.objects.all()} | {f"dia_{colegiatura.pk}": 10}), ("pago", pago), ("caja", caja), ("reglas", {"omitir": "1"}), ("cortes", {"omitir": "1"})]
+    avance = [("marca", {"omitir": "1"}), ("grupos", {"por_grupo": "no"}), ("conceptos", {f"importe_{c_.pk}": "100" for c_ in ConceptoCobro.objects.all()} | {f"dia_{colegiatura.pk}": 10}), ("credito", {"omitir": "1"}), ("pago", pago), ("caja", caja), ("reglas", {"omitir": "1"}), ("cortes", {"omitir": "1"})]
     for nombre, datos in avance:
         pagina = c.get(reverse(f"asistente:{nombre}")).content.decode()
         for formulario in re.findall(r"<form.*?</form>", pagina, re.S):

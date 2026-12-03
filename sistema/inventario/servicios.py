@@ -53,6 +53,9 @@ class ErrorInventario(ValueError):
     pass
 
 
+SIN_CREDITO = "Este negocio no da crédito: la venta se cobra en el momento."
+
+
 class RevisionPropia(ErrorInventario):
     pass
 
@@ -151,6 +154,8 @@ def vender(titular, renglones, modo, usuario, request=None):
     exigir_activo()
     if modo not in (Venta.AHORA, Venta.ADEUDO):
         raise ErrorInventario("Elige cómo se paga la venta.")
+    if modo == Venta.ADEUDO and not parametro("se_da_credito"):
+        raise ErrorInventario(SIN_CREDITO)
     lista = validar_renglones(renglones)
     with transaction.atomic():
         titular = Titular.objects.filter(pk=titular.pk).first()
