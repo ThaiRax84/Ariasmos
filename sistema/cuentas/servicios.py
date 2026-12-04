@@ -16,6 +16,8 @@ from configuracion.models import parametro
 from nucleo import totp
 from proyecto.red import ip_cliente
 
+from licencias import servicios as licencias_servicios
+
 from . import recordados, secretos
 from .models import CodigoActivacion, CodigoUsado, Delegacion, Dispositivo, Usuario
 from .permisos import INDISPENSABLES
@@ -79,13 +81,37 @@ def poner_cookie_dispositivo(respuesta, credencial):
     )
 
 
+class CupoDeEquipos(Exception):
+    def __init__(self, tope):
+        if tope == 1:
+            texto = "Tu licencia permite 1 computadora y ya está en uso."
+        else:
+            texto = f"Tu licencia permite {tope} computadoras y ya están todas en uso."
+        super().__init__(f"{texto} Quita una en Equipos o pide que te amplíen la licencia.")
+
+
+def equipos_en_uso():
+    return Dispositivo.objects.filter(estado=Dispositivo.APROBADO).count()
+
+
+def _exigir_lugar(dispositivo):
+    tope = licencias_servicios.equipos_permitidos()
+    if tope is None:
+        return
+    propio = Dispositivo.objects.filter(pk=dispositivo.pk, estado=Dispositivo.APROBADO).count()
+    if equipos_en_uso() - propio >= tope:
+        raise CupoDeEquipos(tope)
+
+
 def aprobar_dispositivo(dispositivo, usuario, nombre, request=None):
-    dispositivo.estado = Dispositivo.APROBADO
-    dispositivo.nombre = nombre[:100]
-    dispositivo.aprobado_por = usuario
-    dispositivo.aprobado_en = timezone.now()
-    dispositivo.save()
-    registrar("dispositivo_aprobado", usuario=usuario, objeto=dispositivo, datos={"nombre": dispositivo.nombre, "codigo": dispositivo.codigo}, request=request)
+    with transaction.atomic():
+        _exigir_lugar(dispositivo)
+        dispositivo.estado = Dispositivo.APROBADO
+        dispositivo.nombre = nombre[:100]
+        dispositivo.aprobado_por = usuario
+        dispositivo.aprobado_en = timezone.now()
+        dispositivo.save()
+        registrar("dispositivo_aprobado", usuario=usuario, objeto=dispositivo, datos={"nombre": dispositivo.nombre, "codigo": dispositivo.codigo}, request=request)
 
 
 def revocar_dispositivo(dispositivo, usuario, request=None):

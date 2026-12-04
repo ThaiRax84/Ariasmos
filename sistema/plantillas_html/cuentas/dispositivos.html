@@ -6,6 +6,7 @@
   </div>
   <div class="encabezado-lado"><a class="boton secundario" href="{% url 'conectar' %}">Conectar otra computadora</a></div>
 </div>
+{% if tope is not None %}<p>Computadoras: {{ en_uso }} de {{ tope }}</p>{% endif %}
 <h2>Pendientes de aprobación</h2>
 {% if pendientes %}
 <table class="tabla">

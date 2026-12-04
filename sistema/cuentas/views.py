@@ -14,6 +14,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from auditoria.servicios import diferencias, registrar
+from licencias import servicios as licencias_servicios
 from nucleo import totp
 
 from . import conectar as conectar_mod
@@ -502,7 +503,11 @@ def rol_editar(request, pk):
 def dispositivos(request):
     pendientes = Dispositivo.objects.filter(estado=Dispositivo.PENDIENTE, creado__gte=timezone.now() - timedelta(days=7))
     otros = Dispositivo.objects.exclude(estado=Dispositivo.PENDIENTE).select_related("aprobado_por")
-    return render(request, "cuentas/dispositivos.html", {"pendientes": pendientes[:50], "otros": otros, "formulario": FormularioAprobarDispositivo()})
+    tope = licencias_servicios.equipos_permitidos()
+    contexto = {"pendientes": pendientes[:50], "otros": otros, "formulario": FormularioAprobarDispositivo(), "tope": tope}
+    if tope is not None:
+        contexto["en_uso"] = servicios.equipos_en_uso()
+    return render(request, "cuentas/dispositivos.html", contexto)
 
 
 @requiere_permiso("aprobar_dispositivos", reingreso=True)
@@ -511,8 +516,12 @@ def dispositivo_aprobar(request, pk):
     dispositivo = get_object_or_404(Dispositivo, pk=pk, estado=Dispositivo.PENDIENTE)
     formulario = FormularioAprobarDispositivo(request.POST)
     if formulario.is_valid():
-        servicios.aprobar_dispositivo(dispositivo, request.user, formulario.cleaned_data["nombre"], request)
-        messages.success(request, f"Equipo {dispositivo.codigo} aprobado.")
+        try:
+            servicios.aprobar_dispositivo(dispositivo, request.user, formulario.cleaned_data["nombre"], request)
+        except servicios.CupoDeEquipos as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, f"Equipo {dispositivo.codigo} aprobado.")
     else:
         messages.error(request, "Escribe un nombre para el equipo.")
     return redirect("dispositivos")

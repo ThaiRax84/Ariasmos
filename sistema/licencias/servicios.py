@@ -156,21 +156,32 @@ def _llaves():
         return None
 
 
-def situacion():
+def _leer():
     claves = _llaves()
     if claves is None:
-        return Situacion("solo_consulta", "llaves", None, None)
+        return Situacion("solo_consulta", "llaves", None, None), None
     if not claves:
-        return Situacion("libre", "", None, None)
+        return Situacion("libre", "", None, None), None
     fila = instalacion()
     vigente = _guardado(fila.documento, "licencia", claves)
     if vigente is not None and vigente["instalacion"] != fila.huella:
         vigente = None
     if _revocada(fila, claves, vigente):
-        return Situacion("solo_consulta", "revocada", None, None)
+        return Situacion("solo_consulta", "revocada", None, None), None
     if vigente is not None:
-        return _de_licencia(fila, vigente)
-    return _sin_licencia(fila)
+        return _de_licencia(fila, vigente), vigente
+    return _sin_licencia(fila), None
+
+
+def situacion():
+    return _leer()[0]
+
+
+def equipos_permitidos():
+    actual, carga = _leer()
+    if actual.estado not in ("vigente", "gracia"):
+        return None
+    return licencia.equipos_de(carga["modulos"])
 
 
 def situacion_para_banda():

@@ -836,6 +836,21 @@ def usuario(request):
     return _paso(request, "asistente/paso.html", formulario, "usuario", f"Primer usuario ({rol})" if rol else "Primer usuario")
 
 
+def _confirmar_primer_usuario(request, negocio, nuevo, codigo, secreto):
+    with transaction.atomic():
+        usado, _ = cuentas_servicios.consumir_codigo(nuevo, codigo, CodigoUsado.ALTA, secreto=secreto)
+        if usado is not None:
+            secretos.guardar(nuevo, secreto)
+            nuevo.totp_confirmado = True
+            nuevo.save(update_fields=["totp_cifrado", "totp_confirmado"])
+            cuentas_servicios.aprobar_dispositivo(request.dispositivo, nuevo, "Servidor (asistente)", request)
+            Negocio.objects.filter(pk=1).update(configurado=True)
+            Negocio.objects.filter(pk=1, cobro_desde__isnull=True).update(cobro_desde=hoy_negocio())
+            registrar("asistente_completado", usuario=nuevo, objeto=negocio, request=request)
+            _fila_bloqueada().delete()
+    return usado
+
+
 def codigo(request):
     negocio = _exigir_autorizado(request)
     estado = _estado(request)
@@ -848,27 +863,20 @@ def codigo(request):
     nuevo = Usuario.objects.get(pk=estado["usuario"])
     formulario = FormularioCodigo(request.POST if request.method == "POST" else None)
     if request.method == "POST" and formulario.is_valid():
-        with transaction.atomic():
-            usado, _ = cuentas_servicios.consumir_codigo(nuevo, formulario.cleaned_data["codigo"], CodigoUsado.ALTA, secreto=secreto)
+        try:
+            usado = _confirmar_primer_usuario(request, negocio, nuevo, formulario.cleaned_data["codigo"], secreto)
+        except cuentas_servicios.CupoDeEquipos as error:
+            messages.error(request, str(error))
+        else:
             if usado is not None:
-                secretos.guardar(nuevo, secreto)
-                nuevo.totp_confirmado = True
-                nuevo.save(update_fields=["totp_cifrado", "totp_confirmado"])
-                dispositivo = request.dispositivo
-                cuentas_servicios.aprobar_dispositivo(dispositivo, nuevo, "Servidor (asistente)", request)
-                Negocio.objects.filter(pk=1).update(configurado=True)
-                Negocio.objects.filter(pk=1, cobro_desde__isnull=True).update(cobro_desde=hoy_negocio())
-                registrar("asistente_completado", usuario=nuevo, objeto=negocio, request=request)
-                _fila_bloqueada().delete()
-        if usado is not None:
-            login(request, nuevo, backend="django.contrib.auth.backends.ModelBackend")
-            request.session["ultima_actividad"] = timezone.now().timestamp()
-            cuentas_servicios.ligar_sesion(request)
-            cuentas_servicios.marcar_reingreso(request)
-            registrar("inicio_sesion", usuario=nuevo, objeto=nuevo, request=request)
-            messages.success(request, "Instalación lista.")
-            return redirect("primeros_pasos")
-        messages.error(request, "El código no coincide. Revisa la hora del teléfono.")
+                login(request, nuevo, backend="django.contrib.auth.backends.ModelBackend")
+                request.session["ultima_actividad"] = timezone.now().timestamp()
+                cuentas_servicios.ligar_sesion(request)
+                cuentas_servicios.marcar_reingreso(request)
+                registrar("inicio_sesion", usuario=nuevo, objeto=nuevo, request=request)
+                messages.success(request, "Instalación lista.")
+                return redirect("primeros_pasos")
+            messages.error(request, "El código no coincide. Revisa la hora del teléfono.")
     contexto = {
         "formulario": formulario,
         **_contexto_pasos(request, "codigo"),

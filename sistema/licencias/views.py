@@ -28,6 +28,7 @@ def estado(request):
         "formulario": formulario,
         "situacion": situacion,
         "texto": MOTIVOS.get(situacion.motivo) or ESTADOS[situacion.estado],
+        "equipos": servicios.equipos_permitidos(),
         "dias": _dias_que_faltan(situacion),
         "vence": timezone.localtime(situacion.vence) if situacion.vence else None,
     }

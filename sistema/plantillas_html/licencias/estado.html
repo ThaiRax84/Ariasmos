@@ -16,6 +16,7 @@
     <dt>Vence</dt><dd>{{ vence|date:"j b Y" }}{% if dias is not None %} · faltan {{ dias }} día{{ dias|pluralize }}{% endif %}</dd>
   </dl>
   {% endif %}
+  {% if equipos is not None %}<p>Computadoras permitidas: {{ equipos }}</p>{% endif %}
 </section>
 {% if situacion.estado != "libre" %}
 <form method="post" class="formulario angosto" novalidate autocomplete="off">
