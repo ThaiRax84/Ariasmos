@@ -153,3 +153,13 @@ Pruebas de ataque escritas contra las secciones 12, 12-bis, 12-ter y 12-quater d
 `cep.consultar` y los temporizadores se sustituyen; las ayudas están en `transferencias_vias/ayudas.py`.
 
     python -m pytest -q selladas/transferencias_vias -p no:randomly
+## Fase 1.0.1 (Central limita cuántas computadoras usa cada negocio)
+
+Pruebas de ataque escritas contra la sección 4 del contrato 1.0.1 antes de construir. Programa en `cupo_equipos/test_cupo_equipos.py` (53 pruebas: ataques 1 a 8 y 10); Central en `central/test_cupo_equipos.py` (26 pruebas: ataque 9). Las ayudas están en `cupo_equipos/ayudas.py` y reutilizan `licencia_autenticador` (llaves de prueba, licencia firmada) y `pruebas.conftest` (cada cliente de prueba trae su computadora aprobada, que cuenta para el tope).
+
+- Controles que pasan desde antes: sin tope en `libre`, `por_activar` y licencia sin `equipos:N`; `CAMPOS["licencia"]` y `FORMATO` sin cambio; una licencia con `equipos:3` pasa `licencia.abrir`; solo `aprobar_dispositivo` pone `APROBADO` (búsqueda AST en `sistema/`).
+- El ataque 7 usa dos hilos reales con barrera contra la base SQLite de pruebas (`transaction=True`).
+- Ninguna solicitud del producto aprueba computadoras hoy: el camino «solicitud» lo cubre la búsqueda AST.
+
+    python -m pytest -q selladas/cupo_equipos -p no:randomly
+    python -m pytest -q --ds=proyecto_central.ajustes_pruebas selladas/central -p no:randomly
