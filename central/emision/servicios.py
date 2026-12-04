@@ -45,9 +45,26 @@ def pago_al_corriente(negocio):
     )
 
 
-def crear_negocio(nombre, contacto="", plan="base", modulos=(), instalaciones=1):
+def _equipos_validos(texto):
+    maximo = ajustes.valor("equipos_maximo")
+    mensaje = f"Las computadoras por negocio van de 1 a {maximo}."
+    if not isinstance(texto, str) or not texto.isascii() or not texto.isdigit():
+        raise ValueError(mensaje)
+    if not 1 <= int(texto) <= maximo:
+        raise ValueError(mensaje)
+    return int(texto)
+
+
+def crear_negocio(
+    nombre, contacto="", plan="base", modulos=(), instalaciones=1, equipos=None
+):
     if instalaciones < 1:
         raise ValueError("Un negocio necesita al menos una instalación permitida.")
+    equipos = (
+        ajustes.valor("equipos_base")
+        if equipos is None
+        else _equipos_validos(str(equipos))
+    )
     with transaction.atomic():
         negocio = Negocio.objects.create(
             nombre=nombre,
@@ -55,6 +72,7 @@ def crear_negocio(nombre, contacto="", plan="base", modulos=(), instalaciones=1)
             plan=plan,
             modulos=list(modulos),
             instalaciones_permitidas=instalaciones,
+            equipos_permitidos=equipos,
         )
         anotar("negocio_creado", negocio)
     return negocio
@@ -65,6 +83,7 @@ CAMPOS_EDITABLES = {
     "nombre": "nombre",
     "contacto": "contacto",
     "plan": "plan",
+    "equipos": "equipos_permitidos",
 }
 
 
@@ -80,6 +99,8 @@ def _valor_de(negocio, campo, texto):
                 f"El cupo no puede quedar en {cupo}: tiene {en_uso} equipos en uso. Cancela alguno primero."
             )
         return cupo
+    if campo == "equipos":
+        return _equipos_validos(texto)
     texto = texto.strip()
     largo = Negocio._meta.get_field(CAMPOS_EDITABLES[campo]).max_length
     if campo in ("nombre", "plan") and not texto:
@@ -172,6 +193,15 @@ def _vencimiento(negocio, emitida):
     )
 
 
+def _modulos_de(negocio):
+    propios = [
+        m
+        for m in negocio.modulos
+        if not (isinstance(m, str) and m.startswith(licencia.PREFIJO_EQUIPOS))
+    ]
+    return [*propios, licencia.modulo_de_equipos(negocio.equipos_permitidos)]
+
+
 def emitir(instalacion):
     negocio = instalacion.negocio
     emitida = reloj.ahora().replace(microsecond=0)
@@ -185,7 +215,7 @@ def emitir(instalacion):
             "negocio": str(negocio.pk),
             "instalacion": instalacion.huella,
             "plan": negocio.plan,
-            "modulos": list(negocio.modulos),
+            "modulos": _modulos_de(negocio),
             "serie": instalacion.serie,
             "emitida": licencia.texto_de(emitida),
             "vence": licencia.texto_de(_vencimiento(negocio, emitida)),

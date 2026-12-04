@@ -9,6 +9,12 @@ def _ahora():
     return reloj.ahora()
 
 
+def equipos_base():
+    from . import ajustes
+
+    return ajustes.valor("equipos_base")
+
+
 class Negocio(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     nombre = models.CharField(max_length=120)
@@ -16,6 +22,7 @@ class Negocio(models.Model):
     plan = models.CharField(max_length=40, default="base")
     modulos = models.JSONField(default=list)
     instalaciones_permitidas = models.PositiveIntegerField(default=1)
+    equipos_permitidos = models.PositiveIntegerField(default=equipos_base)
     pagado_hasta = models.DateField(null=True, blank=True)
     revocado = models.BooleanField(default=False)
     creado = models.DateTimeField(default=_ahora)

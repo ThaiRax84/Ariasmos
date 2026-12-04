@@ -221,3 +221,55 @@ def test_deshacer_una_cancelacion_respeta_el_tope_de_instalaciones(negocio):
     servicios.revocar(negocio, segundo.huella)
     servicios.revocar(negocio, primero.huella, deshacer=True)
     assert not Instalacion.objects.get(huella=primero.huella).revocada
+
+
+def _modulos_emitidos(negocio):
+    equipo = Equipo()
+    assert equipo.activar(servicios.crear_codigo(negocio)).status_code == 200
+    instalacion = Instalacion.objects.get(huella=equipo.huella)
+    return licencia.abrir(
+        servicios.emitir(instalacion), [llave.publica()], "licencia"
+    )["modulos"]
+
+
+def test_un_negocio_nuevo_nace_con_la_base_y_la_licencia_lleva_un_solo_tope(negocio):
+    assert negocio.equipos_permitidos == 3
+    negocio.modulos = ["inventario", "equipos:99"]
+    negocio.save()
+    assert _modulos_emitidos(negocio) == ["inventario", "equipos:3"]
+
+
+def test_emitir_solo_quita_el_prefijo_en_minusculas(negocio):
+    negocio.modulos = ["EQUIPOS:7"]
+    negocio.save()
+    assert _modulos_emitidos(negocio) == ["EQUIPOS:7", "equipos:3"]
+
+
+def test_la_base_sale_del_ajuste_y_el_tope_se_valida_con_el_maximo(db):
+    Ajuste.objects.create(clave="equipos_base", valor=2)
+    assert servicios.crear_negocio("Dos").equipos_permitidos == 2
+    assert servicios.crear_negocio("Cuatro", equipos=4).equipos_permitidos == 4
+    with pytest.raises(ValueError, match="van de 1 a 4"):
+        servicios.crear_negocio("Cinco", equipos=5)
+    negocio = servicios.crear_negocio("Editable")
+    for texto in ("0", "5", "x", "", "2.5", "4x", " 2"):
+        with pytest.raises(ValueError, match=r"^Las computadoras por negocio van de 1 a 4\.$"):
+            servicios.editar_negocio(negocio, "equipos", texto)
+    assert servicios.editar_negocio(negocio, "equipos", "4") == (2, 4)
+    assert Bitacora.objects.filter(accion="negocio_editado", negocio=negocio).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_la_migracion_deja_a_los_negocios_existentes_con_la_base(db):
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    ejecutor = MigrationExecutor(connection)
+    ejecutor.migrate([("emision", "0002_codigo_cifrado")])
+    anterior = ejecutor.loader.project_state([("emision", "0002_codigo_cifrado")]).apps
+    negocio_viejo = anterior.get_model("emision", "Negocio").objects.create(nombre="Viejo")
+    ejecutor = MigrationExecutor(connection)
+    ejecutor.migrate(ejecutor.loader.graph.leaf_nodes())
+    from emision.models import Negocio
+
+    assert Negocio.objects.get(pk=negocio_viejo.pk).equipos_permitidos == 3

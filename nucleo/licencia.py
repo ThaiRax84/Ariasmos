@@ -83,12 +83,32 @@ FORMATO_FECHA = "%Y-%m-%dT%H:%M:%SZ"
 ANIO_MAXIMO = 9000
 GRACIA_MAXIMA = 366
 SERIE_MAXIMA = 2**53
+PREFIJO_EQUIPOS = "equipos:"
+PATRON_EQUIPOS = re.compile(r"[0-9]{1,2}", re.ASCII)
 
 
 class LicenciaInvalida(Exception):
     def __init__(self, motivo):
         super().__init__(motivo)
         self.motivo = motivo
+
+
+def modulo_de_equipos(n):
+    return f"{PREFIJO_EQUIPOS}{n}"
+
+
+def equipos_de(modulos):
+    if not isinstance(modulos, list):
+        return None
+    topes = [
+        int(m[len(PREFIJO_EQUIPOS) :])
+        for m in modulos
+        if isinstance(m, str)
+        and m.startswith(PREFIJO_EQUIPOS)
+        and PATRON_EQUIPOS.fullmatch(m[len(PREFIJO_EQUIPOS) :])
+    ]
+    topes = [n for n in topes if n >= 1]
+    return min(topes, default=None)
 
 
 def serializar(carga):

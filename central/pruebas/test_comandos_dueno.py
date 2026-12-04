@@ -123,7 +123,7 @@ def test_peek_muestra_todo_del_negocio_por_nombre():
         f"ID: {escuela.pk}",
         f"llave_pública: {publica}",
         salida[3],
-        "pago: pagado hasta 31/12/2027 | equipos 1 de 1",
+        "pago: pagado hasta 31/12/2027 | equipos 1 de 1 | computadoras hasta 3",
     ]
     assert salida[3].startswith(f"licencia: {codigo} (sin usar, vence el ")
     assert salida[5:] == [
@@ -140,7 +140,7 @@ def test_peek_un_solo_dato(que):
         "id": str(escuela.pk),
         "llave": base64.b64encode(llave.publica()).decode("ascii"),
         "licencia": "sin código",
-        "pago": "sin pago registrado | equipos 0 de 1",
+        "pago": "sin pago registrado | equipos 0 de 1 | computadoras hasta 3",
         "huella": "Ningún equipo se ha activado todavía.",
     }[que]
     assert salida == esperado
@@ -219,8 +219,8 @@ def test_peek_todos_con_cada_dato():
         f"Infinite College: {escuela.pk}",
     ]
     assert correr("peek", "todos", "pago").splitlines() == [
-        "Gimnasio: sin pago registrado | equipos 0 de 1",
-        "Infinite College: sin pago registrado | equipos 1 de 1",
+        "Gimnasio: sin pago registrado | equipos 0 de 1 | computadoras hasta 3",
+        "Infinite College: sin pago registrado | equipos 1 de 1 | computadoras hasta 3",
     ]
     todo = correr("peek", "todos").splitlines()
     assert (
@@ -319,3 +319,33 @@ def test_manage_sin_decir_que_cambiar():
     alta("Infinite College")
     with pytest.raises(CommandError, match="Di qué cambiar"):
         correr("manage", "Infinite College")
+
+
+def test_negocio_nuevo_y_manage_con_equipos_y_peek_lo_muestra():
+    from emision.models import Bitacora
+
+    assert alta("Normal").equipos_permitidos == 3
+    correr("negocio_nuevo", "--nombre", "Grande", "--equipos", "4")
+    grande = Negocio.objects.get(nombre="Grande")
+    assert grande.equipos_permitidos == 4
+    assert "computadoras hasta 4" in correr("peek", "Grande", "pago")
+    salida = correr("manage", "Normal", "--equipos", "2", "--contacto", "Ana")
+    assert "Su programa recibe el cambio en su siguiente renovación." in salida
+    assert Negocio.objects.get(nombre="Normal").equipos_permitidos == 2
+    assert Bitacora.objects.filter(accion="negocio_editado", datos__campo="equipos").exists()
+
+
+@pytest.mark.parametrize("valor", ["0", "5", "x"])
+def test_manage_equipos_fuera_de_rango_no_cambia_nada(valor):
+    negocio = alta("Normal")
+    with pytest.raises(CommandError, match="van de 1 a 4"):
+        correr("manage", "Normal", "--equipos", valor, "--contacto", "Ana")
+    negocio.refresh_from_db()
+    assert (negocio.equipos_permitidos, negocio.contacto) == (3, "")
+
+
+@pytest.mark.parametrize("valor", ["0", "5"])
+def test_negocio_nuevo_con_equipos_fuera_de_rango_no_da_de_alta(valor):
+    with pytest.raises(CommandError, match="van de 1 a 4"):
+        correr("negocio_nuevo", "--nombre", "Otro", "--equipos", valor)
+    assert not Negocio.objects.exists()

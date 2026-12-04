@@ -27,7 +27,7 @@ Si corres `inicializar_central` otra vez sobre la misma carpeta, no cambia la co
 python manage.py negocio_nuevo --nombre "Nombre del negocio" --contacto "Quien lo atiende" --instalaciones 1
 ```
 
-Imprime el identificador del negocio y lo anota en `Licencias_en_alta.txt` (ver abajo). `--instalaciones` es cuántos equipos puede activar. Para ver a todos: `python manage.py negocios` (pago, equipos, última renovación y versión).
+Imprime el identificador del negocio y lo anota en `Licencias_en_alta.txt` (ver abajo). `--instalaciones` es cuántos equipos puede activar con licencia (computadoras principales). `--equipos` (opcional) es cuántas computadoras puede usar el negocio en total, la principal incluida; sin decirlo vale el ajuste `equipos_base` (3) y no puede pasar de `equipos_maximo` (4). Para ver a todos: `python manage.py negocios` (pago, equipos, última renovación y versión).
 
 **Atajo `last_id`.** En `registrar_pago` y `codigo_activacion` puedes escribir `last_id` en lugar del identificador: Central usa el último negocio dado de alta. Solo funciona si ese alta tiene menos de 24 horas; si no, se niega y te muestra el identificador para que lo escribas.
 
@@ -51,9 +51,10 @@ Busca el negocio por su nombre (sin importar mayúsculas, o solo una parte si no
 python manage.py manage "Infinite College" --cupo 3
 python manage.py manage "Infinite College" --nombre "Infinite Kids College" --contacto "Dirección"
 python manage.py manage "Infinite College" --plan base
+python manage.py manage "Infinite College" --equipos 4
 ```
 
-Busca el negocio igual que `peek`. Las opciones son las mismas palabras que en `negocio_nuevo` (salvo `--cupo`, que allá se llama `--instalaciones`) y se pueden combinar: si una falla, no se cambia ninguna. `--cupo` es cuántos equipos puede tener con licencia: no puede quedar por debajo de los que ya están en uso (cancela alguno primero). `--nombre` no puede repetir el de otro negocio. El plan nuevo le llega al programa del cliente en su siguiente renovación. Cada cambio queda en la bitácora de Central con el valor de antes y el de después.
+Busca el negocio igual que `peek`. Las opciones son las mismas palabras que en `negocio_nuevo` (salvo `--cupo`, que allá se llama `--instalaciones`) y se pueden combinar: si una falla, no se cambia ninguna. `--cupo` es cuántos equipos puede tener con licencia: no puede quedar por debajo de los que ya están en uso (cancela alguno primero). `--nombre` no puede repetir el de otro negocio. `--equipos` es cuántas computadoras puede usar el negocio en total (de 1 al máximo); no es lo mismo que `--cupo`, que cuenta las instalaciones con licencia, es decir, las computadoras principales. El plan y las computadoras nuevas le llegan al programa del cliente en su siguiente renovación; el programa no expulsa las computadoras que ya estaban aprobadas, solo impide aprobar otra por encima del tope. `peek … pago` muestra el tope como `computadoras hasta N`. Cada cambio queda en la bitácora de Central con el valor de antes y el de después.
 
 ## Sacar un código de activación
 
