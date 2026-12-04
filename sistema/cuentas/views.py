@@ -14,7 +14,6 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from auditoria.servicios import diferencias, registrar
-from licencias import servicios as licencias_servicios
 from nucleo import totp
 
 from . import conectar as conectar_mod
@@ -503,10 +502,9 @@ def rol_editar(request, pk):
 def dispositivos(request):
     pendientes = Dispositivo.objects.filter(estado=Dispositivo.PENDIENTE, creado__gte=timezone.now() - timedelta(days=7))
     otros = Dispositivo.objects.exclude(estado=Dispositivo.PENDIENTE).select_related("aprobado_por")
-    tope = licencias_servicios.equipos_permitidos()
-    contexto = {"pendientes": pendientes[:50], "otros": otros, "formulario": FormularioAprobarDispositivo(), "tope": tope}
-    if tope is not None:
-        contexto["en_uso"] = servicios.equipos_en_uso()
+    en_uso = servicios.equipos_en_uso()
+    aviso, tope = servicios.aviso_de_equipos(en_uso)
+    contexto = {"pendientes": pendientes[:50], "otros": otros, "formulario": FormularioAprobarDispositivo(), "tope": tope, "en_uso": en_uso, "aviso": aviso}
     return render(request, "cuentas/dispositivos.html", contexto)
 
 

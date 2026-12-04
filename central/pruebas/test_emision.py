@@ -273,3 +273,8 @@ def test_la_migracion_deja_a_los_negocios_existentes_con_la_base(db):
     from emision.models import Negocio
 
     assert Negocio.objects.get(pk=negocio_viejo.pk).equipos_permitidos == 3
+
+
+def test_si_la_base_pasa_del_maximo_el_negocio_nuevo_nace_con_el_maximo(db):
+    Ajuste.objects.create(clave="equipos_base", valor=6)
+    assert servicios.crear_negocio("Tope").equipos_permitidos == 4

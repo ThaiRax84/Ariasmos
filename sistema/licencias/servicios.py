@@ -177,11 +177,15 @@ def situacion():
     return _leer()[0]
 
 
-def equipos_permitidos():
+def permiso_de_equipos():
     actual, carga = _leer()
     if actual.estado not in ("vigente", "gracia"):
-        return None
-    return licencia.equipos_de(carga["modulos"])
+        return actual.estado, None
+    return actual.estado, licencia.equipos_de(carga["modulos"])
+
+
+def equipos_permitidos():
+    return permiso_de_equipos()[1]
 
 
 def situacion_para_banda():

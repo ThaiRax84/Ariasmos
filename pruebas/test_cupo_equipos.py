@@ -99,21 +99,58 @@ def test_pasado_del_tope_nadie_sale_pero_no_entra_otro(central):
     assert not Dispositivo.objects.filter(codigo="NUEVO", estado=Dispositivo.APROBADO).exists()
 
 
-def test_reaprobar_una_ya_aprobada_no_cuenta_dos_veces(central):
-    con_tope(central, ["equipos:2"])
-    aprobados(2)
-    ya = Dispositivo.objects.filter(estado=Dispositivo.APROBADO).first()
-    cuentas.aprobar_dispositivo(ya, None, "Renombrada")
-    assert Dispositivo.objects.get(pk=ya.pk).nombre == "Renombrada"
-
-
-def test_sin_licencia_o_sin_tope_no_hay_limite(central):
+def test_licencia_vigente_sin_tope_no_limita(central):
     aprobados(5)
-    assert licencias.equipos_permitidos() is None
-    cuentas.aprobar_dispositivo(pendiente("A"), None, "Uno")
     con_tope(central, [])
     assert licencias.equipos_permitidos() is None
     cuentas.aprobar_dispositivo(pendiente("B"), None, "Dos")
+
+
+def test_por_activar_solo_deja_entrar_la_primera(central):
+    assert licencias.situacion().estado == "por_activar"
+    cuentas.aprobar_dispositivo(pendiente("A"), None, "Uno")
+    segunda = pendiente("B")
+    with pytest.raises(cuentas.CupoDeEquipos) as error:
+        cuentas.aprobar_dispositivo(segunda, None, "Dos")
+    assert str(error.value) == "Activa tu licencia para conectar más computadoras."
+    segunda.refresh_from_db()
+    assert segunda.estado == Dispositivo.PENDIENTE
+
+
+def test_seis_antes_de_activar_se_quedan_pero_no_entra_otra(central):
+    aprobados(6)
+    with pytest.raises(cuentas.CupoDeEquipos):
+        cuentas.aprobar_dispositivo(pendiente(), None, "Caja")
+    assert cuentas.equipos_en_uso() == 6
+
+
+def test_solo_consulta_solo_deja_entrar_la_primera_y_el_comando_tambien(central):
+    from datetime import timedelta
+
+    con_tope(central, ["equipos:5"])
+    central.ahora += timedelta(days=100)
+    assert licencias.situacion().estado == "solo_consulta"
+    cuentas.aprobar_dispositivo(pendiente("A"), None, "Uno")
+    segunda = pendiente("ZZ8")
+    with pytest.raises(CommandError, match="Tu licencia no está vigente. Reactívala para conectar más computadoras."):
+        call_command("aprobar_dispositivo", "ZZ8")
+    segunda.refresh_from_db()
+    assert segunda.estado == Dispositivo.PENDIENTE and cuentas.equipos_en_uso() == 1
+
+
+def test_reaprobar_una_ya_aprobada_nunca_se_rechaza(central):
+    aprobados(2)
+    ya = Dispositivo.objects.filter(estado=Dispositivo.APROBADO).first()
+    cuentas.aprobar_dispositivo(ya, None, "Sin licencia")
+    con_tope(central, ["equipos:1"])
+    cuentas.aprobar_dispositivo(ya, None, "Con tope pasado")
+    assert Dispositivo.objects.get(pk=ya.pk).nombre == "Con tope pasado"
+
+
+def test_la_pantalla_equipos_explica_por_que_no_sin_licencia_vigente(central):
+    roles = configurar("escuela")
+    propio = cliente(nuevo_usuario("jefa", roles["Supervisión"]))
+    assert "Activa tu licencia para conectar más computadoras." in propio.get(reverse("dispositivos")).content.decode()
 
 
 def test_en_estado_libre_no_hay_tope(db, monkeypatch):

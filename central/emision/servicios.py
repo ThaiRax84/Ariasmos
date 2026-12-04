@@ -8,7 +8,7 @@ from django.db.models import F
 from nucleo import licencia
 
 from . import ajustes, control, llave, reloj
-from .models import Bitacora, CodigoActivacion, Instalacion, Negocio
+from .models import Bitacora, CodigoActivacion, Instalacion, Negocio, equipos_base
 
 ALFABETO = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 LARGO_CODIGO = 20
@@ -61,7 +61,7 @@ def crear_negocio(
     if instalaciones < 1:
         raise ValueError("Un negocio necesita al menos una instalación permitida.")
     equipos = (
-        ajustes.valor("equipos_base")
+        equipos_base()
         if equipos is None
         else _equipos_validos(str(equipos))
     )

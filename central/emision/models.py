@@ -12,7 +12,7 @@ def _ahora():
 def equipos_base():
     from . import ajustes
 
-    return ajustes.valor("equipos_base")
+    return min(ajustes.valor("equipos_base"), ajustes.valor("equipos_maximo"))
 
 
 class Negocio(models.Model):

@@ -82,25 +82,42 @@ def poner_cookie_dispositivo(respuesta, credencial):
 
 
 class CupoDeEquipos(Exception):
-    def __init__(self, tope):
-        if tope == 1:
-            texto = "Tu licencia permite 1 computadora y ya está en uso."
-        else:
-            texto = f"Tu licencia permite {tope} computadoras y ya están todas en uso."
-        super().__init__(f"{texto} Quita una en Equipos o pide que te amplíen la licencia.")
+    pass
+
+
+SIN_LICENCIA = {
+    "por_activar": "Activa tu licencia para conectar más computadoras.",
+    "solo_consulta": "Tu licencia no está vigente. Reactívala para conectar más computadoras.",
+}
+
+
+def _mensaje_de_tope(tope):
+    if tope == 1:
+        texto = "Tu licencia permite 1 computadora y ya está en uso."
+    else:
+        texto = f"Tu licencia permite {tope} computadoras y ya están todas en uso."
+    return f"{texto} Quita una en Equipos o pide que te amplíen la licencia."
 
 
 def equipos_en_uso():
     return Dispositivo.objects.filter(estado=Dispositivo.APROBADO).count()
 
 
+def aviso_de_equipos(en_uso):
+    estado, tope = licencias_servicios.permiso_de_equipos()
+    if estado in SIN_LICENCIA and en_uso >= 1:
+        return SIN_LICENCIA[estado], tope
+    if tope is not None and en_uso >= tope:
+        return _mensaje_de_tope(tope), tope
+    return None, tope
+
+
 def _exigir_lugar(dispositivo):
-    tope = licencias_servicios.equipos_permitidos()
-    if tope is None:
+    if Dispositivo.objects.filter(pk=dispositivo.pk, estado=Dispositivo.APROBADO).exists():
         return
-    propio = Dispositivo.objects.filter(pk=dispositivo.pk, estado=Dispositivo.APROBADO).count()
-    if equipos_en_uso() - propio >= tope:
-        raise CupoDeEquipos(tope)
+    aviso, _ = aviso_de_equipos(equipos_en_uso())
+    if aviso:
+        raise CupoDeEquipos(aviso)
 
 
 def aprobar_dispositivo(dispositivo, usuario, nombre, request=None):
