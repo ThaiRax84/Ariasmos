@@ -10,11 +10,12 @@ OPCIONES = {
     "nombre": "Nombre nuevo del negocio",
     "contacto": "Quién lo atiende",
     "plan": "Plan del negocio",
+    "equipos": "Cuántas computadoras puede usar en total",
 }
 
 
 class Command(BaseCommand):
-    help = "Cambia datos de un negocio ya dado de alta: --cupo, --nombre, --contacto, --plan (uno o varios)"
+    help = "Cambia datos de un negocio ya dado de alta: --cupo, --nombre, --contacto, --plan, --equipos (uno o varios)"
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -28,7 +29,7 @@ class Command(BaseCommand):
         cambios = {c: opciones[c] for c in OPCIONES if opciones[c] is not None}
         if not cambios:
             raise CommandError(
-                "Di qué cambiar: --cupo, --nombre, --contacto o --plan. Para solo ver, usa peek."
+                "Di qué cambiar: --cupo, --nombre, --contacto, --plan o --equipos. Para solo ver, usa peek."
             )
         negocio = buscar(opciones["negocio"])
         try:
@@ -51,4 +52,8 @@ class Command(BaseCommand):
         if "plan" in cambios:
             self.stdout.write(
                 "Su programa recibe el plan nuevo en su siguiente renovación."
+            )
+        if "equipos" in cambios:
+            self.stdout.write(
+                "Su programa recibe el cambio en su siguiente renovación."
             )

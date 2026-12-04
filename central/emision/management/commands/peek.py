@@ -63,7 +63,8 @@ def pago(negocio):
     en_uso = Instalacion.objects.filter(negocio=negocio, revocada=False).count()
     cancelado = " | NEGOCIO CANCELADO" if negocio.revocado else ""
     return (
-        f"{pagado} | equipos {en_uso} de {negocio.instalaciones_permitidas}{cancelado}"
+        f"{pagado} | equipos {en_uso} de {negocio.instalaciones_permitidas}"
+        f" | computadoras hasta {negocio.equipos_permitidos}{cancelado}"
     )
 
 

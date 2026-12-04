@@ -97,6 +97,8 @@ Si te saltaste ese paso, Dirección verá un aviso en el inicio hasta que la gua
 
 ## 5. Instalar las computadoras adicionales
 
+Tu licencia dice cuántas computadoras puede usar el negocio, la principal incluida. Cuando todas están en uso, el programa no deja aprobar otra: quita una en **Equipos** o pide que te amplíen la licencia (el cambio llega con la siguiente renovación). Las computadoras que ya estaban aprobadas nunca se desconectan por esto. Sin licencia, o si la licencia no trae tope, no hay límite.
+
 Cada computadora adicional instala el programa Ariasmos con el mismo instalador y se conecta a la principal con un **archivo de conexión**. No instala Python, servicios ni reglas del cortafuegos, y no guarda datos del negocio.
 
 El archivo de conexión lleva tres cosas: la **dirección** de la computadora principal (su nombre o su IP), el **puerto** y la **huella SHA-256** de su certificado. La huella es la que permite que el programa compruebe que habla con tu computadora principal y no con otra: Ariasmos se niega a conectarse si el certificado no coincide. No contiene contraseñas ni datos del negocio, pero quien lo cambiara podría apuntar una computadora a otro servidor: **pásalo con una memoria USB o en persona, nunca por correo ni por un chat**.

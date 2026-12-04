@@ -49,6 +49,9 @@ Las llaves de prueba se generan al vuelo; no hay secretos ni datos reales.
 - 3 dic 2026, fase 22, vuelta 2. Lo ordenó el arquitecto; Máximo lo ve en el PR.
 - `pulido/test_billetes.py` (`_caso_reversion_de_pago`): el pago que luego se revierte ahora se cobra con billetes exactos (200 + 100 + 50) en vez de un billete de 500 con cambio. Motivo: Máximo decidió que toda salida de efectivo compruebe que la caja tiene esos billetes; el control «con las piezas correctas se registra» devolvía billetes que la caja nunca recibió. Lo que la prueba afirma no cambia.
 
+- 4 dic 2026, fase 1.0.1, tras el ataque. Lo ordenó el arquitecto; Máximo lo ve en el PR.
+- `cupo_equipos/test_cupo_equipos.py`: el caso «sin licencia activada se aprueba sin límite» se quitó de `test_4_sin_tope_se_aprueba_sin_limite` y se añadieron `test_4_sin_activar_solo_entra_la_primera…` y `test_4_licencia_sin_vigencia_solo_entra_la_primera`. Motivo: el ataque aprobó 6 computadoras antes de activar una licencia de 2 y se quedaron las 6; y con la licencia vencida el comando de consola aprobaba sin límite. Ahora, sin licencia vigente solo entra la primera computadora (la necesaria para activar o reactivar); las ya aprobadas se quedan.
+
 ## Fase 18b (transferencias)
 
 Pruebas de ataque escritas contra `contrato-18b-transferencias.md` (sección 6, con los ajustes de la sección 7: solo recepción, sin `transferencias_whatsapp`), en `transferencias/test_transferencias.py`, una por ataque:
@@ -153,3 +156,13 @@ Pruebas de ataque escritas contra las secciones 12, 12-bis, 12-ter y 12-quater d
 `cep.consultar` y los temporizadores se sustituyen; las ayudas están en `transferencias_vias/ayudas.py`.
 
     python -m pytest -q selladas/transferencias_vias -p no:randomly
+## Fase 1.0.1 (Central limita cuántas computadoras usa cada negocio)
+
+Pruebas de ataque escritas contra la sección 4 del contrato 1.0.1 antes de construir. Programa en `cupo_equipos/test_cupo_equipos.py` (53 pruebas: ataques 1 a 8 y 10); Central en `central/test_cupo_equipos.py` (26 pruebas: ataque 9). Las ayudas están en `cupo_equipos/ayudas.py` y reutilizan `licencia_autenticador` (llaves de prueba, licencia firmada) y `pruebas.conftest` (cada cliente de prueba trae su computadora aprobada, que cuenta para el tope).
+
+- Controles que pasan desde antes: sin tope en `libre`, `por_activar` y licencia sin `equipos:N`; `CAMPOS["licencia"]` y `FORMATO` sin cambio; una licencia con `equipos:3` pasa `licencia.abrir`; solo `aprobar_dispositivo` pone `APROBADO` (búsqueda AST en `sistema/`).
+- El ataque 7 usa dos hilos reales con barrera contra la base SQLite de pruebas (`transaction=True`).
+- Ninguna solicitud del producto aprueba computadoras hoy: el camino «solicitud» lo cubre la búsqueda AST.
+
+    python -m pytest -q selladas/cupo_equipos -p no:randomly
+    python -m pytest -q --ds=proyecto_central.ajustes_pruebas selladas/central -p no:randomly
