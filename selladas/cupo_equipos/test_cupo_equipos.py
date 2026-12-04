@@ -130,7 +130,7 @@ def _preparar(estado, encender):
     instalar(privada, ["inventario", "otro:3"])
 
 
-@pytest.mark.parametrize("estado", ["libre", "por_activar", "licencia_sin_equipos"])
+@pytest.mark.parametrize("estado", ["libre", "licencia_sin_equipos"])
 def test_4_sin_tope_se_aprueba_sin_limite(personas, encender, estado):
     _preparar(estado, encender)
     llenar_hasta(6)
@@ -144,6 +144,40 @@ def test_4_sin_tope_se_aprueba_sin_limite(personas, encender, estado):
 def test_4_sin_tope_equipos_permitidos_es_none(personas, encender, estado):
     _preparar(estado, encender)
     assert tope() is None
+
+
+SIN_ACTIVAR = "Activa tu licencia para conectar más computadoras."
+SIN_VIGENCIA = "Tu licencia no está vigente. Reactívala para conectar más computadoras."
+
+
+def test_4_sin_activar_solo_entra_la_primera_y_las_ya_aprobadas_se_quedan(personas, encender):
+    from cuentas.models import Dispositivo
+
+    encender()
+    assert licencias.situacion().estado == "por_activar"
+    llenar_hasta(3)
+    error = intentar_aprobar(pendiente(), personas["dir"])
+    assert es_cupo(error) and str(error) == SIN_ACTIVAR
+    assert aprobados() == 3, "Las ya aprobadas se quedan; no entra otra"
+    Dispositivo.objects.all().delete()
+    assert intentar_aprobar(pendiente(), personas["dir"]) is None, "La primera computadora siempre entra"
+    assert es_cupo(intentar_aprobar(pendiente(), personas["dir"])) and aprobados() == 1
+
+
+def test_4_licencia_sin_vigencia_solo_entra_la_primera(personas, central, monkeypatch):
+    from cuentas.models import Dispositivo
+
+    instalar(central, ["equipos:5"], dias=1)
+    base = reloj.ahora()
+    monkeypatch.setattr(reloj, "ahora", lambda: base + timedelta(days=30))
+    assert licencias.situacion().estado == "solo_consulta"
+    llenar_hasta(2)
+    error = intentar_aprobar(pendiente(), personas["dir"])
+    assert es_cupo(error) and str(error) == SIN_VIGENCIA
+    assert aprobados() == 2
+    Dispositivo.objects.all().delete()
+    assert intentar_aprobar(pendiente(), personas["dir"]) is None, "Sin ninguna aprobada, la primera entra para poder reactivar"
+    assert aprobados() == 1
 
 
 def test_4_tope_en_vigente_y_gracia_pero_no_en_solo_consulta(personas, central, monkeypatch):
