@@ -10,6 +10,9 @@
   var MONEDA_INICIAL = /^(RD\$|US\$|S\/|\$|\u20AC|\u20A1|Q)/;
   var MONEDA_FINAL = /[A-Za-z]{3}$/;
   var MILES = /^\d{1,3}(,\d{3})+$/;
+  var MILES_CON_DECIMALES = /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/;
+  var COMA_DECIMAL = /^\d+,\d{1,2}$/;
+  var SOLO_PUNTO = /^\d+\.?\d*$/;
   var SEGUNDO_PUNTO = /\..*\./;
   var TRES_DECIMALES = /\.[0-9]{3}/;
   var COMA_TRAS_PUNTO = /\..*,/;
@@ -33,7 +36,13 @@
   }
 
   function entendido(texto) {
-    return parseFloat(texto.indexOf(".") === -1 ? texto.split(",").join(".") : texto.split(",").join(""));
+    if (MILES_CON_DECIMALES.test(texto)) {
+      return parseFloat(texto.split(",").join(""));
+    }
+    if (COMA_DECIMAL.test(texto)) {
+      return parseFloat(texto.split(",").join("."));
+    }
+    return SOLO_PUNTO.test(texto) ? parseFloat(texto) : NaN;
   }
 
   function escribible(tipo, texto) {
@@ -50,14 +59,17 @@
     ultimos.set(campo, campo.value);
   }
 
-  function ultimoAceptado(campo) {
-    return ultimos.has(campo) ? ultimos.get(campo) : campo.defaultValue || "";
+  function ultimoAceptado(campo, tipo) {
+    if (ultimos.has(campo)) {
+      return ultimos.get(campo);
+    }
+    return permitido(tipo, campo.defaultValue || "") ? campo.defaultValue || "" : "";
   }
 
   function aplicarCantidad(campo, tipo) {
     var nuevo = sinAdorno(tipo, campo.value);
     if (!permitido(tipo, nuevo) || nuevo.length > maximo(campo)) {
-      campo.value = ultimoAceptado(campo);
+      campo.value = ultimoAceptado(campo, tipo);
       return;
     }
     if (nuevo !== campo.value) {

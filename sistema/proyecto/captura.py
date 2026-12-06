@@ -1,5 +1,3 @@
-import re
-
 from django import forms
 from django.forms.boundfield import BoundField
 from django.forms.renderers import DjangoTemplates
@@ -38,10 +36,6 @@ class CampoGuiado(BoundField):
 
 class Renderizador(DjangoTemplates):
     bound_field_class = CampoGuiado
-
-
-class CampoEntero(forms.IntegerField):
-    re_decimal = re.compile(r"(?!)")
 
 
 class EntradaAdornada(forms.TextInput):

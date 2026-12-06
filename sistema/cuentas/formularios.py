@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth import password_validation
 
 from configuracion.models import parametro
-from proyecto.captura import CampoContrasena, CampoDigitos, CampoEntero, CampoGuiadoTexto, CampoUsuario
+from proyecto.captura import CampoContrasena, CampoDigitos, CampoGuiadoTexto, CampoUsuario
 from proyecto.dependencias import ConDependencias, depende
 
 from .models import Rol, Usuario
@@ -121,8 +121,8 @@ class FormularioAprobarDispositivo(forms.Form):
 class FormularioDelegacion(forms.Form):
     receptor = forms.ModelChoiceField(label="Persona", queryset=Usuario.objects.none())
     permiso = forms.ChoiceField(label="Permiso")
-    dias = CampoEntero(label="Días de vigencia", required=False, min_value=1)
-    usos = CampoEntero(label="Número de usos", required=False, min_value=1, max_value=1000)
+    dias = forms.IntegerField(label="Días de vigencia", required=False, min_value=1)
+    usos = forms.IntegerField(label="Número de usos", required=False, min_value=1, max_value=1000)
     motivo = forms.CharField(label="Motivo", max_length=200, required=False)
 
     def __init__(self, *args, otorgante=None, **kwargs):

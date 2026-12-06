@@ -1,4 +1,6 @@
 import hashlib
+import os
+import sys
 import json
 import shutil
 import subprocess
@@ -186,11 +188,11 @@ const manejadores = {};
 global.window = {};
 global.document = { addEventListener: (tipo, f) => { manejadores[tipo] = f; } };
 eval(fs.readFileSync(process.argv[1], "utf8"));
-function campo(tipo, previo, maximo) {
+function campo(tipo, previo, maximo, sinFoco) {
   const atributos = { "data-acepta": tipo, maxlength: String(maximo) };
   const c = { value: previo, type: "text", selectionStart: previo.length, selectionEnd: previo.length, matches: () => true, getAttribute: (n) => atributos[n] === undefined ? null : atributos[n],
     setRangeText(t, i, f) { c.value = c.value.slice(0, i) + t + c.value.slice(f); c.selectionStart = c.selectionEnd = i + t.length; } };
-  manejadores.focusin({ target: c });
+  if (sinFoco) { c.defaultValue = previo; } else { manejadores.focusin({ target: c }); }
   return c;
 }
 const acciones = {
@@ -205,8 +207,9 @@ const acciones = {
   soltar(c, texto) { c.value = texto; manejadores.input({ target: c }); },
 };
 const salida = JSON.parse(process.argv[2]).map(([accion, tipo, previo, texto, maximo]) => {
-  const c = campo(tipo, previo, maximo || 20);
-  acciones[accion](c, texto);
+  const sinFoco = accion === "sinfoco";
+  const c = campo(tipo, previo, maximo || 20, sinFoco);
+  acciones[sinFoco ? "soltar" : accion](c, texto);
   return c.value;
 });
 console.log(JSON.stringify(salida));
@@ -223,7 +226,8 @@ CASOS_JS = [
     ["tecla", "dinero", "1.5", ",", "1.5,"], ["tecla", "dinero", "", "-", ""], ["tecla", "entero", "12", ".", "12"],
     ["soltar", "dinero", "7", "$150", "150"], ["soltar", "dinero", "7", "ab1", "7"], ["soltar", "dinero", "7", "1.234", "1.234"],
     ["soltar", "entero", "7", "1.5", "7"], ["tecla", "hora", "12:3", "4", "12:34"], ["soltar", "hora", "", "12:3x", "12:3"],
-    ["soltar", "usuario", "", "a b", "ab"],
+    ["soltar", "usuario", "", "a b", "ab"], ["tecla", "porcentaje", "1,00", "0", "1,00"], ["tecla", "porcentaje", "12,", "5", "12,5"],
+    ["sinfoco", "dinero", "7", "ab1", "7"], ["sinfoco", "dinero", "x", "ab1", ""],
 ]
 
 
@@ -307,8 +311,13 @@ def test_el_porcentaje_del_servidor_rechaza_lo_que_no_cabe_con_mensaje(texto):
 def test_el_entero_del_servidor_rechaza_lo_que_no_es_entero(texto):
     from django import forms
 
-    from proyecto.captura import CampoEntero
-
     with pytest.raises(forms.ValidationError):
-        CampoEntero().clean(texto)
-    assert CampoEntero().clean("12") == 12
+        forms.IntegerField().clean(texto)
+    assert forms.IntegerField().clean("12") == 12
+
+
+def test_un_entero_con_punto_se_rechaza_desde_el_arranque():
+    codigo = "import django; django.setup(); from django import forms\nf = forms.IntegerField()\n" "\ntry:\n f.clean('1.000'); print('ACEPTADO')\nexcept forms.ValidationError:\n print('RECHAZADO')"
+    entorno = {**os.environ, "DJANGO_SETTINGS_MODULE": "proyecto.ajustes_pruebas", "PYTHONPATH": os.pathsep.join(str(RAIZ / c) for c in (".", "sistema"))}
+    resultado = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True, env=entorno, cwd=RAIZ, check=True)
+    assert resultado.stdout.strip() == "RECHAZADO"

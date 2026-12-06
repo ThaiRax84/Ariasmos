@@ -3,7 +3,7 @@ import re
 from django import forms
 
 from nucleo.dinero import ErrorComaImporte, ErrorImporte, a_centavos, a_texto
-from proyecto.captura import CampoEntero, CampoGuiadoTexto, EntradaDinero, EntradaPorcentaje
+from proyecto.captura import CampoGuiadoTexto, EntradaDinero, EntradaPorcentaje
 from proyecto.dependencias import ConDependencias, depende
 from proyecto.plegables import ConPlegables, plegar
 from titulares.models import Agrupacion, Titular
@@ -93,7 +93,7 @@ class FormularioPago(forms.Form):
 
 class FormularioCargoManual(ConDependencias, forms.Form):
     concepto = forms.ModelChoiceField(label="Concepto", queryset=ConceptoCobro.objects.none())
-    cantidad = CampoEntero(label="Cantidad", min_value=1, max_value=1000, initial=1)
+    cantidad = forms.IntegerField(label="Cantidad", min_value=1, max_value=1000, initial=1)
     importe_unitario = CampoImportePositivo(label="Importe por unidad (vacío = el del concepto)", required=False)
 
     def __init__(self, *args, **kwargs):

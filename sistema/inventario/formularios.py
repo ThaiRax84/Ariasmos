@@ -4,7 +4,7 @@ from caja import piezas as control_piezas
 from caja.comprobantes import LIMITE as LIMITE_COMPROBANTE
 from cobros.formularios import CampoImportePositivo
 from cobros.models import ConceptoCobro
-from proyecto.captura import CampoEntero, CampoGuiadoTexto
+from proyecto.captura import CampoGuiadoTexto
 from proyecto.dependencias import ConDependencias, depende
 from proyecto.plegables import ConPlegables, plegar
 
@@ -44,7 +44,7 @@ class FormularioVenta(forms.Form):
         super().__init__(*args, **kwargs)
         self.articulos = list(Articulo.objects.filter(activo=True).order_by("nombre", "clave"))
         for articulo in self.articulos:
-            self.fields[f"{PREFIJO_CANTIDAD}{articulo.pk}"] = CampoEntero(
+            self.fields[f"{PREFIJO_CANTIDAD}{articulo.pk}"] = forms.IntegerField(
                 label=f"Cantidad de {articulo.nombre}",
                 min_value=0,
                 max_value=MAXIMO_CANTIDAD,
@@ -100,7 +100,7 @@ class FormularioDevolucion(ConDependencias, forms.Form):
             libre = (disponibles or {}).get(renglon.pk, 0)
             if libre <= 0:
                 continue
-            self.fields[f"cantidad_{renglon.pk}"] = CampoEntero(label=f"{renglon.articulo.nombre}: cuántos regresan (de {libre})", min_value=0, max_value=libre, required=False, initial=0)
+            self.fields[f"cantidad_{renglon.pk}"] = forms.IntegerField(label=f"{renglon.articulo.nombre}: cuántos regresan (de {libre})", min_value=0, max_value=libre, required=False, initial=0)
             self.fields[f"mal_{renglon.pk}"] = forms.BooleanField(label=f"{renglon.articulo.nombre}: regresa en mal estado (sale como merma)", required=False)
             self.renglones.append(renglon)
         if publico:
@@ -134,7 +134,7 @@ ETIQUETAS_MOTIVO = {RegistroInventario.ENTRADA: "Motivo (compra…)", RegistroIn
 class FormularioRegistro(ConDependencias, forms.Form):
     tipo = forms.ChoiceField(label="Tipo", choices=RegistroInventario.TIPOS, widget=forms.RadioSelect, initial=RegistroInventario.ENTRADA)
     articulo = forms.ModelChoiceField(label="Artículo", queryset=Articulo.objects.none())
-    cantidad = CampoEntero(label="Cantidad", min_value=1, max_value=MAXIMO_CANTIDAD)
+    cantidad = forms.IntegerField(label="Cantidad", min_value=1, max_value=MAXIMO_CANTIDAD)
     motivo = forms.CharField(label="Motivo (compra, daño, pérdida…)", max_length=150)
     nota = forms.CharField(label="Nota (opcional)", max_length=300, required=False)
     comprobante = forms.FileField(label="Comprobante (opcional): foto JPEG o PNG, o PDF, hasta 5 MB", required=False)
@@ -179,7 +179,7 @@ class FormularioCapturaConteo(forms.Form):
         super().__init__(*args, **kwargs)
         self.articulos = list(Articulo.objects.filter(activo=True).order_by("clave"))
         for articulo in self.articulos:
-            self.fields[f"c_{articulo.pk}"] = CampoEntero(label=f"{articulo.clave} · {articulo.nombre}", min_value=0, max_value=MAXIMO_CONTEO, required=False)
+            self.fields[f"c_{articulo.pk}"] = forms.IntegerField(label=f"{articulo.clave} · {articulo.nombre}", min_value=0, max_value=MAXIMO_CONTEO, required=False)
 
     def clean(self):
         datos = super().clean()
@@ -193,9 +193,9 @@ class FormularioCapturaConteo(forms.Form):
 class FormularioConfiguracion(ConPlegables, forms.Form):
     modulo_inventario = forms.BooleanField(label="Llevar inventario de artículos", required=False)
     devoluciones_inventario = forms.BooleanField(label="Aceptar devoluciones de artículos vendidos", required=False)
-    dias_devolucion = CampoEntero(label="Días después de la venta en que se acepta una devolución", min_value=0, max_value=365)
-    dias_conteo_sin_aprobar = CampoEntero(label="Días que un conteo puede esperar aprobación antes de avisar", min_value=1, max_value=60)
-    porcentaje_existencia_baja = CampoEntero(label="Porcentaje de existencia baja: se marca «pocas» cuando quedan este porcentaje o menos de lo que había tras la última entrada o conteo", min_value=1, max_value=99, required=False)
+    dias_devolucion = forms.IntegerField(label="Días después de la venta en que se acepta una devolución", min_value=0, max_value=365)
+    dias_conteo_sin_aprobar = forms.IntegerField(label="Días que un conteo puede esperar aprobación antes de avisar", min_value=1, max_value=60)
+    porcentaje_existencia_baja = forms.IntegerField(label="Porcentaje de existencia baja: se marca «pocas» cuando quedan este porcentaje o menos de lo que había tras la última entrada o conteo", min_value=1, max_value=99, required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

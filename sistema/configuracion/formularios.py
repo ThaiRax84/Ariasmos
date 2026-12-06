@@ -12,7 +12,7 @@ from cuentas import recordados
 from cuentas.formularios import ContrasenaNueva
 from licencias.formularios import FormularioCodigoDeActivacion
 from nucleo.dinero import ErrorImporte, a_centavos
-from proyecto.captura import CampoContrasena, CampoEntero, CampoGuiadoTexto, CampoUsuario
+from proyecto.captura import CampoContrasena, CampoGuiadoTexto, CampoUsuario
 from proyecto.carpetas import con_carpetas
 from proyecto.dependencias import ConDependencias, depende
 from proyecto.plegables import ConPlegables, plegar
@@ -158,7 +158,7 @@ class FormularioParametros(forms.Form):
             if isinstance(defecto, str):
                 self.fields[clave] = forms.CharField(label=descripcion, max_length=200, initial=inicial)
             else:
-                self.fields[clave] = CampoEntero(label=descripcion, min_value=0, max_value=10 ** 11, initial=inicial)
+                self.fields[clave] = forms.IntegerField(label=descripcion, min_value=0, max_value=10 ** 11, initial=inicial)
         if "orden_reparto" in self.fields:
             import json
 
@@ -455,14 +455,14 @@ class FormularioAsistenteConceptos(ConDependencias, forms.Form):
             if concepto.tipo == "recurrente":
                 maximo = {"semanal": 7, "quincenal": 15}.get(concepto.periodicidad, 28)
                 ayuda = {"semanal": "día de la semana en que vence (1 lunes a 7 domingo)", "quincenal": "día en que vence la primera quincena (1 a 15); la segunda, quince días después"}.get(concepto.periodicidad, "día de vencimiento (1 a 28)")
-                self.fields[f"dia_{concepto.pk}"] = CampoEntero(label=f"{concepto.nombre}: {ayuda}", min_value=1, max_value=maximo, required=False)
+                self.fields[f"dia_{concepto.pk}"] = forms.IntegerField(label=f"{concepto.nombre}: {ayuda}", min_value=1, max_value=maximo, required=False)
             if concepto.nombre in (con_recargo or {}):
                 sugerido = (con_recargo or {})[concepto.nombre] or {}
                 self.fields[f"recargo_tipo_{concepto.pk}"] = forms.ChoiceField(label=f"{concepto.nombre}: cómo se calcula el recargo", choices=ReglaRecargo.TIPOS, initial=sugerido.get("tipo", "fijo"), required=False, widget=forms.RadioSelect)
                 self.fields[f"recargo_tipo_{concepto.pk}"].en_fila = True
                 self.fields[f"recargo_importe_{concepto.pk}"] = CampoImporte(label=f"{concepto.nombre}: importe del recargo", required=False, help_text="Ejemplo: 150.00. Vacío, sin recargo.")
                 self.fields[f"recargo_porcentaje_{concepto.pk}"] = CampoPorcentaje(label=f"{concepto.nombre}: porcentaje del recargo", required=False, help_text="Sobre el saldo del cargo. Ejemplo: 10. Vacío, sin recargo.")
-                self.fields[f"recargo_gracia_{concepto.pk}"] = CampoEntero(label=f"{concepto.nombre}: días de gracia", min_value=0, max_value=60, required=False, initial=sugerido.get("dias_gracia", 0), help_text="Días después del vencimiento en que todavía no se cobra.")
+                self.fields[f"recargo_gracia_{concepto.pk}"] = forms.IntegerField(label=f"{concepto.nombre}: días de gracia", min_value=0, max_value=60, required=False, initial=sugerido.get("dias_gracia", 0), help_text="Días después del vencimiento en que todavía no se cobra.")
                 depende(self, f"recargo_importe_{concepto.pk}", f"recargo_tipo_{concepto.pk}", [ReglaRecargo.FIJO])
                 depende(self, f"recargo_porcentaje_{concepto.pk}", f"recargo_tipo_{concepto.pk}", [ReglaRecargo.PORCENTAJE])
 
@@ -572,7 +572,7 @@ class FormularioAsistenteCredito(ConDependencias, forms.Form):
     da_credito = forms.ChoiceField(widget=forms.RadioSelect, label="¿Te pueden quedar a deber?", choices=[(valor, titulo) for valor, titulo, _ in OPCIONES_CREDITO])
     limite = forms.ChoiceField(widget=forms.RadioSelect, label="¿Hasta cuánto te pueden deber?", choices=[("sin_limite", "Sin límite"), ("con_limite", "Con límite")])
     limite_importe = CampoImportePositivo(label="Hasta un monto", required=False)
-    limite_dias = CampoEntero(label="O hasta estos días", min_value=1, max_value=3650, required=False)
+    limite_dias = forms.IntegerField(label="O hasta estos días", min_value=1, max_value=3650, required=False)
     lista_adeudos = forms.BooleanField(label="Hacer una lista de quién te debe", required=False)
     lista_dia = forms.ChoiceField(label="Cada semana, el día", choices=DIAS_DE_LISTA, required=False)
 
@@ -637,9 +637,9 @@ class FormularioCajaCortes(ConPlegables, forms.Form):
     periodo_retiros = forms.ChoiceField(label="Los topes de retiros se cuentan por", choices=[("dia", "Día"), ("semana", "Semana (lunes a domingo)")], widget=forms.RadioSelect)
     tope_retiro_individual = CampoImporte(label="Importe máximo de un retiro", help_text="Arriba de esto el retiro se vuelve solicitud y otra persona lo autoriza. Ejemplo: 500.00")
     tope_retiros_periodo = CampoImporte(label="Importe máximo de retiros en el periodo, por caja", help_text="Suma de todos los retiros del día o de la semana. Ejemplo: 1500.00")
-    maximo_retiros_periodo = CampoEntero(label="Número máximo de retiros en el periodo, por caja", min_value=0, max_value=10000, help_text="Ejemplo: 3")
+    maximo_retiros_periodo = forms.IntegerField(label="Número máximo de retiros en el periodo, por caja", min_value=0, max_value=10000, help_text="Ejemplo: 3")
     maximo_efectivo_caja = CampoImporte(label="Efectivo máximo en una caja antes de avisar que se entregue", help_text="Solo es un aviso; 0 para no avisar.")
-    dias_retiro_sin_revisar = CampoEntero(label="Días que un retiro puede quedar sin revisar antes de avisar", min_value=1, max_value=365, help_text="Ejemplo: 3")
+    dias_retiro_sin_revisar = forms.IntegerField(label="Días que un retiro puede quedar sin revisar antes de avisar", min_value=1, max_value=365, help_text="Ejemplo: 3")
 
     def __init__(self, *args, valores=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -769,8 +769,8 @@ CLAVES_REGLAS = ("prefijo_pais_telefono", "digitos_telefono_nacional", "tamano_h
 
 
 class FormularioReglas(ConPlegables, forms.Form):
-    prefijo_pais_telefono = CampoEntero(label="Prefijo de país de los teléfonos", min_value=1, max_value=999, help_text="Ejemplo: 52 en México.")
-    digitos_telefono_nacional = CampoEntero(label="Dígitos de un teléfono nacional sin el prefijo", min_value=4, max_value=15, help_text="Ejemplo: 10 en México.")
+    prefijo_pais_telefono = forms.IntegerField(label="Prefijo de país de los teléfonos", min_value=1, max_value=999, help_text="Ejemplo: 52 en México.")
+    digitos_telefono_nacional = forms.IntegerField(label="Dígitos de un teléfono nacional sin el prefijo", min_value=4, max_value=15, help_text="Ejemplo: 10 en México.")
     tamano_hoja = forms.ChoiceField(label="Tamaño de hoja de los PDF", choices=TAMANOS_HOJA, widget=forms.RadioSelect)
     apellidos_obligatorios = forms.BooleanField(label="Pedir apellidos al dar de alta (quítalo si a veces das de alta empresas)", required=False)
     pedir_consentimiento = forms.BooleanField(label="Pedir la constancia de consentimiento de datos al dar de alta", required=False)

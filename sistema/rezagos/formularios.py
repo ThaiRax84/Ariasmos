@@ -8,7 +8,6 @@ from titulares.models import Agrupacion, Titular
 
 from . import tras_alta
 from .models import LARGO_TEXTO, MODOS_EXCEPCION, MODOS_NEGOCIO, TOPE_DIAS, TOPE_IMPORTE, VALOR, ReglaRezago
-from proyecto.captura import CampoEntero
 
 ETIQUETAS_ACCIONES = {
     "aviso_inicio": "Aviso en el inicio de todos (el adeudo solo lo ve quien puede ver saldos)",
@@ -23,7 +22,7 @@ class _Limites(ConDependencias, forms.Form):
     modo_importe = forms.ChoiceField(label="Importe máximo de adeudo vencido", widget=forms.RadioSelect)
     importe_maximo = CampoImporte(label="Hasta cuánto de adeudo vencido", required=False, maximo=TOPE_IMPORTE)
     modo_dias = forms.ChoiceField(label="Días máximos de atraso (desde el vencimiento más antiguo con saldo)", widget=forms.RadioSelect)
-    dias_maximos = CampoEntero(label="Hasta cuántos días de atraso", required=False, min_value=0, max_value=TOPE_DIAS)
+    dias_maximos = forms.IntegerField(label="Hasta cuántos días de atraso", required=False, min_value=0, max_value=TOPE_DIAS)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -84,7 +83,7 @@ class FormularioRegla(ConDependencias, forms.Form):
     alcance = forms.ChoiceField(label="A quién aplica", widget=forms.RadioSelect)
     agrupacion = forms.ModelChoiceField(label="", queryset=Agrupacion.objects.none(), required=False)
     matricula = forms.CharField(label="", max_length=20, required=False)
-    dias_minimos = CampoEntero(label="A partir de cuántos días de atraso (opcional)", required=False, min_value=1, max_value=TOPE_DIAS)
+    dias_minimos = forms.IntegerField(label="A partir de cuántos días de atraso (opcional)", required=False, min_value=1, max_value=TOPE_DIAS)
     importe_minimo = CampoImportePositivo(label="A partir de qué importe vencido (opcional)", required=False)
     al_rebasar_limite = forms.BooleanField(label="Al rebasar el límite de adeudo", required=False)
     aviso_inicio = forms.BooleanField(label=ETIQUETAS_ACCIONES["aviso_inicio"], required=False)
