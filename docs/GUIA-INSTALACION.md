@@ -160,8 +160,9 @@ Panel de control → Programas → **Ariasmos** → Desinstalar (o menú Inicio 
 
 - En la computadora principal se detienen y quitan los servicios y la regla del cortafuegos. Si una versión anterior había instalado el certificado del servidor en Windows, también se quita.
 - En una computadora adicional se quitan el programa y su archivo de conexión.
-- El instalador pregunta si quieres **borrar también los datos**. La respuesta recomendada es **No**: los datos se conservan en `C:\ProgramData\Ariasmos` y una instalación nueva los vuelve a usar.
-- Si eliges **Sí**, se borran la base, las claves y los registros. No se puede deshacer.
+- El instalador pregunta primero **¿Conservar tus datos?**. La respuesta recomendada es **Sí**: los datos se conservan en `C:\ProgramData\Ariasmos` y una instalación nueva los vuelve a usar.
+- Solo si contestas **No**, pregunta una segunda vez **¿Borrar todo?**. Si eliges **Sí**, se borran la base, las claves y los registros; no se puede deshacer. Si eliges **No**, los datos se conservan.
+- En una desinstalación silenciosa los datos siempre se conservan.
 
 ## Si algo falla
 
