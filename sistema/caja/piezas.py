@@ -1,10 +1,10 @@
-from django import forms
 from django.db.models import F, Sum
 
 from configuracion.models import parametro
 from configuracion.moneda import formatear
 
 from .models import Denominacion, MovimientoPiezas
+from proyecto.captura import CampoEntero
 
 MAXIMO_PIEZAS = 100000
 SIN_BILLETES = "Se pidió sin billetes. Hay que volver a pedirla con los billetes."
@@ -137,7 +137,7 @@ def campos(formulario, prefijo, etiqueta, requerido=False):
     nombres = []
     for denominacion in denominaciones():
         nombre = f"{prefijo}{denominacion.valor}"
-        campo = forms.IntegerField(label=f"{etiqueta} {denominacion}", min_value=0, max_value=MAXIMO_PIEZAS, required=requerido, initial=0)
+        campo = CampoEntero(label=f"{etiqueta} {denominacion}", min_value=0, max_value=MAXIMO_PIEZAS, required=requerido, initial=0)
         campo.pieza = denominacion.valor
         campo.tipo_pieza = denominacion.tipo
         campo.rotulo_pieza = denominacion.get_tipo_display().lower()

@@ -7,13 +7,14 @@ from proyecto.dependencias import ConDependencias, depende
 from titulares.models import Agrupacion
 
 from .models import CANTIDAD_TOPE, TarifaAgrupacion
+from proyecto.captura import CampoEntero
 
 ETIQUETA_DIA = {"semanal": "1 lunes a 7 domingo", "quincenal": "1 a 15", "": "1 a 28"}
 
 
 class FormularioOpciones(ConDependencias, forms.Form):
     por_cantidad = forms.BooleanField(label="Se cobra por cantidad (al cargarlo se pide cuántos y el importe es cantidad × tarifa)", required=False)
-    cantidad_maxima = forms.IntegerField(label="Cantidad máxima en un cargo", min_value=1, max_value=CANTIDAD_TOPE, initial=20)
+    cantidad_maxima = CampoEntero(label="Cantidad máxima en un cargo", min_value=1, max_value=CANTIDAD_TOPE, initial=20)
     solo_con_tarifa = forms.BooleanField(label="", required=False)
 
     def __init__(self, *args, concepto=None, **kwargs):
@@ -39,7 +40,7 @@ class FormularioTarifa(ConDependencias, forms.Form):
     agrupacion = forms.ModelChoiceField(label="", queryset=Agrupacion.objects.none())
     importe_centavos = CampoImportePositivo(label="Importe")
     periodicidad = forms.ChoiceField(label="Periodicidad propia (vacío: la del concepto)", required=False)
-    dia_vencimiento = forms.IntegerField(label="Día de vencimiento propio (vacío: el del concepto)", required=False, min_value=1, max_value=28)
+    dia_vencimiento = CampoEntero(label="Día de vencimiento propio (vacío: el del concepto)", required=False, min_value=1, max_value=28)
     activa = forms.BooleanField(label="Activa", required=False, initial=True)
 
     def __init__(self, *args, concepto=None, tarifa=None, **kwargs):

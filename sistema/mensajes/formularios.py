@@ -6,6 +6,7 @@ from titulares.models import Agrupacion
 
 from . import gestion_avisos, variables
 from .models import Aviso, PlantillaMensaje
+from proyecto.captura import CampoEntero
 
 
 class FormularioPreparar(forms.Form):
@@ -13,9 +14,9 @@ class FormularioPreparar(forms.Form):
     AVISO = "aviso"
 
     tipo = forms.ChoiceField(choices=[(RECIBO, RECIBO), (AVISO, AVISO)])
-    recibo = forms.IntegerField(required=False, min_value=1)
-    aviso = forms.IntegerField(required=False, min_value=1)
-    cargo = forms.IntegerField(required=False, min_value=1)
+    recibo = CampoEntero(required=False, min_value=1)
+    aviso = CampoEntero(required=False, min_value=1)
+    cargo = CampoEntero(required=False, min_value=1)
 
     def clean(self):
         datos = super().clean()
@@ -79,7 +80,7 @@ class FormularioAviso(ConDependencias, forms.Form):
         label="¿Cuándo se manda?",
         choices=[m for m in Aviso.MOMENTOS if m[0] != Aviso.PAGO],
     )
-    dias = forms.IntegerField(
+    dias = CampoEntero(
         label="Días (de atraso o que faltan)", min_value=1, required=False
     )
     plantilla = forms.ModelChoiceField(
@@ -124,7 +125,7 @@ class FormularioAviso(ConDependencias, forms.Form):
 
 
 class FormularioLimites(forms.Form):
-    maximo = forms.IntegerField(
+    maximo = CampoEntero(
         label="Máximo de avisos por persona en una semana", min_value=1, max_value=14
     )
     dias_sin_envio = forms.MultipleChoiceField(

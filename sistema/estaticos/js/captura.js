@@ -5,36 +5,82 @@
     return texto.replace(/[^0-9]/g, "");
   }
 
-  function decimal(texto) {
-    var limpio = texto.replace(/[\uFF0C\u066B\u201A]/g, ",").replace(/[^0-9.,]/g, "");
-    var punto = limpio.indexOf(".");
-    if (punto === -1) {
-      return limpio;
+  var CARACTERES = { dinero: /^[0-9.,]*$/, porcentaje: /^[0-9.,]*$/, entero: /^[0-9]*$/ };
+  var COMAS_RARAS = /[\uFF0C\u066B\u201A\u3001\u060C\uFE50\uFE51\uFF64]/g;
+  var MONEDA_INICIAL = /^(RD\$|US\$|S\/|\$|\u20AC|\u20A1|Q)/;
+  var MONEDA_FINAL = /[A-Za-z]{3}$/;
+  var MILES = /^\d{1,3}(,\d{3})+$/;
+  var SEGUNDO_PUNTO = /\..*\./;
+  var TRES_DECIMALES = /\.[0-9]{3}/;
+  var COMA_TRAS_PUNTO = /\..*,/;
+  var ultimos = new WeakMap();
+
+  function esCantidad(tipo) {
+    return Object.prototype.hasOwnProperty.call(CARACTERES, tipo);
+  }
+
+  function permitido(tipo, texto) {
+    return CARACTERES[tipo].test(texto);
+  }
+
+  function sinAdorno(tipo, texto) {
+    var limpio = texto.replace(/\s/g, "").replace(MONEDA_INICIAL, "").replace(MONEDA_FINAL, "");
+    if (tipo === "porcentaje") {
+      limpio = limpio.replace(/%/g, "");
     }
-    var entero = limpio.slice(0, punto);
-    var resto = limpio.slice(punto + 1);
-    if (resto.indexOf(",") !== -1) {
-      return limpio;
-    }
-    return entero + "." + resto.replace(/\./g, "").slice(0, 2);
+    limpio = limpio.replace(COMAS_RARAS, ",");
+    return tipo === "entero" && MILES.test(limpio) ? limpio.split(",").join("") : limpio;
   }
 
   function entendido(texto) {
-    return parseFloat(texto.indexOf(".") === -1 ? texto.replace(",", ".") : texto.replace(/,/g, ""));
+    return parseFloat(texto.indexOf(".") === -1 ? texto.split(",").join(".") : texto.split(",").join(""));
+  }
+
+  function escribible(tipo, texto) {
+    if (!permitido(tipo, texto) || SEGUNDO_PUNTO.test(texto)) {
+      return false;
+    }
+    if (TRES_DECIMALES.test(texto) && !COMA_TRAS_PUNTO.test(texto)) {
+      return false;
+    }
+    return tipo !== "porcentaje" || !(entendido(texto) > 100);
+  }
+
+  function guardarAceptado(campo) {
+    ultimos.set(campo, campo.value);
+  }
+
+  function ultimoAceptado(campo) {
+    return ultimos.has(campo) ? ultimos.get(campo) : campo.defaultValue || "";
+  }
+
+  function aplicarCantidad(campo, tipo) {
+    var nuevo = sinAdorno(tipo, campo.value);
+    if (!permitido(tipo, nuevo) || nuevo.length > maximo(campo)) {
+      campo.value = ultimoAceptado(campo);
+      return;
+    }
+    if (nuevo !== campo.value) {
+      campo.value = nuevo;
+    }
+    guardarAceptado(campo);
+  }
+
+  function pegarCantidad(campo, tipo, texto) {
+    var inicio = campo.selectionStart || 0;
+    var fin = campo.selectionEnd || 0;
+    var entra = sinAdorno(tipo, texto);
+    var propuesto = campo.value.slice(0, inicio) + entra + campo.value.slice(fin);
+    if (!permitido(tipo, propuesto) || propuesto.length > maximo(campo)) {
+      return;
+    }
+    campo.setRangeText(entra, inicio, fin, "end");
+    guardarAceptado(campo);
   }
 
   var LIMPIEZA = {
     digitos: soloDigitos,
-    entero: soloDigitos,
     matricula: function (texto) { return texto.replace(/[^0-9 \-]/g, ""); },
-    dinero: decimal,
-    porcentaje: function (texto) {
-      var limpio = decimal(texto);
-      if (limpio !== "" && entendido(limpio) > 100) {
-        return "100";
-      }
-      return limpio;
-    },
     usuario: function (texto) { return texto.replace(/[^A-Za-z0-9._\-]/g, ""); },
     codigo_activacion: function (texto) {
       return texto.toUpperCase().split("").filter(function (c) { return ALFABETO_CODIGO.indexOf(c) !== -1; }).join("");
@@ -56,14 +102,8 @@
   };
 
   function quitarSeparadores(tipo, texto) {
-    if (tipo === "digitos" || tipo === "entero") {
+    if (tipo === "digitos") {
       return texto.replace(/[\s\-.()+]/g, "");
-    }
-    if (tipo === "dinero") {
-      return texto.replace(/^\s*[^0-9.,\-]+/, "").replace(/\s*[A-Za-z]{3}\s*$/, "");
-    }
-    if (tipo === "porcentaje") {
-      return texto.replace(/%/g, "");
     }
     return texto;
   }
@@ -74,7 +114,12 @@
   }
 
   function aplicar(campo) {
-    var limpiar = LIMPIEZA[campo.getAttribute("data-acepta")];
+    var tipo = campo.getAttribute("data-acepta");
+    if (esCantidad(tipo)) {
+      aplicarCantidad(campo, tipo);
+      return;
+    }
+    var limpiar = LIMPIEZA[tipo];
     if (!limpiar) {
       return;
     }
@@ -95,10 +140,14 @@
     var campo = evento.target;
     var tipo = campo.getAttribute("data-acepta");
     var datos = evento.clipboardData || window.clipboardData;
-    if (!LIMPIEZA[tipo] || !datos) {
+    if (!(LIMPIEZA[tipo] || esCantidad(tipo)) || !datos) {
       return;
     }
     evento.preventDefault();
+    if (esCantidad(tipo)) {
+      pegarCantidad(campo, tipo, datos.getData("text") || "");
+      return;
+    }
     var texto = LIMPIEZA[tipo](quitarSeparadores(tipo, datos.getData("text") || ""));
     var inicio = campo.selectionStart || 0;
     var fin = campo.selectionEnd || 0;
@@ -109,13 +158,20 @@
 
   function antesDeEscribir(evento) {
     var campo = evento.target;
-    var limpiar = LIMPIEZA[campo.getAttribute("data-acepta")];
-    if (!limpiar || evento.inputType !== "insertText" || !evento.data) {
+    var tipo = campo.getAttribute("data-acepta");
+    var limpiar = LIMPIEZA[tipo];
+    if (!(limpiar || esCantidad(tipo)) || evento.inputType !== "insertText" || !evento.data) {
       return;
     }
     var inicio = campo.selectionStart || 0;
     var fin = campo.selectionEnd || 0;
     var propuesto = campo.value.slice(0, inicio) + evento.data + campo.value.slice(fin);
+    if (esCantidad(tipo)) {
+      if (!escribible(tipo, propuesto)) {
+        evento.preventDefault();
+      }
+      return;
+    }
     if (limpiar(propuesto) !== propuesto && limpiar(propuesto).length < propuesto.length) {
       evento.preventDefault();
     }
@@ -128,5 +184,6 @@
 
   document.addEventListener("beforeinput", function (evento) { if (aceptado(evento)) { antesDeEscribir(evento); } }, true);
   document.addEventListener("input", function (evento) { if (aceptado(evento)) { aplicar(evento.target); } }, true);
+  document.addEventListener("focusin", function (evento) { if (aceptado(evento) && esCantidad(evento.target.getAttribute("data-acepta"))) { guardarAceptado(evento.target); } }, true);
   document.addEventListener("paste", function (evento) { if (aceptado(evento)) { alPegar(evento); } });
 })();

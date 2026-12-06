@@ -186,21 +186,52 @@ const manejadores = {};
 global.window = {};
 global.document = { addEventListener: (tipo, f) => { manejadores[tipo] = f; } };
 eval(fs.readFileSync(process.argv[1], "utf8"));
-const salida = JSON.parse(process.argv[2]).map(([tipo, texto]) => {
-  const atributos = { "data-acepta": tipo };
-  const campo = { value: texto, type: "text", selectionStart: null, matches: () => true, getAttribute: (n) => atributos[n] === undefined ? null : atributos[n], setSelectionRange() {} };
-  manejadores.input({ target: campo });
-  return campo.value;
+function campo(tipo, previo, maximo) {
+  const atributos = { "data-acepta": tipo, maxlength: String(maximo) };
+  const c = { value: previo, type: "text", selectionStart: previo.length, selectionEnd: previo.length, matches: () => true, getAttribute: (n) => atributos[n] === undefined ? null : atributos[n],
+    setRangeText(t, i, f) { c.value = c.value.slice(0, i) + t + c.value.slice(f); c.selectionStart = c.selectionEnd = i + t.length; } };
+  manejadores.focusin({ target: c });
+  return c;
+}
+const acciones = {
+  tecla(c, texto) {
+    const e = { target: c, inputType: "insertText", data: texto, preventDefault() { this.parado = true; } };
+    manejadores.beforeinput(e);
+    if (!e.parado) { c.value = c.value + texto; manejadores.input({ target: c }); }
+  },
+  pegar(c, texto) {
+    manejadores.paste({ target: c, clipboardData: { getData: () => texto }, preventDefault() {} });
+  },
+  soltar(c, texto) { c.value = texto; manejadores.input({ target: c }); },
+};
+const salida = JSON.parse(process.argv[2]).map(([accion, tipo, previo, texto, maximo]) => {
+  const c = campo(tipo, previo, maximo || 20);
+  acciones[accion](c, texto);
+  return c.value;
 });
 console.log(JSON.stringify(salida));
 """
 
+CASOS_JS = [
+    ["pegar", "dinero", "", "1.500", "1.500"], ["pegar", "dinero", "", "1.234", "1.234"], ["pegar", "dinero", "", "150、50", "150,50"],
+    ["pegar", "dinero", "", "(150,50)", ""], ["pegar", "dinero", "7", "-5", "7"], ["pegar", "dinero", "", "$ 1,500.50 MXN", "1,500.50"],
+    ["pegar", "dinero", "", "150\u202f,50", "150,50"], ["pegar", "dinero", "", "1.2.3", "1.2.3"], ["pegar", "dinero", "9", "1234567", "9", 6],
+    ["pegar", "entero", "", "12.5", ""], ["pegar", "entero", "", "1,500", "1500"], ["pegar", "entero", "", "12,5", ""],
+    ["pegar", "porcentaje", "", "12,5%", "12,5"], ["pegar", "porcentaje", "", "150", "150"], ["pegar", "porcentaje", "", "12;5", ""],
+    ["tecla", "porcentaje", "10", "1", "10"], ["tecla", "porcentaje", "10", "0", "100"], ["tecla", "porcentaje", "12", ",", "12,"],
+    ["tecla", "dinero", "1.50", "5", "1.50"], ["tecla", "dinero", "1.5", "0", "1.50"], ["tecla", "dinero", "1.5", ".", "1.5"],
+    ["tecla", "dinero", "1.5", ",", "1.5,"], ["tecla", "dinero", "", "-", ""], ["tecla", "entero", "12", ".", "12"],
+    ["soltar", "dinero", "7", "$150", "150"], ["soltar", "dinero", "7", "ab1", "7"], ["soltar", "dinero", "7", "1.234", "1.234"],
+    ["soltar", "entero", "7", "1.5", "7"], ["tecla", "hora", "12:3", "4", "12:34"], ["soltar", "hora", "", "12:3x", "12:3"],
+    ["soltar", "usuario", "", "a b", "ab"],
+]
+
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="sin node")
-def test_el_filtro_del_navegador_deja_pasar_la_coma_y_entiende_el_tope():
-    entradas = [["porcentaje", "12,5"], ["porcentaje", "12，5"], ["porcentaje", "100,5"], ["porcentaje", "150"], ["dinero", "150，50"], ["dinero", "150٫50"], ["dinero", "150‚50"], ["dinero", "1,500.5"], ["dinero", "1.500,50"]]
+def test_el_navegador_deja_entrar_la_cantidad_tal_cual_o_la_deja_como_estaba():
+    entradas = [caso[:4] + caso[5:] for caso in CASOS_JS]
     resultado = subprocess.run(["node", "-e", JS_CAMPO, str(RAIZ / "sistema" / "estaticos" / "js" / "captura.js"), json.dumps(entradas)], capture_output=True, text=True, check=True)
-    assert json.loads(resultado.stdout) == ["12,5", "12,5", "100", "100", "150,50", "150,50", "150,50", "1,500.5", "1.500,50"]
+    assert json.loads(resultado.stdout) == [caso[4] for caso in CASOS_JS]
 
 
 def test_el_porcentaje_acepta_coma_decimal_en_el_servidor():
@@ -259,3 +290,25 @@ def test_renovar_tiene_freno_y_pasado_el_limite_no_llama_a_central(db, monkeypat
         web.post(reverse("licencias:renovar"))
     assert 0 < len(llamadas) < 40
     assert "Demasiados intentos" in web.post(reverse("licencias:renovar"), follow=True).content.decode()
+
+
+@pytest.mark.parametrize("texto", ["100.01", "101", "12.345", "1.5.2", "-5", "abc"])
+def test_el_porcentaje_del_servidor_rechaza_lo_que_no_cabe_con_mensaje(texto):
+    from django import forms
+
+    from cobros.formularios import CampoPorcentaje
+
+    with pytest.raises(forms.ValidationError) as error:
+        CampoPorcentaje().clean(texto)
+    assert error.value.messages
+
+
+@pytest.mark.parametrize("texto", ["12.5", "1.000", "12.0", "1,5", "abc"])
+def test_el_entero_del_servidor_rechaza_lo_que_no_es_entero(texto):
+    from django import forms
+
+    from proyecto.captura import CampoEntero
+
+    with pytest.raises(forms.ValidationError):
+        CampoEntero().clean(texto)
+    assert CampoEntero().clean("12") == 12

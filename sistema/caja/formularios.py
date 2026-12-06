@@ -9,6 +9,7 @@ from proyecto.dependencias import ConDependencias, depende
 from . import piezas as control_piezas
 from .comprobantes import LIMITE as LIMITE_COMPROBANTE
 from .models import Caja, Denominacion, MotivoRetiro, RetiroCaja, Turno
+from proyecto.captura import CampoEntero
 
 
 class ConPiezas:
@@ -88,7 +89,7 @@ class FormularioArqueo(forms.Form):
         super().__init__(*args, **kwargs)
         self.denominaciones = list(Denominacion.objects.filter(activa=True))
         for denominacion in self.denominaciones:
-            self.fields[f"d_{denominacion.valor}"] = forms.IntegerField(label=f"Piezas de {denominacion}", min_value=0, max_value=100000, required=False, initial=0)
+            self.fields[f"d_{denominacion.valor}"] = CampoEntero(label=f"Piezas de {denominacion}", min_value=0, max_value=100000, required=False, initial=0)
         self.fields["nota"] = forms.CharField(label=self.etiqueta_nota, max_length=500, required=self.nota_requerida, widget=forms.Textarea(attrs={"rows": 2}))
 
     def clean(self):
