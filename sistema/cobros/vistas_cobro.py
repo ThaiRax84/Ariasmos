@@ -175,6 +175,9 @@ def _datos_validos(request):
     return ficha, int(texto)
 
 
+AVISO_CAPTURAR_CAMBIO = "Captura las piezas que entregas de cambio."
+
+
 def proponer_cambio(request, turno, recibidas, vuelto):
     sugerida, aviso = {}, ""
     if not vuelto:
@@ -184,7 +187,7 @@ def proponer_cambio(request, turno, recibidas, vuelto):
         permitidas = parametro("propuestas_cambio_sin_cobro")
         if fresco.propuestas_cambio - fresco.pagos.count() >= permitidas:
             registrar("propuesta_cambio_limitada", objeto=fresco, request=request, datos={"propuestas": fresco.propuestas_cambio})
-            return {}, "Captura las piezas que entregas de cambio."
+            return {}, AVISO_CAPTURAR_CAMBIO
         Turno.objects.filter(pk=turno.pk).update(propuestas_cambio=F("propuestas_cambio") + 1)
         try:
             sugerida = calculo_cambio.proponer(vuelto, control_piezas.disponibles(fresco, {int(v): c for v, c in recibidas.items()}))
@@ -270,7 +273,29 @@ def _paso_panel(request, titular, turno):
     return _con_piezas(request, titular, turno, importe, ficha, piezas)
 
 
-def _piezas_confirmadas(request, titular, importe, ficha):
+def _formulario_con_sugerencia(recibidas, sugerida, error):
+    base = FormularioPiezasCobro(con_cambio=True)
+    datos = {nombre: recibidas.get(str(valor), 0) for nombre, valor in base.recibidas}
+    datos.update({nombre: sugerida.get(valor, 0) for nombre, valor in base.cambio})
+    formulario = FormularioPiezasCobro(datos, con_cambio=True)
+    formulario.is_valid()
+    formulario.add_error(None, error)
+    return formulario
+
+
+def _rechazar_cambio(request, titular, turno, importe, ficha, formulario):
+    recibidas = formulario.piezas_recibidas()
+    vuelto = max(control_piezas.total(recibidas) - importe, 0)
+    sugerida, aviso = proponer_cambio(request, turno, recibidas, vuelto)
+    if sugerida and formulario.non_field_errors():
+        formulario = _formulario_con_sugerencia(recibidas, sugerida, formulario.non_field_errors()[0])
+    elif vuelto:
+        aviso = aviso or AVISO_CAPTURAR_CAMBIO
+    piezas = {"formulario": formulario, "cambio": vuelto, "aviso": aviso, "listo": True}
+    return _pantalla_cobro(request, titular, FormularioPago(), _propuesta(titular, importe, _primero(_venta(request, titular))), importe, ficha, piezas=piezas)
+
+
+def _piezas_confirmadas(request, titular, turno, importe, ficha):
     if not control_piezas.activo():
         return None, None
     formulario = FormularioPiezasCobro(request.POST, con_cambio=True)
@@ -281,9 +306,7 @@ def _piezas_confirmadas(request, titular, importe, ficha):
             return piezas, None
         except control_piezas.ErrorPiezas as error:
             formulario.add_error(None, str(error))
-    vuelto = max(control_piezas.total(formulario.piezas_recibidas()) - importe, 0)
-    respuesta = _pantalla_cobro(request, titular, FormularioPago(), _propuesta(titular, importe, _primero(_venta(request, titular))), importe, ficha, piezas={"formulario": formulario, "cambio": vuelto, "listo": True})
-    return None, respuesta
+    return None, _rechazar_cambio(request, titular, turno, importe, ficha, formulario)
 
 
 def _confirmar(request, titular, turno):
@@ -295,7 +318,7 @@ def _confirmar(request, titular, turno):
     if existente is not None:
         messages.info(request, "Ese pago ya estaba registrado; no se cobró dos veces.")
         return _hecho(request, titular, existente.recibo)
-    piezas, error_piezas = _piezas_confirmadas(request, titular, importe, ficha)
+    piezas, error_piezas = _piezas_confirmadas(request, titular, turno, importe, ficha)
     if error_piezas is not None:
         return error_piezas
     return _registrar(request, titular, turno, ficha, importe, piezas)

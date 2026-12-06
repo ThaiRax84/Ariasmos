@@ -228,6 +228,7 @@ MATRIZ = {
     "facturas:abrir": ("hacer_facturas",),
     "facturas:configurar": ("administrar_facturas",),
     "licencias:estado": ("administrar_licencia",),
+    "licencias:renovar": ("administrar_licencia",),
     "mensajes:imagen_del_recibo": ("enviar_whatsapp",),
     "mensajes:prueba": ("administrar_mensajes",),
     "mensajes:imagen_de_prueba": ("administrar_mensajes",),

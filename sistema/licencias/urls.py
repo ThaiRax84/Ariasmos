@@ -6,4 +6,5 @@ app_name = "licencias"
 
 urlpatterns = [
     path("", views.estado, name="estado"),
+    path("renovar/", views.renovar, name="renovar"),
 ]

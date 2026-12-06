@@ -38,7 +38,7 @@ Ariasmos es un programa de Windows con su propia ventana. Se instala con el mism
 9. Al terminar, el instalador muestra el **token del asistente**. Haz clic en **Copiar**. Ese token se pide una sola vez y no se guarda en ningún lado.
 10. Deja marcada la casilla «Abrir Ariasmos» y haz clic en **Finalizar**.
 
-El instalador deja un acceso directo **Ariasmos** en el escritorio y en el menú Inicio, con el medallón negro del jinete. Abre la ventana del programa: primero aparece la presentación de Ariasmos con su versión mientras arranca y después la primera pantalla. El asistente de los diez pasos muestra a la izquierda la lista de pasos y en cuál vas.
+El instalador deja un acceso directo **Ariasmos** en el escritorio y en el menú Inicio, con el medallón negro del jinete. Abre la ventana del programa: primero aparece la presentación de Ariasmos con su versión mientras arranca y después la primera pantalla. El asistente muestra a la izquierda la lista de pasos y en cuál vas.
 
 Si perdiste el token antes de terminar el asistente: menú Inicio → **Ariasmos** → **Generar token nuevo del asistente**. Pide permiso de administrador y muestra un token nuevo; el anterior deja de servir.
 
@@ -55,7 +55,7 @@ Sin `/PUERTO` se usa el que ya tenía la computadora o el propuesto. Una computa
 
 ## 3. Asistente de primer uso
 
-La primera vez que abres Ariasmos en la computadora principal aparece el asistente. Tiene diez pasos y un paso final opcional. Cada paso dice para qué sirve, trae los valores de fábrica puestos y pliega lo avanzado bajo **Más opciones**. Desde el paso 3, **Atrás** regresa al paso anterior sin perder lo que ya escribiste en el actual, y los pasos ya hechos de la lista de la izquierda se pueden abrir para revisarlos. Los pasos marcados como opcionales se pueden omitir y completar después desde *Configuración*; los valores de fábrica sirven para empezar a trabajar el mismo día.
+La primera vez que abres Ariasmos en la computadora principal aparece el asistente. Los pasos aparecen numerados en la lista de la izquierda. Cada paso dice para qué sirve, trae los valores de fábrica puestos y pliega lo avanzado bajo **Más opciones**. Desde el paso 3, **Atrás** regresa al paso anterior sin perder lo que ya escribiste en el actual, y los pasos ya hechos de la lista de la izquierda se pueden abrir para revisarlos. Los pasos marcados como opcionales se pueden omitir y completar después desde *Configuración*; los valores de fábrica sirven para empezar a trabajar el mismo día.
 
 1. **Datos del negocio**: pega el token, escribe el nombre, elige la zona horaria de la lista (escribe una ciudad en el buscador para encontrarla; cada zona muestra su diferencia con la hora universal y el asistente propone la de esta computadora), la moneda y la plantilla (viene marcada la genérica), y marca si el negocio lleva **inventario** de artículos (se puede cambiar después en *Configuración → Inventario*). Plantillas incluidas: **genérica** (sirve tal cual a la mayoría), **escuela**, **gimnasio o club**, **academia o talleres**, **rentas** y **servicios con cuota**; cada una trae su vocabulario, conceptos y periodicidades (mensual, quincenal o semanal), sin importes. También puedes importar un archivo de plantilla. La plantilla trae además los conceptos que se cobran por cantidad (en escuela, «Libros») y las **reglas de rezago** de arranque con su contexto (por ejemplo, en escuela, «Pago atrasado» a los 10 días y «No puede pasar» a los 30), todas editables después; las reglas solo llegan en una instalación nueva. Los límites de adeudo empiezan en «Ilimitado».
 2. **Vocabulario y conceptos**: cómo se llaman las personas a las que se cobra, su número, la lista de todos ellos, el descuento autorizado y la venta sin registro, y qué conceptos se cobran. Se puede dejar como viene.
@@ -160,8 +160,9 @@ Panel de control → Programas → **Ariasmos** → Desinstalar (o menú Inicio 
 
 - En la computadora principal se detienen y quitan los servicios y la regla del cortafuegos. Si una versión anterior había instalado el certificado del servidor en Windows, también se quita.
 - En una computadora adicional se quitan el programa y su archivo de conexión.
-- El instalador pregunta si quieres **borrar también los datos**. La respuesta recomendada es **No**: los datos se conservan en `C:\ProgramData\Ariasmos` y una instalación nueva los vuelve a usar.
-- Si eliges **Sí**, se borran la base, las claves y los registros. No se puede deshacer.
+- El instalador pregunta primero **¿Conservar tus datos?**. La respuesta recomendada es **Sí**: los datos se conservan en `C:\ProgramData\Ariasmos` y una instalación nueva los vuelve a usar.
+- Solo si contestas **No**, pregunta una segunda vez **¿Borrar todo?**. Si eliges **Sí**, se borran la base, las claves y los registros; no se puede deshacer. Si eliges **No**, los datos se conservan.
+- En una desinstalación silenciosa los datos siempre se conservan.
 
 ## Si algo falla
 

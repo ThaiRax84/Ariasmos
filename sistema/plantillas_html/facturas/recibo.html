@@ -17,7 +17,7 @@
   {% if efectivo %}<p class="mensaje warning" role="status">Se pagó en efectivo: esta colegiatura no es deducible.</p>{% endif %}
   <section class="panel" aria-labelledby="datos-fiscales">
     <div class="fila entre">
-      <div class="persona"><span class="avatar" aria-hidden="true">{{ dueno|iniciales }}</span><h2 id="datos-fiscales">Datos fiscales {% if dueno.nombre_completo %}de {{ dueno.nombre_completo }}{% else %}de la {{ voc.familia_min }} {{ dueno.nombre }}{% endif %}</h2></div>
+      <div class="persona"><span class="avatar" aria-hidden="true">{{ dueno|iniciales }}</span><h2 id="datos-fiscales">Datos fiscales {% if dueno.nombre_completo %}de {{ dueno.nombre_completo }}{% else %}de la {{ dueno.nombre|con_etiqueta:voc.familia_min }}{% endif %}</h2></div>
       {% if perfil %}<a href="{% if perfil.familia_id %}{% url 'facturas:perfil_familia' perfil.familia_id %}{% else %}{% url 'facturas:perfil_titular' perfil.titular_id %}{% endif %}?recibo={{ recibo.pk }}">Editar datos</a>{% endif %}
     </div>
     {% if perfil %}

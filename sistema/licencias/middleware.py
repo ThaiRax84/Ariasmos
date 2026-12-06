@@ -14,6 +14,7 @@ LIBRES = {
     "respaldos:respaldar",
     "respaldos:probar",
     "licencias:estado",
+    "licencias:renovar",
     "asistente:licencia",
     "olvidar_mis_equipos",
 }

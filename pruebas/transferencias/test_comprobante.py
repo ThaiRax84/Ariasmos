@@ -202,7 +202,7 @@ def test_clave_sola_tecleada_por_recepcion():
 def test_faltantes_con_preguntas_sencillas():
     lectura = comprobante.leer("Clave de rastreo: MBAN01002612010012345678", hoy=HOY)
     assert lectura.faltan == ("fecha", "monto", "banco_emisor")
-    assert lectura.preguntas == ("¿Qué día hiciste la transferencia?", "¿Cuánto transferiste?", "¿Desde qué banco o aplicación enviaste el dinero?")
+    assert lectura.preguntas == ("¿Qué día hiciste la transferencia?", "¿Cuánto transferiste?", "¿Desde qué banco o aplicación se envió el dinero?")
     assert not any("banxico" in p.lower() or "costo" in p.lower() for p in comprobante.PREGUNTAS.values())
 
 

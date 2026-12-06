@@ -26,7 +26,7 @@ Sin la clave de recuperación el respaldo **no se puede abrir**; nadie puede rec
 ## Si la restauración falla
 
 - «La clave no corresponde a este respaldo, o el respaldo fue alterado o está incompleto»: revisa que escribiste bien la clave y que el archivo terminó de copiarse. Si generaste una clave nueva en algún momento, los respaldos anteriores a ese cambio solo se abren con la clave anterior.
-- «Ya hay una instalación con datos en este equipo»: el instalador solo restaura en un equipo sin datos. Desinstala marcando **borrar también los datos** (solo si de verdad no los necesitas) o pide ayuda para restaurar con el comando.
+- «Ya hay una instalación con datos en este equipo»: el instalador solo restaura en un equipo sin datos. Desinstala contestando **No** a «¿Conservar tus datos?» y **Sí** a «¿Borrar todo?» (solo si de verdad no los necesitas) o pide ayuda para restaurar con el comando.
 
 ## Restaurar con el comando (avanzado)
 

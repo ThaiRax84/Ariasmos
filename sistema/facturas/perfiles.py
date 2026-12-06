@@ -1,7 +1,7 @@
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Q
 
-from cobros.models import Pago
+from cobros.models import ConceptoCobro, Pago
 from configuracion.models import con_vocabulario, parametro
 
 from .models import PerfilFiscal
@@ -59,6 +59,10 @@ def revertido(recibo):
 
 def motivo_sin_factura(recibo):
     return SIN_FACTURA.get(recibo.pago.medio)
+
+
+def es_de_colegiatura(recibo):
+    return recibo.pago.aplicaciones.filter(cargo__concepto__tipo=ConceptoCobro.RECURRENTE).exists()
 
 
 def faltantes(perfil, recibo, colegiaturas=None, voc=None):

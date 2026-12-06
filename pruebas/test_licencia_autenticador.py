@@ -86,7 +86,7 @@ def test_con_licencias_apagadas_el_asistente_no_cambia(db):
     pagina = c.get(reverse("asistente:inicio")).content.decode()
     assert 'name="token"' in pagina and "Licencia" not in pagina
     assert c.post(reverse("asistente:inicio"), paso_inicio(settings.TOKEN_ASISTENTE)).url == reverse("asistente:marca")
-    assert "Tu negocio, paso 2 de 2" in c.get(reverse("asistente:marca")).content.decode()
+    assert "Tu negocio, paso 2 de 12" in c.get(reverse("asistente:marca")).content.decode()
 
 
 def test_pantalla_de_licencia_pide_permiso_y_reingreso_y_pasa_el_candado_en_solo_consulta(central, activador):

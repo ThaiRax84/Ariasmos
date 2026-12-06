@@ -16,7 +16,7 @@ PREGUNTAS = {
     "clave_rastreo": "¿Nos compartes la clave de rastreo? Viene en el comprobante de tu transferencia.",
     "fecha": "¿Qué día hiciste la transferencia?",
     "monto": "¿Cuánto transferiste?",
-    "banco_emisor": "¿Desde qué banco o aplicación enviaste el dinero?",
+    "banco_emisor": "¿Desde qué banco o aplicación se envió el dinero?",
 }
 MESES = {
     "enero": 1, "ene": 1, "jan": 1, "febrero": 2, "feb": 2, "marzo": 3, "mar": 3, "abril": 4, "abr": 4, "apr": 4,

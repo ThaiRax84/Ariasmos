@@ -69,7 +69,8 @@ def test_todos_los_formularios_guian_la_captura(personas):
         nombre = f"{clase.__module__}.{clase.__name__}.{campo.name}"
         if isinstance(definicion, forms.CharField) and not isinstance(campo.field.widget, (forms.HiddenInput,)):
             revisados += 1
-            if not datos.get("maxlength", "").isdigit():
+            tope = datos.get("data-maximo", "") if datos.get("data-acepta") in ("dinero", "porcentaje", "entero") else datos.get("maxlength", "")
+            if not tope.isdigit():
                 faltan.append(f"{nombre}: sin maxlength")
         if isinstance(definicion, CampoImporte) and (datos.get("data-acepta") != "dinero" or "adorno" not in html):
             faltan.append(f"{nombre}: dinero sin data-acepta o sin símbolo")
