@@ -50,7 +50,7 @@
   <span class="etiqueta-campo">1 · ¿Qué va a pagar?</span>
   <span class="ayuda">Quita la palomita de lo que no pague hoy.</span>
   <ul class="cargos" data-cargos>
-  {% for fila in cargos_panel %}{% with c=fila.cargo %}<li><label class="cargo"><input type="checkbox" checked data-cargo-centavos="{{ fila.saldo }}"><span><span class="concepto">{{ c }}</span>{% if c.titular_id != titular.pk %}<span class="vence">{{ c.titular.nombre_completo }}</span>{% endif %}<span class="vence{% if fila.estado == 'vencido' %} tarde{% endif %}">{% if fila.estado == "vencido" %}Venció{% else %}Vence{% endif %} el {{ c.vencimiento|date:"j M" }}</span></span><strong>{{ fila.saldo|dinero }}</strong></label></li>{% endwith %}{% endfor %}
+  {% for fila in cargos_panel %}{% with c=fila.cargo %}<li><label class="cargo"><input type="checkbox" checked data-cargo-centavos="{{ fila.saldo }}"><span><span class="concepto">{{ c }}</span>{% if c.titular_id != titular.pk %}<span class="vence">{{ c.titular.nombre_completo }}</span>{% endif %} <span class="vence{% if fila.estado == 'vencido' %} tarde{% endif %}">{% if fila.estado == "vencido" %}Venció{% else %}Vence{% endif %} el {{ c.vencimiento|date:"j M" }}</span></span><strong>{{ fila.saldo|dinero }}</strong></label></li>{% endwith %}{% endfor %}
   </ul>
 </div>{% elif not estado.adeudo %}<p class="mensaje success">Al corriente. No debe nada.</p>{% endif %}
 <div class="segmentado" role="group" aria-label="¿Cómo paga?" data-metodos hidden><span class="pastilla"></span><button type="button" data-metodo="efectivo" aria-pressed="true">Efectivo</button><button type="button" data-metodo="transferencia" aria-pressed="false">Transferencia</button></div>

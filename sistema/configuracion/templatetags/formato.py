@@ -120,6 +120,12 @@ def pasos_como(context, clave):
 
 
 @register.filter
+def con_etiqueta(nombre, etiqueta):
+    nombre = str(nombre)
+    return nombre if nombre.casefold().startswith(str(etiqueta).casefold()) else f"{etiqueta} {nombre}"
+
+
+@register.filter
 def piezas_texto(campos):
     partes = []
     for campo in campos:
