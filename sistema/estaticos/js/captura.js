@@ -12,7 +12,11 @@
       return limpio;
     }
     var entero = limpio.slice(0, punto);
-    var fraccion = limpio.slice(punto + 1).replace(/[.,]/g, "").slice(0, 2);
+    var resto = limpio.slice(punto + 1);
+    if (permitirComa && resto.indexOf(",") !== -1) {
+      return limpio;
+    }
+    var fraccion = resto.replace(/\./g, "").slice(0, 2);
     return entero + "." + fraccion;
   }
 

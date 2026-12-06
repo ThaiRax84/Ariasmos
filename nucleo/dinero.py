@@ -1,9 +1,29 @@
+import re
+
 SIMBOLOS = ("RD$", "US$", "S/", "$", "€", "₡", "Q")
 CODIGOS = ("MXN", "USD", "EUR", "COP", "PEN", "CLP", "ARS", "GTQ", "CRC", "DOP")
+MENSAJE_COMA = "Escribe el importe con punto para los centavos, por ejemplo 1,500.50."
+MILES = re.compile(r"\d{1,3}(,\d{3})+(\.\d{1,2})?")
+COMA_DECIMAL = re.compile(r"\d+,\d{1,2}")
 
 
 class ErrorImporte(ValueError):
     pass
+
+
+class ErrorComaImporte(ErrorImporte):
+    def __init__(self):
+        super().__init__(MENSAJE_COMA)
+
+
+def _sin_comas(texto):
+    if "," not in texto:
+        return texto
+    if MILES.fullmatch(texto):
+        return texto.replace(",", "")
+    if COMA_DECIMAL.fullmatch(texto):
+        return texto.replace(",", ".")
+    raise ErrorComaImporte()
 
 
 def a_centavos(valor):
@@ -26,7 +46,7 @@ def a_centavos(valor):
     if texto.startswith("-") and not negativo:
         negativo = True
         texto = texto[1:]
-    texto = texto.replace(",", "").replace(" ", "")
+    texto = _sin_comas(texto.replace(" ", ""))
     if not texto or not texto.isascii() or texto.count(".") > 1:
         raise ErrorImporte("importe invalido")
     entero, _, fraccion = texto.partition(".")
