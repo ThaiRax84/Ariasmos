@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 from django.urls import reverse
 
-from cobros.formularios import CampoImporte
+from cobros.formularios import CampoImporte, CampoPorcentaje
+from django import forms
 from cobros.models import Cargo, ConceptoCobro
 from configuracion.models import Parametro
 from cuentas.models import Dispositivo
@@ -190,7 +191,7 @@ global.window = {};
 global.document = { addEventListener: (tipo, f) => { manejadores[tipo] = f; } };
 eval(fs.readFileSync(process.argv[1], "utf8"));
 function campo(tipo, previo, maximo) {
-  const atributos = { "data-acepta": tipo, maxlength: String(maximo) };
+  const atributos = { "data-acepta": tipo, ...(tipo === "dinero" || tipo === "porcentaje" || tipo === "entero" ? { "data-maximo": String(maximo) } : { maxlength: String(maximo) }) };
   const c = { value: previo, type: "text", selectionStart: previo.length, selectionEnd: previo.length, matches: () => true, getAttribute: (n) => atributos[n] === undefined ? null : atributos[n],
     setRangeText(t, i, f) { c.value = c.value.slice(0, i) + t + c.value.slice(f); c.selectionStart = c.selectionEnd = i + t.length; } };
   return c;
@@ -347,3 +348,26 @@ def test_captura_js_no_guarda_valores_de_campos_entre_oyentes():
     js = (RAIZ / "sistema" / "estaticos" / "js" / "captura.js").read_text(encoding="utf-8")
     assert not re.search(r"WeakMap|\bMap\(|\bfoto\b|ultimo|defaultValue|focusin", js)
     assert len(re.findall(r"^  var ", js, re.M)) == len(re.findall(r"^  var [A-Z_]+ = ", js, re.M))
+
+
+class _FormularioDeCantidades(forms.Form):
+    importe = CampoImporte()
+    porcentaje = CampoPorcentaje()
+    entero = forms.IntegerField()
+    usuario = forms.CharField(max_length=9)
+
+
+def test_los_campos_de_cantidad_llevan_data_maximo_y_no_maxlength(db):
+    formulario = _FormularioDeCantidades()
+    assert 'data-maximo="16"' in str(formulario["importe"]) and "maxlength" not in str(formulario["importe"])
+    assert 'data-maximo="6"' in str(formulario["porcentaje"]) and "maxlength" not in str(formulario["porcentaje"])
+    assert "maxlength" not in str(formulario["entero"])
+    assert 'maxlength="9"' in str(formulario["usuario"])
+    panel = (RAIZ / "sistema" / "plantillas_html" / "cobros" / "_panel.html").read_text(encoding="utf-8")
+    assert 'data-maximo="16" data-acepta="dinero"' in panel
+
+
+def test_cuarenta_digitos_en_una_cantidad_se_rechazan_con_mensaje_sin_error(db):
+    formulario = _FormularioDeCantidades({"importe": "1" * 40, "porcentaje": "1" * 40, "entero": "1" * 40, "usuario": "a"})
+    assert not formulario.is_valid()
+    assert set(formulario.errors) == {"importe", "porcentaje", "entero"} and all(formulario.errors.values())

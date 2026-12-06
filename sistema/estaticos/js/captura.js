@@ -126,7 +126,7 @@
   }
 
   function maximo(campo) {
-    var valor = parseInt(campo.getAttribute("maxlength"), 10);
+    var valor = parseInt(campo.getAttribute("data-maximo") || campo.getAttribute("maxlength"), 10);
     return isNaN(valor) ? Infinity : valor;
   }
 
@@ -179,7 +179,7 @@
     var fin = campo.selectionEnd || 0;
     var propuesto = campo.value.slice(0, inicio) + evento.data + campo.value.slice(fin);
     if (esCantidad(tipo)) {
-      if (!escribible(tipo, propuesto)) {
+      if (!escribible(tipo, propuesto) || propuesto.length > maximo(campo)) {
         evento.preventDefault();
       }
       return;

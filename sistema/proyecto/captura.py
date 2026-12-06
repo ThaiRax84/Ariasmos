@@ -3,6 +3,7 @@ from django.forms.boundfield import BoundField
 from django.forms.renderers import DjangoTemplates
 from django.utils.html import format_html
 
+CANTIDADES = ("dinero", "porcentaje", "entero")
 ENTRADA = {
     "digitos": "numeric",
     "matricula": "numeric",
@@ -29,7 +30,12 @@ class CampoGuiado(BoundField):
             attrs.setdefault("data-acepta", acepta)
             attrs.setdefault("inputmode", ENTRADA[acepta])
         tecleo = getattr(campo, "maximo_tecleo", None)
-        if tecleo:
+        if acepta in CANTIDADES:
+            tope = tecleo or attrs.get("maxlength") or (widget or campo.widget).attrs.get("maxlength")
+            attrs["maxlength"] = False
+            if tope:
+                attrs["data-maximo"] = str(tope)
+        elif tecleo:
             attrs["maxlength"] = str(tecleo)
         return attrs
 

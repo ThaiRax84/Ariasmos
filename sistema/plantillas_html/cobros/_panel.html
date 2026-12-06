@@ -63,7 +63,7 @@
   {% if formulario.non_field_errors %}<div class="errores" role="alert">{% for e in formulario.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
   <div class="total-cobro campo-total">
     <label for="importe-panel">Importe a cobrar</label>
-    <span class="con-adorno"><span class="adorno">{{ moneda.simbolo }}</span><input id="importe-panel" type="text" name="importe" inputmode="decimal" autocomplete="off" maxlength="16" data-acepta="dinero" data-importe-cobro value="{% if formulario.data.importe %}{{ formulario.data.importe }}{% elif estado.adeudo %}{{ estado.adeudo|dinero_plano }}{% endif %}"{% if formulario.importe.errors %} aria-invalid="true"{% endif %}><span class="adorno">{{ moneda.codigo }}</span></span>
+    <span class="con-adorno"><span class="adorno">{{ moneda.simbolo }}</span><input id="importe-panel" type="text" name="importe" inputmode="decimal" autocomplete="off" data-maximo="16" data-acepta="dinero" data-importe-cobro value="{% if formulario.data.importe %}{{ formulario.data.importe }}{% elif estado.adeudo %}{{ estado.adeudo|dinero_plano }}{% endif %}"{% if formulario.importe.errors %} aria-invalid="true"{% endif %}><span class="adorno">{{ moneda.codigo }}</span></span>
   </div>
   {% for e in formulario.importe.errors %}<p class="error">{{ e }}</p>{% endfor %}
   {% if con_piezas %}
