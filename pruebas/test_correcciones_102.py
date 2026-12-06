@@ -1,5 +1,6 @@
 import hashlib
 import os
+import re
 import sys
 import json
 import shutil
@@ -227,6 +228,9 @@ CASOS_JS = [
     ["soltar", "dinero", "7", "$150", "150"], ["soltar", "dinero", "7", "ab1", "7"], ["soltar", "dinero", "7", "1.234", "1.234"],
     ["soltar", "entero", "7", "1.5", "7"], ["tecla", "hora", "12:3", "4", "12:34"], ["soltar", "hora", "", "12:3x", "12:3"],
     ["soltar", "usuario", "", "a b", "ab"], ["tecla", "porcentaje", "1,00", "0", "1,00"], ["tecla", "porcentaje", "12,", "5", "12,5"],
+    ["pegar", "dinero", "7", "150 mil", "7"], ["pegar", "dinero", "7", "2 mil", "7"], ["pegar", "dinero", "7", "150 pza", "7"], ["pegar", "dinero", "7", "abc", "7"],
+    ["pegar", "dinero", "7", "$", "7"], ["pegar", "dinero", "7", "MXN", "7"], ["pegar", "dinero", "", "50 MXN MXN", ""], ["pegar", "dinero", "", "$1,500.50 MXN", "1,500.50"],
+    ["pegar", "dinero", "", "1500 mxn", "1500"], ["pegar", "dinero", "", "US$20", "20"],
     ["sinfoco", "dinero", "7", "ab1", "7"], ["sinfoco", "dinero", "x", "ab1", ""],
 ]
 
@@ -321,3 +325,14 @@ def test_un_entero_con_punto_se_rechaza_desde_el_arranque():
     entorno = {**os.environ, "DJANGO_SETTINGS_MODULE": "proyecto.ajustes_pruebas", "PYTHONPATH": os.pathsep.join(str(RAIZ / c) for c in (".", "sistema"))}
     resultado = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True, env=entorno, cwd=RAIZ, check=True)
     assert resultado.stdout.strip() == "RECHAZADO"
+
+
+def test_las_monedas_del_navegador_son_las_del_servidor():
+    from nucleo import dinero
+
+    js = (RAIZ / "sistema" / "estaticos" / "js" / "captura.js").read_text(encoding="utf-8")
+    inicial = re.search(r"var MONEDA_INICIAL = /\^\((.*?)\)\(\?=", js).group(1)
+    final = re.search(r"var MONEDA_FINAL = /\(\?<=\[0-9\]\)\((.*?)\)\$/i", js).group(1)
+    simbolos = [re.sub(r"\\(.)", r"\1", re.sub(r"\\u([0-9A-Fa-f]{4})", lambda m: chr(int(m[1], 16)), parte)) for parte in inicial.split("|")]
+    assert simbolos == list(dinero.SIMBOLOS)
+    assert final.split("|") == list(dinero.CODIGOS)

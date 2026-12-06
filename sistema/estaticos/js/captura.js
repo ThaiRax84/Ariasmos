@@ -7,8 +7,8 @@
 
   var CARACTERES = { dinero: /^[0-9.,]*$/, porcentaje: /^[0-9.,]*$/, entero: /^[0-9]*$/ };
   var COMAS_RARAS = /[\uFF0C\u066B\u201A\u3001\u060C\uFE50\uFE51\uFF64]/g;
-  var MONEDA_INICIAL = /^(RD\$|US\$|S\/|\$|\u20AC|\u20A1|Q)/;
-  var MONEDA_FINAL = /[A-Za-z]{3}$/;
+  var MONEDA_INICIAL = /^(RD\$|US\$|S\/|\$|\u20AC|\u20A1|Q)(?=[0-9])/;
+  var MONEDA_FINAL = /(?<=[0-9])(MXN|USD|EUR|COP|PEN|CLP|ARS|GTQ|CRC|DOP)$/i;
   var MILES = /^\d{1,3}(,\d{3})+$/;
   var MILES_CON_DECIMALES = /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/;
   var COMA_DECIMAL = /^\d+,\d{1,2}$/;
