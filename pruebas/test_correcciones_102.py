@@ -205,6 +205,7 @@ const acciones = {
   tecla(c, texto) { if (!antes(c, "insertText", texto)) { c.value = c.value + texto; despues(c, "insertText"); } },
   pegar(c, texto) { manejadores.paste({ target: c, clipboardData: { getData: () => texto }, preventDefault() {} }); },
   soltar(c, texto) { antes(c, "insertFromDrop", texto); c.value = texto; despues(c, "insertFromDrop"); },
+  componer(c, texto) { antes(c, "insertCompositionText", texto); c.value = texto; despues(c, "insertCompositionText"); },
   autocompletar(c, texto) { c.value = texto; despues(c, "insertReplacementText"); },
   borrar(c, texto) { antes(c, "deleteContentBackward"); c.value = texto; despues(c, "deleteContentBackward"); },
   codigo_y_soltar(c, texto) { c.value = "800.00"; acciones.soltar(c, texto); },
@@ -236,7 +237,7 @@ CASOS_JS = [
     ["pegar", "dinero", "", "1500 mxn", "1500"], ["pegar", "dinero", "", "US$20", "20"],
     ["autocompletar", "dinero", "7", "ab1", "ab1"], ["autocompletar", "dinero", "7", "$150", "150"], ["codigo_y_soltar", "dinero", "1500.00", "ab1", "800.00"],
     ["codigo_y_autocompletar", "dinero", "1500.00", "ab1", "ab1"], ["borrar", "dinero", "ab1", "ab", "ab"], ["borrar", "dinero", "a", "", ""],
-    ["foto_ajena", "dinero", "7", "ab1", "ab1"],
+    ["foto_ajena", "dinero", "7", "ab1", "ab1"], ["componer", "dinero", "7", "ab1", "ab1"], ["borrar", "dinero", "12", "$12", "12"],
 ]
 
 

@@ -69,7 +69,7 @@
       }
       return;
     }
-    if (propia && /^insert/.test(evento.inputType || "")) {
+    if (propia && /^insert/.test(evento.inputType || "") && evento.inputType !== "insertCompositionText" && !evento.isComposing) {
       campo.value = propia.valor;
     }
   }
