@@ -18,6 +18,12 @@
   {% endif %}
   {% if equipos is not None %}<p>Computadoras permitidas: {{ equipos }}</p>{% endif %}
 </section>
+{% if activada %}
+<form method="post" action="{% url 'licencias:renovar' %}" class="formulario angosto">
+  {% csrf_token %}
+  <div class="acciones"><button class="boton" type="submit">Actualizar mi licencia ahora</button></div>
+</form>
+{% endif %}
 {% if situacion.estado != "libre" %}
 <form method="post" class="formulario angosto" novalidate autocomplete="off">
   {% csrf_token %}
