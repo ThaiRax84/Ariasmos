@@ -16,7 +16,7 @@
   var SEGUNDO_PUNTO = /\..*\./;
   var TRES_DECIMALES = /\.[0-9]{3}/;
   var COMA_TRAS_PUNTO = /\..*,/;
-  var ultimos = new WeakMap();
+  var foto = null;
 
   function esCantidad(tipo) {
     return Object.prototype.hasOwnProperty.call(CARACTERES, tipo);
@@ -55,27 +55,23 @@
     return tipo !== "porcentaje" || !(entendido(texto) > 100);
   }
 
-  function guardarAceptado(campo) {
-    ultimos.set(campo, campo.value);
+  function tomarFoto(evento) {
+    foto = { campo: evento.target, valor: evento.target.value };
   }
 
-  function ultimoAceptado(campo, tipo) {
-    if (ultimos.has(campo)) {
-      return ultimos.get(campo);
-    }
-    return permitido(tipo, campo.defaultValue || "") ? campo.defaultValue || "" : "";
-  }
-
-  function aplicarCantidad(campo, tipo) {
+  function aplicarCantidad(evento, campo, tipo) {
+    var propia = foto && foto.campo === campo ? foto : null;
+    foto = null;
     var nuevo = sinAdorno(tipo, campo.value);
-    if (!permitido(tipo, nuevo) || nuevo.length > maximo(campo)) {
-      campo.value = ultimoAceptado(campo, tipo);
+    if (permitido(tipo, nuevo) && nuevo.length <= maximo(campo)) {
+      if (nuevo !== campo.value) {
+        campo.value = nuevo;
+      }
       return;
     }
-    if (nuevo !== campo.value) {
-      campo.value = nuevo;
+    if (propia && /^insert/.test(evento.inputType || "")) {
+      campo.value = propia.valor;
     }
-    guardarAceptado(campo);
   }
 
   function pegarCantidad(campo, tipo, texto) {
@@ -87,7 +83,6 @@
       return;
     }
     campo.setRangeText(entra, inicio, fin, "end");
-    guardarAceptado(campo);
   }
 
   var LIMPIEZA = {
@@ -126,12 +121,7 @@
   }
 
   function aplicar(campo) {
-    var tipo = campo.getAttribute("data-acepta");
-    if (esCantidad(tipo)) {
-      aplicarCantidad(campo, tipo);
-      return;
-    }
-    var limpiar = LIMPIEZA[tipo];
+    var limpiar = LIMPIEZA[campo.getAttribute("data-acepta")];
     if (!limpiar) {
       return;
     }
@@ -194,8 +184,24 @@
     return campo && campo.matches && campo.matches("input[data-acepta]") && campo.type !== "number";
   }
 
-  document.addEventListener("beforeinput", function (evento) { if (aceptado(evento)) { antesDeEscribir(evento); } }, true);
-  document.addEventListener("input", function (evento) { if (aceptado(evento)) { aplicar(evento.target); } }, true);
-  document.addEventListener("focusin", function (evento) { if (aceptado(evento) && esCantidad(evento.target.getAttribute("data-acepta"))) { guardarAceptado(evento.target); } }, true);
+  function alEscribir(evento) {
+    antesDeEscribir(evento);
+    if (!evento.defaultPrevented && esCantidad(evento.target.getAttribute("data-acepta"))) {
+      tomarFoto(evento);
+    }
+  }
+
+  function alCambiar(evento) {
+    var campo = evento.target;
+    var tipo = campo.getAttribute("data-acepta");
+    if (esCantidad(tipo)) {
+      aplicarCantidad(evento, campo, tipo);
+    } else {
+      aplicar(campo);
+    }
+  }
+
+  document.addEventListener("beforeinput", function (evento) { if (aceptado(evento)) { alEscribir(evento); } }, true);
+  document.addEventListener("input", function (evento) { if (aceptado(evento)) { alCambiar(evento); } }, true);
   document.addEventListener("paste", function (evento) { if (aceptado(evento)) { alPegar(evento); } });
 })();

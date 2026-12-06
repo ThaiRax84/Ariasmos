@@ -189,28 +189,31 @@ const manejadores = {};
 global.window = {};
 global.document = { addEventListener: (tipo, f) => { manejadores[tipo] = f; } };
 eval(fs.readFileSync(process.argv[1], "utf8"));
-function campo(tipo, previo, maximo, sinFoco) {
+function campo(tipo, previo, maximo) {
   const atributos = { "data-acepta": tipo, maxlength: String(maximo) };
   const c = { value: previo, type: "text", selectionStart: previo.length, selectionEnd: previo.length, matches: () => true, getAttribute: (n) => atributos[n] === undefined ? null : atributos[n],
     setRangeText(t, i, f) { c.value = c.value.slice(0, i) + t + c.value.slice(f); c.selectionStart = c.selectionEnd = i + t.length; } };
-  if (sinFoco) { c.defaultValue = previo; } else { manejadores.focusin({ target: c }); }
   return c;
 }
+function antes(c, inputType, data) {
+  const e = { target: c, inputType, data, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  manejadores.beforeinput(e);
+  return e.defaultPrevented;
+}
+function despues(c, inputType) { manejadores.input({ target: c, inputType }); }
 const acciones = {
-  tecla(c, texto) {
-    const e = { target: c, inputType: "insertText", data: texto, preventDefault() { this.parado = true; } };
-    manejadores.beforeinput(e);
-    if (!e.parado) { c.value = c.value + texto; manejadores.input({ target: c }); }
-  },
-  pegar(c, texto) {
-    manejadores.paste({ target: c, clipboardData: { getData: () => texto }, preventDefault() {} });
-  },
-  soltar(c, texto) { c.value = texto; manejadores.input({ target: c }); },
+  tecla(c, texto) { if (!antes(c, "insertText", texto)) { c.value = c.value + texto; despues(c, "insertText"); } },
+  pegar(c, texto) { manejadores.paste({ target: c, clipboardData: { getData: () => texto }, preventDefault() {} }); },
+  soltar(c, texto) { antes(c, "insertFromDrop", texto); c.value = texto; despues(c, "insertFromDrop"); },
+  autocompletar(c, texto) { c.value = texto; despues(c, "insertReplacementText"); },
+  borrar(c, texto) { antes(c, "deleteContentBackward"); c.value = texto; despues(c, "deleteContentBackward"); },
+  codigo_y_soltar(c, texto) { c.value = "800.00"; acciones.soltar(c, texto); },
+  codigo_y_autocompletar(c, texto) { c.value = "800.00"; acciones.autocompletar(c, texto); },
+  foto_ajena(c, texto) { const otro = campo("dinero", "9", 20); antes(otro, "insertFromDrop", texto); c.value = texto; despues(c, "insertFromDrop"); },
 };
 const salida = JSON.parse(process.argv[2]).map(([accion, tipo, previo, texto, maximo]) => {
-  const sinFoco = accion === "sinfoco";
-  const c = campo(tipo, previo, maximo || 20, sinFoco);
-  acciones[sinFoco ? "soltar" : accion](c, texto);
+  const c = campo(tipo, previo, maximo || 20);
+  acciones[accion](c, texto);
   return c.value;
 });
 console.log(JSON.stringify(salida));
@@ -231,7 +234,9 @@ CASOS_JS = [
     ["pegar", "dinero", "7", "150 mil", "7"], ["pegar", "dinero", "7", "2 mil", "7"], ["pegar", "dinero", "7", "150 pza", "7"], ["pegar", "dinero", "7", "abc", "7"],
     ["pegar", "dinero", "7", "$", "7"], ["pegar", "dinero", "7", "MXN", "7"], ["pegar", "dinero", "", "50 MXN MXN", ""], ["pegar", "dinero", "", "$1,500.50 MXN", "1,500.50"],
     ["pegar", "dinero", "", "1500 mxn", "1500"], ["pegar", "dinero", "", "US$20", "20"],
-    ["sinfoco", "dinero", "7", "ab1", "7"], ["sinfoco", "dinero", "x", "ab1", ""],
+    ["autocompletar", "dinero", "7", "ab1", "ab1"], ["autocompletar", "dinero", "7", "$150", "150"], ["codigo_y_soltar", "dinero", "1500.00", "ab1", "800.00"],
+    ["codigo_y_autocompletar", "dinero", "1500.00", "ab1", "ab1"], ["borrar", "dinero", "ab1", "ab", "ab"], ["borrar", "dinero", "a", "", ""],
+    ["foto_ajena", "dinero", "7", "ab1", "ab1"],
 ]
 
 
