@@ -17,6 +17,13 @@ class Command(BaseCommand):
             help="Cuántos equipos puede activar el negocio",
         )
 
+        parser.add_argument(
+            "--equipos",
+            type=int,
+            default=None,
+            help="Cuántas computadoras puede usar el negocio en total",
+        )
+
     def handle(self, *args, **opciones):
         try:
             negocio = servicios.crear_negocio(
@@ -24,6 +31,7 @@ class Command(BaseCommand):
                 opciones["contacto"],
                 opciones["plan"],
                 instalaciones=opciones["instalaciones"],
+                equipos=opciones["equipos"],
             )
         except ValueError as error:
             raise CommandError(str(error))

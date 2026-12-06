@@ -16,6 +16,8 @@ from configuracion.models import parametro
 from nucleo import totp
 from proyecto.red import ip_cliente
 
+from licencias import servicios as licencias_servicios
+
 from . import recordados, secretos
 from .models import CodigoActivacion, CodigoUsado, Delegacion, Dispositivo, Usuario
 from .permisos import INDISPENSABLES
@@ -79,13 +81,54 @@ def poner_cookie_dispositivo(respuesta, credencial):
     )
 
 
+class CupoDeEquipos(Exception):
+    pass
+
+
+SIN_LICENCIA = {
+    "por_activar": "Activa tu licencia para conectar más computadoras.",
+    "solo_consulta": "Tu licencia no está vigente. Reactívala para conectar más computadoras.",
+}
+
+
+def _mensaje_de_tope(tope):
+    if tope == 1:
+        texto = "Tu licencia permite 1 computadora y ya está en uso."
+    else:
+        texto = f"Tu licencia permite {tope} computadoras y ya están todas en uso."
+    return f"{texto} Quita una en Equipos o pide que te amplíen la licencia."
+
+
+def equipos_en_uso():
+    return Dispositivo.objects.filter(estado=Dispositivo.APROBADO).count()
+
+
+def aviso_de_equipos(en_uso):
+    estado, tope = licencias_servicios.permiso_de_equipos()
+    if estado in SIN_LICENCIA and en_uso >= 1:
+        return SIN_LICENCIA[estado], tope
+    if tope is not None and en_uso >= tope:
+        return _mensaje_de_tope(tope), tope
+    return None, tope
+
+
+def _exigir_lugar(dispositivo):
+    if Dispositivo.objects.filter(pk=dispositivo.pk, estado=Dispositivo.APROBADO).exists():
+        return
+    aviso, _ = aviso_de_equipos(equipos_en_uso())
+    if aviso:
+        raise CupoDeEquipos(aviso)
+
+
 def aprobar_dispositivo(dispositivo, usuario, nombre, request=None):
-    dispositivo.estado = Dispositivo.APROBADO
-    dispositivo.nombre = nombre[:100]
-    dispositivo.aprobado_por = usuario
-    dispositivo.aprobado_en = timezone.now()
-    dispositivo.save()
-    registrar("dispositivo_aprobado", usuario=usuario, objeto=dispositivo, datos={"nombre": dispositivo.nombre, "codigo": dispositivo.codigo}, request=request)
+    with transaction.atomic():
+        _exigir_lugar(dispositivo)
+        dispositivo.estado = Dispositivo.APROBADO
+        dispositivo.nombre = nombre[:100]
+        dispositivo.aprobado_por = usuario
+        dispositivo.aprobado_en = timezone.now()
+        dispositivo.save()
+        registrar("dispositivo_aprobado", usuario=usuario, objeto=dispositivo, datos={"nombre": dispositivo.nombre, "codigo": dispositivo.codigo}, request=request)
 
 
 def revocar_dispositivo(dispositivo, usuario, request=None):

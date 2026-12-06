@@ -6,6 +6,8 @@ AJUSTES = {
     "dias_codigo": (7, 1, 90),
     "minutos_tolerancia": (10, 1, 60),
     "rechazos_por_hora": (30, 1, 10000),
+    "equipos_base": (3, 1, 99),
+    "equipos_maximo": (4, 1, 99),
 }
 
 
