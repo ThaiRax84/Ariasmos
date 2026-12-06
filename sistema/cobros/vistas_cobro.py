@@ -175,6 +175,9 @@ def _datos_validos(request):
     return ficha, int(texto)
 
 
+AVISO_CAPTURAR_CAMBIO = "Captura las piezas que entregas de cambio."
+
+
 def proponer_cambio(request, turno, recibidas, vuelto):
     sugerida, aviso = {}, ""
     if not vuelto:
@@ -184,7 +187,7 @@ def proponer_cambio(request, turno, recibidas, vuelto):
         permitidas = parametro("propuestas_cambio_sin_cobro")
         if fresco.propuestas_cambio - fresco.pagos.count() >= permitidas:
             registrar("propuesta_cambio_limitada", objeto=fresco, request=request, datos={"propuestas": fresco.propuestas_cambio})
-            return {}, "Captura las piezas que entregas de cambio."
+            return {}, AVISO_CAPTURAR_CAMBIO
         Turno.objects.filter(pk=turno.pk).update(propuestas_cambio=F("propuestas_cambio") + 1)
         try:
             sugerida = calculo_cambio.proponer(vuelto, control_piezas.disponibles(fresco, {int(v): c for v, c in recibidas.items()}))
@@ -282,7 +285,7 @@ def _piezas_confirmadas(request, titular, importe, ficha):
         except control_piezas.ErrorPiezas as error:
             formulario.add_error(None, str(error))
     vuelto = max(control_piezas.total(formulario.piezas_recibidas()) - importe, 0)
-    respuesta = _pantalla_cobro(request, titular, FormularioPago(), _propuesta(titular, importe, _primero(_venta(request, titular))), importe, ficha, piezas={"formulario": formulario, "cambio": vuelto, "listo": True})
+    respuesta = _pantalla_cobro(request, titular, FormularioPago(), _propuesta(titular, importe, _primero(_venta(request, titular))), importe, ficha, piezas={"formulario": formulario, "cambio": vuelto, "aviso": AVISO_CAPTURAR_CAMBIO, "listo": True})
     return None, respuesta
 
 
