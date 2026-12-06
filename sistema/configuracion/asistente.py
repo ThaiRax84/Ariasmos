@@ -1,6 +1,7 @@
 import functools
 import hashlib
 import hmac
+import re
 from itertools import groupby
 from operator import itemgetter
 
@@ -79,9 +80,15 @@ def _fila(request):
     return request.avance_asistente
 
 
+def _ficha_vigente(fila):
+    vigente = _hash_del_token()
+    guardada = fila.estado.get("ficha")
+    return bool(vigente) and isinstance(guardada, str) and hmac.compare_digest(guardada.encode(), vigente.encode())
+
+
 def _autorizado(request):
     fila = _fila(request)
-    return fila is not None and request.dispositivo is not None and fila.dispositivo_id == request.dispositivo.pk
+    return fila is not None and request.dispositivo is not None and fila.dispositivo_id == request.dispositivo.pk and _ficha_vigente(fila)
 
 
 def _estado(request):
@@ -135,18 +142,37 @@ def _paso_guardado(request):
     return f"asistente:{_fila(request).paso}"
 
 
+def _hash_del_archivo():
+    try:
+        datos = instancia.leer()
+    except (OSError, ValueError):
+        return ""
+    valor = datos.get("token_asistente_hash") if isinstance(datos, dict) else None
+    return valor if isinstance(valor, str) and HASH_VALIDO.fullmatch(valor) else ""
+
+
 def _hash_del_token():
-    datos = instancia.leer()
-    if datos and datos.get("token_asistente_hash"):
-        return datos["token_asistente_hash"]
+    if instancia.carpeta().is_dir():
+        return _hash_del_archivo()
     return getattr(settings, "TOKEN_ASISTENTE_HASH", "")
 
 
-def _token_valido(token):
+def _hash_aceptado(token):
     esperado = _hash_del_token()
-    if not esperado or not token:
-        return False
-    return hmac.compare_digest(hashlib.sha256(token.encode("utf-8")).hexdigest(), esperado)
+    if esperado and token and hmac.compare_digest(hashlib.sha256(token.encode("utf-8")).hexdigest(), esperado):
+        return esperado
+    return ""
+
+
+def _token_valido(token):
+    return bool(_hash_aceptado(token))
+
+
+def _recordar_ficha(request, token):
+    hash_aceptado = _hash_aceptado(token)
+    if hash_aceptado:
+        request.session[CLAVE_FICHA] = hash_aceptado
+    return bool(hash_aceptado)
 
 
 PASOS = (
@@ -167,6 +193,7 @@ PASOS = (
 SIN_ATRAS = ("licencia", "inicio", "marca")
 ANTERIOR = {ruta: PASOS[numero - 1][1] for numero, (_, ruta, _) in enumerate(PASOS) if ruta not in SIN_ATRAS}
 CLAVE_FICHA = "ficha_del_instalador"
+HASH_VALIDO = re.compile(r"[0-9a-f]{64}")
 RESERVADOS = {"csrfmiddlewaretoken", "ficha_envio", "token", "contrasena1", "contrasena2", "clave_canal", "codigo", "atras", "omitir", "accion", "seguir", "guardada"}
 
 
@@ -221,7 +248,9 @@ def con_licencia(vista):
 
 
 def _ficha_validada(request):
-    return bool(request.session.get(CLAVE_FICHA))
+    validado = request.session.get(CLAVE_FICHA)
+    vigente = _hash_del_token()
+    return bool(vigente) and isinstance(validado, str) and hmac.compare_digest(validado.encode(), vigente.encode())
 
 
 def _contexto_pasos(request, ruta):
@@ -297,8 +326,7 @@ def _datos_de(origen, contenido):
 def _ficha_aceptada(request, formulario):
     if _ficha_validada(request):
         return True
-    if _token_valido(formulario.cleaned_data["token"]):
-        request.session[CLAVE_FICHA] = True
+    if _recordar_ficha(request, formulario.cleaned_data["token"]):
         return True
     registrar("asistente_token_invalido", request=request)
     messages.error(request, "El token de instalación no es correcto.")
@@ -339,7 +367,7 @@ def inicio(request):
     ficha = _ficha_validada(request)
     formulario = FormularioAsistenteInicio(datos_post, request.FILES if request.method == "POST" else None, plantillas=plantillas.disponibles(con_descripcion=True), initial=inicial, ficha=ficha)
     if request.method == "POST" and formulario.is_valid():
-        if not ficha and not _token_valido(formulario.cleaned_data["token"]):
+        if not ficha and not _recordar_ficha(request, formulario.cleaned_data["token"]):
             registrar("asistente_token_invalido", request=request)
             messages.error(request, "El token de instalación no es correcto.")
             return _paso(request, "asistente/paso.html", formulario, "inicio", "Datos del negocio y plantilla")
@@ -353,6 +381,7 @@ def inicio(request):
             return _paso(request, "asistente/paso.html", formulario, "inicio", "Datos del negocio y plantilla")
         _registrar_negocio(request, formulario, origen, huella, datos, reanuda)
         if reanuda:
+            _guardar_estado(request, ficha=request.session.get(CLAVE_FICHA))
             return redirect(_paso_guardado(request))
         if origen == "importada":
             return _seguir(request, "revisar")
@@ -395,7 +424,7 @@ def _abrir_avance(request, origen, huella, datos, inventario):
         defaults={
             "dispositivo": request.dispositivo,
             "paso": "revisar" if importada else "marca",
-            "estado": {"inventario": inventario, "pendiente": datos} if importada else {"inventario": inventario},
+            "estado": {"inventario": inventario, "ficha": request.session.get(CLAVE_FICHA), **({"pendiente": datos} if importada else {})},
             "secreto_cifrado": "",
             "plantilla_aplicada": False,
             "huella_plantilla": huella,

@@ -25,7 +25,7 @@
 </form>
 {% endif %}
 {% if situacion.estado != "libre" %}
-<form method="post" class="formulario angosto" novalidate autocomplete="off">
+<form method="post" action="{% url 'licencias:estado' %}" class="formulario angosto" novalidate autocomplete="off">
   {% csrf_token %}
   {% include "licencias/_codigo.html" %}
   <div class="acciones"><button class="boton grande" type="submit">Activar un código nuevo</button></div>

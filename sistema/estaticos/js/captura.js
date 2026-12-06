@@ -5,29 +5,32 @@
     return texto.replace(/[^0-9]/g, "");
   }
 
-  function decimal(texto, permitirComa) {
-    var limpio = texto.replace(permitirComa ? /[^0-9.,]/g : /[^0-9.]/g, "");
+  function decimal(texto) {
+    var limpio = texto.replace(/[\uFF0C\u066B\u201A]/g, ",").replace(/[^0-9.,]/g, "");
     var punto = limpio.indexOf(".");
     if (punto === -1) {
       return limpio;
     }
     var entero = limpio.slice(0, punto);
     var resto = limpio.slice(punto + 1);
-    if (permitirComa && resto.indexOf(",") !== -1) {
+    if (resto.indexOf(",") !== -1) {
       return limpio;
     }
-    var fraccion = resto.replace(/\./g, "").slice(0, 2);
-    return entero + "." + fraccion;
+    return entero + "." + resto.replace(/\./g, "").slice(0, 2);
+  }
+
+  function entendido(texto) {
+    return parseFloat(texto.indexOf(".") === -1 ? texto.replace(",", ".") : texto.replace(/,/g, ""));
   }
 
   var LIMPIEZA = {
     digitos: soloDigitos,
     entero: soloDigitos,
     matricula: function (texto) { return texto.replace(/[^0-9 \-]/g, ""); },
-    dinero: function (texto) { return decimal(texto, true); },
+    dinero: decimal,
     porcentaje: function (texto) {
-      var limpio = decimal(texto, false);
-      if (limpio !== "" && parseFloat(limpio) > 100) {
+      var limpio = decimal(texto);
+      if (limpio !== "" && entendido(limpio) > 100) {
         return "100";
       }
       return limpio;

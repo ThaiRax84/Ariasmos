@@ -42,13 +42,18 @@ def estado(request):
     return _pantalla(request, formulario, status=429 if limitada else 200)
 
 
+def _avisar_renovacion(request):
+    if not servicios.instalacion().activada:
+        messages.error(request, RENOVACION["apagada"])
+        return
+    resultado = servicios.renovar()
+    mensaje = RENOVACION.get(resultado, RENOVACION_FALLIDA)
+    (messages.success if resultado == "renovada" else messages.error)(request, mensaje)
+
+
 @requiere_permiso("administrar_licencia")
 @require_POST
 def renovar(request):
-    if not servicios.instalacion().activada:
-        messages.error(request, RENOVACION["apagada"])
-    else:
-        resultado = servicios.renovar()
-        mensaje = RENOVACION.get(resultado, RENOVACION_FALLIDA)
-        (messages.success if resultado == "renovada" else messages.error)(request, mensaje)
-    return _pantalla(request, FormularioCodigoDeActivacion())
+    if not activacion.frenada(request, con_permiso=True):
+        _avisar_renovacion(request)
+    return redirect("licencias:estado")
