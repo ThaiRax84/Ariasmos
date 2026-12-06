@@ -4,7 +4,7 @@
 {% block barra %}
 <header class="barra">
   <span class="marcas"><span class="marca-ariasmos"><img class="medallon" src="{% static 'marca/grifo-medallon.jpg' %}" alt="" width="46" height="46"><span class="nombre-ariasmos">ARIASMOS</span></span><span class="separador-marcas"></span><span class="instalacion-titulo">Instalación</span></span>
-  <span class="instalacion-paso">Instalación · {{ bloque }}, paso {{ paso_bloque }} de {{ total_bloque }}</span>
+  <span class="instalacion-paso">Instalación · {{ bloque }}, paso {{ paso }} de {{ total_pasos }}</span>
 </header>
 {% endblock %}
 {% block contenido %}
@@ -22,7 +22,7 @@
   <div class="asistente-cuerpo">
     {% if insignia %}<div class="encabezado con-insignia"><span class="insignia {{ insignia }}" aria-hidden="true">{% include "comun/_icono.html" with nombre=icono %}</span>{% endif %}
     <div class="encabezado-texto">
-      <span class="antetitulo">{{ bloque }}, paso {{ paso_bloque }} de {{ total_bloque }}</span>
+      <span class="antetitulo">{{ bloque }}, paso {{ paso }} de {{ total_pasos }}</span>
       <h1>{{ titulo }}</h1>
       {% if intro %}<p class="subtitulo">{{ intro }}</p>{% endif %}
     </div>

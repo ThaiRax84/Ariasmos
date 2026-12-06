@@ -32,6 +32,7 @@ from licencias import servicios as licencias
 from cortes.models import TIPOS as TIPOS_CORTE
 from cortes.models import DefinicionCorte, Destino, ReglaDestino
 from nucleo import sobre, totp
+from proyecto import instancia
 from respaldos.servicios import clave_respaldo
 from rezagos.servicios import cargar_de_plantilla as cargar_reglas_de_rezago
 from rezagos.servicios import credito_actual, guardar_credito
@@ -134,8 +135,15 @@ def _paso_guardado(request):
     return f"asistente:{_fila(request).paso}"
 
 
+def _hash_del_token():
+    datos = instancia.leer()
+    if datos and datos.get("token_asistente_hash"):
+        return datos["token_asistente_hash"]
+    return getattr(settings, "TOKEN_ASISTENTE_HASH", "")
+
+
 def _token_valido(token):
-    esperado = getattr(settings, "TOKEN_ASISTENTE_HASH", "")
+    esperado = _hash_del_token()
     if not esperado or not token:
         return False
     return hmac.compare_digest(hashlib.sha256(token.encode("utf-8")).hexdigest(), esperado)
@@ -229,7 +237,7 @@ def _contexto_pasos(request, ruta):
         for nombre, rutas in bloques_de.items()
     ]
     intro = con_vocabulario(INTROS[_clave_de_intro(request, ruta)], _textos(request))
-    return {"paso": actual, "bloque": bloque, "paso_bloque": bloques_de[bloque].index(ruta) + 1, "total_bloque": len(bloques_de[bloque]), "bloques": bloques, "anterior": ANTERIOR.get(ruta, ""), "intro": intro}
+    return {"paso": actual, "total_pasos": len(pasos), "bloque": bloque, "bloques": bloques, "anterior": ANTERIOR.get(ruta, ""), "intro": intro}
 
 
 def _paso(request, plantilla, formulario, ruta, titulo, **extra):

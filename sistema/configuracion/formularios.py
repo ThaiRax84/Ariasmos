@@ -348,7 +348,7 @@ IMPORTAR = "importar"
 
 
 class FormularioAsistenteInicio(ConPlegables, forms.Form):
-    token = CampoContrasena(label="Token de instalación", max_length=200, autocompletar="off", help_text="Lo mostró el instalador (el comando inicializar) al terminar.")
+    token = CampoContrasena(label="Token de instalación", max_length=200, autocompletar="off", help_text="Lo mostró el instalador al terminar.")
     nombre = forms.CharField(label="Nombre del negocio", max_length=150, help_text="Así aparece en los recibos y en las fichas de pago.")
     zona_horaria = CampoZona()
     moneda = forms.ChoiceField(label="Moneda", initial=moneda.POR_DEFECTO, required=False, help_text="La moneda no se cambia cuando ya hay cobros.")
@@ -385,7 +385,7 @@ class FormularioAsistenteInicio(ConPlegables, forms.Form):
 
 
 class FormularioAsistenteLicencia(FormularioCodigoDeActivacion):
-    token = CampoContrasena(label="Token de instalación", max_length=200, autocompletar="off", help_text="Lo mostró el instalador (el comando inicializar) al terminar.")
+    token = CampoContrasena(label="Token de instalación", max_length=200, autocompletar="off", help_text="Lo mostró el instalador al terminar.")
     field_order = ["token", "codigo"]
 
     def __init__(self, *args, ficha=False, **kwargs):
