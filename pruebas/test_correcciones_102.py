@@ -209,6 +209,7 @@ const acciones = {
   componer(c, texto) { antes(c, "insertCompositionText", texto); c.value = texto; despues(c, "insertCompositionText"); },
   autocompletar(c, texto) { c.value = texto; despues(c, "insertReplacementText"); },
   borrar(c, texto) { antes(c, "deleteContentBackward"); c.value = texto; despues(c, "deleteContentBackward"); },
+  arrastrar(c, texto) { const e = { target: c, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } }; manejadores.dragstart(e); c.value = e.defaultPrevented ? "cancelado" : "libre"; },
   codigo_y_soltar(c, texto) { c.value = "800.00"; acciones.soltar(c, texto); },
   codigo_y_autocompletar(c, texto) { c.value = "800.00"; acciones.autocompletar(c, texto); },
 };
@@ -235,6 +236,7 @@ CASOS_JS = [
     ["pegar", "dinero", "7", "150 mil", "7"], ["pegar", "dinero", "7", "2 mil", "7"], ["pegar", "dinero", "7", "150 pza", "7"], ["pegar", "dinero", "7", "abc", "7"],
     ["pegar", "dinero", "7", "$", "7"], ["pegar", "dinero", "7", "MXN", "7"], ["pegar", "dinero", "", "50 MXN MXN", ""], ["pegar", "dinero", "", "$1,500.50 MXN", "1,500.50"],
     ["pegar", "dinero", "", "1500 mxn", "1500"], ["pegar", "dinero", "", "US$20", "20"],
+    ["arrastrar", "dinero", "7", "", "cancelado"], ["arrastrar", "porcentaje", "7", "", "cancelado"], ["arrastrar", "entero", "7", "", "cancelado"], ["arrastrar", "usuario", "7", "", "libre"],
     ["autocompletar", "dinero", "7", "ab1", "ab1"], ["autocompletar", "dinero", "7", "$150", "150"], ["codigo_y_soltar", "dinero", "1500.00", "ab1", "800.00"],
     ["codigo_y_autocompletar", "dinero", "1500.00", "ab1", "ab1"], ["borrar", "dinero", "ab1", "ab", "ab"], ["borrar", "dinero", "a", "", ""],
     ["componer", "dinero", "7", "ab1", "ab1"], ["borrar", "dinero", "12", "$12", "12"],
@@ -379,7 +381,7 @@ def test_un_entero_de_cuarenta_digitos_se_rechaza_con_o_sin_signo(db, texto):
 
     with pytest.raises(forms.ValidationError) as error:
         forms.IntegerField().clean(texto)
-    assert error.value.messages
+    assert error.value.messages == ["Escribe un número más corto."]
     formulario = FormularioPreparar({"tipo": "recibo", "recibo": texto})
     assert not formulario.is_valid() and formulario.errors["recibo"]
 

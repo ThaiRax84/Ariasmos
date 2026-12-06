@@ -215,5 +215,6 @@
 
   document.addEventListener("beforeinput", function (evento) { if (aceptado(evento)) { alEscribir(evento); } }, true);
   document.addEventListener("input", function (evento) { if (aceptado(evento)) { alCambiar(evento); } }, true);
+  document.addEventListener("dragstart", function (evento) { if (aceptado(evento) && esCantidad(evento.target.getAttribute("data-acepta"))) { evento.preventDefault(); } });
   document.addEventListener("paste", function (evento) { if (aceptado(evento)) { alPegar(evento); } });
 })();
