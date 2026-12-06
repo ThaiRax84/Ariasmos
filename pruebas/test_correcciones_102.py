@@ -156,3 +156,10 @@ def test_el_instalador_pregunta_primero_si_conservar_y_borra_solo_tras_la_segund
     asignacion = cuerpo.index("Accion := 'borrar'")
     assert primera < segunda < asignacion
     assert "MB_DEFBUTTON2" not in cuerpo[primera:segunda].split("¿Borrar todo?")[0].split("mbConfirmation")[1]
+
+
+@pytest.mark.parametrize("nombre,esperado", [("Familia Pérez", "Familia Pérez"), ("Gómez", "Familia Gómez")])
+def test_la_etiqueta_de_familia_no_se_repite(nombre, esperado):
+    from configuracion.templatetags.formato import con_etiqueta
+
+    assert con_etiqueta(nombre, "Familia") == esperado
