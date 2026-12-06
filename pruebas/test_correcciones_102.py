@@ -371,3 +371,20 @@ def test_cuarenta_digitos_en_una_cantidad_se_rechazan_con_mensaje_sin_error(db):
     formulario = _FormularioDeCantidades({"importe": "1" * 40, "porcentaje": "1" * 40, "entero": "1" * 40, "usuario": "a"})
     assert not formulario.is_valid()
     assert set(formulario.errors) == {"importe", "porcentaje", "entero"} and all(formulario.errors.values())
+
+
+@pytest.mark.parametrize("texto", ["9" * 40, "-" + "9" * 40])
+def test_un_entero_de_cuarenta_digitos_se_rechaza_con_o_sin_signo(db, texto):
+    from mensajes.formularios import FormularioPreparar
+
+    with pytest.raises(forms.ValidationError) as error:
+        forms.IntegerField().clean(texto)
+    assert error.value.messages
+    formulario = FormularioPreparar({"tipo": "recibo", "recibo": texto})
+    assert not formulario.is_valid() and formulario.errors["recibo"]
+
+
+def test_un_entero_normal_o_negativo_permitido_pasa_y_el_html_no_trae_max(db):
+    assert forms.IntegerField().clean("12") == 12 and forms.IntegerField().clean("-12") == -12
+    assert "max=" not in str(forms.IntegerField().widget.render("n", None))
+    assert 'max="1000000000000"' not in str(_FormularioDeCantidades()["entero"])
