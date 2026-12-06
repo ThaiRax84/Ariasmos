@@ -204,13 +204,12 @@ function despues(c, inputType) { manejadores.input({ target: c, inputType }); }
 const acciones = {
   tecla(c, texto) { if (!antes(c, "insertText", texto)) { c.value = c.value + texto; despues(c, "insertText"); } },
   pegar(c, texto) { manejadores.paste({ target: c, clipboardData: { getData: () => texto }, preventDefault() {} }); },
-  soltar(c, texto) { antes(c, "insertFromDrop", texto); c.value = texto; despues(c, "insertFromDrop"); },
+  soltar(c, texto) { if (!antes(c, "insertFromDrop", texto)) { c.value = c.value + texto; despues(c, "insertFromDrop"); } },
   componer(c, texto) { antes(c, "insertCompositionText", texto); c.value = texto; despues(c, "insertCompositionText"); },
   autocompletar(c, texto) { c.value = texto; despues(c, "insertReplacementText"); },
   borrar(c, texto) { antes(c, "deleteContentBackward"); c.value = texto; despues(c, "deleteContentBackward"); },
   codigo_y_soltar(c, texto) { c.value = "800.00"; acciones.soltar(c, texto); },
   codigo_y_autocompletar(c, texto) { c.value = "800.00"; acciones.autocompletar(c, texto); },
-  foto_ajena(c, texto) { const otro = campo("dinero", "9", 20); antes(otro, "insertFromDrop", texto); c.value = texto; despues(c, "insertFromDrop"); },
 };
 const salida = JSON.parse(process.argv[2]).map(([accion, tipo, previo, texto, maximo]) => {
   const c = campo(tipo, previo, maximo || 20);
@@ -229,7 +228,7 @@ CASOS_JS = [
     ["tecla", "porcentaje", "10", "1", "10"], ["tecla", "porcentaje", "10", "0", "100"], ["tecla", "porcentaje", "12", ",", "12,"],
     ["tecla", "dinero", "1.50", "5", "1.50"], ["tecla", "dinero", "1.5", "0", "1.50"], ["tecla", "dinero", "1.5", ".", "1.5"],
     ["tecla", "dinero", "1.5", ",", "1.5,"], ["tecla", "dinero", "", "-", ""], ["tecla", "entero", "12", ".", "12"],
-    ["soltar", "dinero", "7", "$150", "150"], ["soltar", "dinero", "7", "ab1", "7"], ["soltar", "dinero", "7", "1.234", "1.234"],
+    ["soltar", "dinero", "7", "$150", "7"], ["soltar", "dinero", "", "$150", "150"], ["soltar", "dinero", "", "1234567", "", 6], ["soltar", "dinero", "12", "34", "1234"], ["soltar", "dinero", "7", "ab1", "7"], ["soltar", "dinero", "7", "ab1", "7"], ["soltar", "dinero", "7", "1.234", "71.234"],
     ["soltar", "entero", "7", "1.5", "7"], ["tecla", "hora", "12:3", "4", "12:34"], ["soltar", "hora", "", "12:3x", "12:3"],
     ["soltar", "usuario", "", "a b", "ab"], ["tecla", "porcentaje", "1,00", "0", "1,00"], ["tecla", "porcentaje", "12,", "5", "12,5"],
     ["pegar", "dinero", "7", "150 mil", "7"], ["pegar", "dinero", "7", "2 mil", "7"], ["pegar", "dinero", "7", "150 pza", "7"], ["pegar", "dinero", "7", "abc", "7"],
@@ -237,7 +236,7 @@ CASOS_JS = [
     ["pegar", "dinero", "", "1500 mxn", "1500"], ["pegar", "dinero", "", "US$20", "20"],
     ["autocompletar", "dinero", "7", "ab1", "ab1"], ["autocompletar", "dinero", "7", "$150", "150"], ["codigo_y_soltar", "dinero", "1500.00", "ab1", "800.00"],
     ["codigo_y_autocompletar", "dinero", "1500.00", "ab1", "ab1"], ["borrar", "dinero", "ab1", "ab", "ab"], ["borrar", "dinero", "a", "", ""],
-    ["foto_ajena", "dinero", "7", "ab1", "ab1"], ["componer", "dinero", "7", "ab1", "ab1"], ["borrar", "dinero", "12", "$12", "12"],
+    ["componer", "dinero", "7", "ab1", "ab1"], ["borrar", "dinero", "12", "$12", "12"],
 ]
 
 
@@ -342,3 +341,9 @@ def test_las_monedas_del_navegador_son_las_del_servidor():
     simbolos = [re.sub(r"\\(.)", r"\1", re.sub(r"\\u([0-9A-Fa-f]{4})", lambda m: chr(int(m[1], 16)), parte)) for parte in inicial.split("|")]
     assert simbolos == list(dinero.SIMBOLOS)
     assert final.split("|") == list(dinero.CODIGOS)
+
+
+def test_captura_js_no_guarda_valores_de_campos_entre_oyentes():
+    js = (RAIZ / "sistema" / "estaticos" / "js" / "captura.js").read_text(encoding="utf-8")
+    assert not re.search(r"WeakMap|\bMap\(|\bfoto\b|ultimo|defaultValue|focusin", js)
+    assert len(re.findall(r"^  var ", js, re.M)) == len(re.findall(r"^  var [A-Z_]+ = ", js, re.M))

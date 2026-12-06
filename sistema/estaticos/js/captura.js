@@ -16,7 +16,6 @@
   var SEGUNDO_PUNTO = /\..*\./;
   var TRES_DECIMALES = /\.[0-9]{3}/;
   var COMA_TRAS_PUNTO = /\..*,/;
-  var foto = null;
 
   function esCantidad(tipo) {
     return Object.prototype.hasOwnProperty.call(CARACTERES, tipo);
@@ -55,22 +54,33 @@
     return tipo !== "porcentaje" || !(entendido(texto) > 100);
   }
 
-  function tomarFoto(evento) {
-    foto = { campo: evento.target, valor: evento.target.value };
+  function aplicarCantidad(campo, tipo) {
+    var nuevo = sinAdorno(tipo, campo.value);
+    if (permitido(tipo, nuevo) && nuevo.length <= maximo(campo) && nuevo !== campo.value) {
+      campo.value = nuevo;
+    }
   }
 
-  function aplicarCantidad(evento, campo, tipo) {
-    var propia = foto && foto.campo === campo ? foto : null;
-    foto = null;
-    var nuevo = sinAdorno(tipo, campo.value);
-    if (permitido(tipo, nuevo) && nuevo.length <= maximo(campo)) {
-      if (nuevo !== campo.value) {
-        campo.value = nuevo;
-      }
+  function textoQueEntra(evento) {
+    if (evento.data) {
+      return evento.data;
+    }
+    return evento.dataTransfer ? evento.dataTransfer.getData("text/plain") : "";
+  }
+
+  function insercionAjena(evento, campo, tipo) {
+    var clase = evento.inputType || "";
+    if (!/^insert/.test(clase) || clase === "insertText" || clase === "insertCompositionText" || evento.isComposing) {
       return;
     }
-    if (propia && /^insert/.test(evento.inputType || "") && evento.inputType !== "insertCompositionText" && !evento.isComposing) {
-      campo.value = propia.valor;
+    var texto = textoQueEntra(evento);
+    if (!texto) {
+      return;
+    }
+    var limpio = sinAdorno(tipo, texto);
+    var cabe = campo.value.length + texto.length <= maximo(campo);
+    if (!(permitido(tipo, limpio) && cabe && (limpio === texto || campo.value === ""))) {
+      evento.preventDefault();
     }
   }
 
@@ -185,9 +195,11 @@
   }
 
   function alEscribir(evento) {
+    var campo = evento.target;
+    var tipo = campo.getAttribute("data-acepta");
     antesDeEscribir(evento);
-    if (!evento.defaultPrevented && esCantidad(evento.target.getAttribute("data-acepta"))) {
-      tomarFoto(evento);
+    if (esCantidad(tipo)) {
+      insercionAjena(evento, campo, tipo);
     }
   }
 
@@ -195,7 +207,7 @@
     var campo = evento.target;
     var tipo = campo.getAttribute("data-acepta");
     if (esCantidad(tipo)) {
-      aplicarCantidad(evento, campo, tipo);
+      aplicarCantidad(campo, tipo);
     } else {
       aplicar(campo);
     }
