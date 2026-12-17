@@ -189,3 +189,13 @@ Pruebas de ataque escritas contra la «Lista cerrada de ataques» del contrato 1
 Ninguna sale a Internet.
 
     python -m pytest -q selladas/nombre -p no:randomly
+## Fase 1.2.0 Mac (lanzador del modo completo)
+
+Pruebas de ataque escritas contra `contrato-1.2.0-mac.md` (secciones 5.3, 7.3 y 10) antes del código, en `mac/`. Solo lo que corre en Linux sin macOS: el lanzador `mac/Recursos/lanzador_mac.py` y los archivos de dependencias. Hoy fallan porque esos archivos no existen.
+
+- `test_lanzador.py`: ataque 5 (sin cookie o equivocada, otro `Host`, cabeceras `X-Forwarded-*`/`Forwarded`, secreto inválido → salida 2, el secreto no sale en argumentos, entorno, disco, salida ni respuestas) y ataque 10 del lanzador (dos lanzadores sobre los mismos datos no cruzan su secreto; servidor y trabajador mueren al cerrarse su entrada, también si la app muere de golpe; carpetas 0700 y archivos 0600 con umask 022 en el padre).
+- `test_dependencias.py`: ataque 8 estático (`dependencias.json` y `requisitos-mac.txt` con versión y un solo SHA-256 por pieza, iguales a la tabla 7.3 y a `requisitos-windows.txt`).
+- Supuesto: el lanzador busca `app/` en la carpeta padre de la suya (`Contents/Resources/lanzador/` → `Contents/Resources/app/`); las pruebas arman esa forma en una carpeta temporal con enlaces al código. La instancia la crean `manage inicializar --sin-https` y `manage migrate` por el propio lanzador.
+- Fuera (necesitan macOS): ataques 1–4, 6, 7, 9, la construcción del ataque 8 y el candado `aries.lock` del 10.
+
+    python -m pytest -q selladas/mac -p no:randomly
