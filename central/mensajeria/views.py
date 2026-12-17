@@ -55,7 +55,7 @@ def _adjunto(cuerpo):
         raise base.Denegado(400, "adjunto_invalido")
 
 
-def _servicio(accion, con_adjunto=False):
+def _servicio(accion, con_adjunto=False, limite=LIMITE_ENVIAR):
     def decorador(manejar):
         def autenticar(cuerpo):
             return _autenticar_servicio(cuerpo, accion)
@@ -63,7 +63,7 @@ def _servicio(accion, con_adjunto=False):
         @base._post(
             base.CAMPOS_RENOVAR,
             autentica=autenticar,
-            limite=LIMITE_ENVIAR if con_adjunto else base.LIMITE_CUERPO,
+            limite=limite if con_adjunto else base.LIMITE_CUERPO,
             opcionales=("adjunto",) if con_adjunto else (),
         )
         def vista(cuerpo):

@@ -22,6 +22,7 @@ RESPUESTAS = {
     403: {"error": "rechazada"},
     404: {"error": "peticion"},
     405: {"error": "peticion"},
+    409: {"error": "conflicto"},
     413: {"error": "peticion"},
     429: {"error": "espera"},
 }
