@@ -4,6 +4,8 @@ import threading
 from django.db import connection
 from django.utils import timezone
 
+from enlace import motor
+
 from .models import ESPERANDO, Comprobante
 
 logger = logging.getLogger(__name__)
@@ -20,7 +22,9 @@ def programar(c):
 
 def _despertar():
     try:
-        vencidos(timezone.now())
+        motor.tarea(vencidos, timezone.now())
+    except motor.ErrorEnlace:
+        logger.exception("No se pudo revisar las transferencias por reflejarse con los datos compartidos")
     except Exception:
         logger.exception("Falló la revisión de transferencias por reflejarse")
     finally:

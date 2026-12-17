@@ -3,10 +3,11 @@ from django.core.management.base import BaseCommand, CommandError
 
 from emision import control, reloj
 from emision.models import Instalacion, Negocio
+from replica import servicios as replica
 
 from ._negocio import ULTIMO, ultimo_negocio
 
-QUE = ("todo", "id", "llave", "licencia", "pago", "huella")
+QUE = ("todo", "id", "llave", "licencia", "pago", "huella", "enlace")
 TODOS = "todos"
 
 
@@ -85,6 +86,7 @@ def partes_de(negocio, publica):
         "licencia": [estado_del_codigo(negocio)],
         "pago": [pago(negocio)],
         "huella": equipos(negocio) or ["Ningún equipo se ha activado todavía."],
+        "enlace": [replica.descripcion(replica.enlace_de(negocio))],
     }
 
 
@@ -97,6 +99,7 @@ def ficha(negocio, partes):
         f"pago: {partes['pago'][0]}",
         "Equipos:",
         *partes["huella"],
+        *([] if partes["enlace"] == [replica.SIN_ENLACE] else partes["enlace"]),
     ]
 
 

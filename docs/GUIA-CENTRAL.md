@@ -21,6 +21,10 @@ Si la configuración está dañada o la ruta de la llave no apunta a un archivo 
 
 Si corres `inicializar_central` otra vez sobre la misma carpeta, no cambia la configuración ni las llaves (solo agrega los datos de mensajes que falten, ver la guía de WhatsApp) y vuelve a imprimir la llave pública. Si la configuración existe pero falta el archivo de la llave, se detiene con un aviso y no crea una llave nueva (recupérala de tu respaldo).
 
+### Hilos de waitress
+
+Con los datos compartidos entre computadoras, cada computadora enlazada mantiene una conexión abierta con Central para recibir avisos, y cada una ocupa un hilo de waitress mientras dure. El servicio de Central debe arrancar con `--threads=32` (8 para las peticiones normales y 24 para los avisos, que es el ajuste `avisos_maximo`). Central tiene que correr en un solo proceso de waitress: los avisos viven en su memoria. Si hay un proxy delante, no debe guardar las respuestas del tipo `text/event-stream` ni cortarlas por inactividad antes de 30 segundos.
+
 ## El atajo `central` y cómo actualizar
 
 `central/central` es un atajo para no escribir la ruta completa. Se instala una vez en el servidor:
@@ -54,7 +58,7 @@ python manage.py peek "Infinite College"
 python manage.py peek "Infinite College" huella
 ```
 
-Busca el negocio por su nombre (sin importar mayúsculas, o solo una parte si no hay otro parecido), por su identificador o con `last_id`. Sin el segundo dato muestra todo: identificador, llave pública, último código (sacado de la base de Central) y si ya se usó o venció, pago, cupo y un renglón por equipo (`Nombre | huella | activada | en uso | renovó …`). Con `id`, `llave`, `licencia`, `pago` o `huella` muestra solo eso, listo para copiar. Si el nombre coincide con varios negocios, los lista y te pide el nombre completo. Con `todos` en lugar del nombre muestra lo mismo de todos los negocios: `peek todos huella` lista todos los equipos, uno por renglón; `peek todos pago` el pago de cada uno.
+Busca el negocio por su nombre (sin importar mayúsculas, o solo una parte si no hay otro parecido), por su identificador o con `last_id`. Sin el segundo dato muestra todo: identificador, llave pública, último código (sacado de la base de Central) y si ya se usó o venció, pago, cupo y un renglón por equipo (`Nombre | huella | activada | en uso | renovó …`). Con `id`, `llave`, `licencia`, `pago` o `huella` muestra solo eso, listo para copiar. Si el nombre coincide con varios negocios, los lista y te pide el nombre completo. Con `enlace` muestra solo el estado de los datos compartidos entre computadoras (ver abajo); en la ficha completa ese renglón sale solo si el negocio ya tiene enlace. Con `todos` en lugar del nombre muestra lo mismo de todos los negocios: `peek todos huella` lista todos los equipos, uno por renglón; `peek todos pago` el pago de cada uno.
 
 ## Cambiar los datos de un negocio
 
@@ -103,6 +107,27 @@ python manage.py licencia_estado
 ```
 
 El primero activa la licencia; el segundo cuenta en palabras llanas cómo está. El programa da 14 días desde su primer arranque para activarlo. Después se renueva solo, cada vez que puede hablar con Central.
+
+## Datos compartidos entre computadoras
+
+Un negocio puede usar varias computadoras con los mismos datos. Central solo guarda copias cifradas: no tiene llaves ni puede leer nada. El cupo lo fijan dos números del negocio: `--cupo` (cuántas instalaciones con licencia) y `--equipos` (cuántas computadoras comparten datos, de 1 al máximo). Para sumar una computadora hacen falta las dos cosas: licencia activada y lugar en `--equipos`.
+
+```
+python manage.py peek "Infinite College" enlace
+```
+
+Muestra, sin abrir nada, la última entrada guardada y su huella corta, cuántas entradas y megas hay, las copias completas guardadas y las computadoras admitidas con la fecha en que entraron (`sin enlace` si todavía no comparte). La huella corta debe coincidir con la que muestra el programa en cada computadora cuando está al día.
+
+Los ajustes `minutos_enlace` (vida de un código de enlace, 10 por omisión) y `avisos_maximo` (conexiones de avisos a la vez, 24) se guardan como los demás ajustes de Central.
+
+Para volver a empezar un negocio de pruebas, o si se perdieron todas las computadoras y la hoja de recuperación:
+
+```
+python manage.py enlace_borrar "Infinite College"
+python manage.py enlace_borrar "Infinite College" --confirmar
+```
+
+Sin `--confirmar` solo muestra lo que borraría y termina con error; con él borra el enlace y todo lo suyo (entradas, copias, archivos y computadoras admitidas) y lo anota en la bitácora. No cancela licencias. Las computadoras que sigan conectadas dejan de poder usarlo. Este comando corre en otro proceso y no cierra las conexiones de avisos que ya estén abiertas: después de usarlo hay que reiniciar Central (`sudo systemctl restart central`, o el nombre que tenga el servicio).
 
 ## Si el reloj de un equipo está mal
 

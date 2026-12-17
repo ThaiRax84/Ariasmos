@@ -30,6 +30,10 @@ class ComprobanteInvalido(ValueError):
     pass
 
 
+class ArchivoEnOtraComputadora(OSError):
+    pass
+
+
 def carpeta():
     configurada = getattr(settings, "RUTA_COMPROBANTES", "")
     if not configurada:
@@ -42,7 +46,18 @@ def carpeta():
 def ruta_de(nombre):
     if not NOMBRE.match(nombre or ""):
         raise ComprobanteInvalido("Nombre de comprobante no válido.")
-    return carpeta() / nombre
+    ruta = carpeta() / nombre
+    if not ruta.exists() and _compartiendo():
+        from enlace import archivos
+
+        archivos.traer(nombre, ruta)
+    return ruta
+
+
+def _compartiendo():
+    from enlace import motor
+
+    return motor.activo()
 
 
 def tipo_de(contenido):
@@ -168,7 +183,19 @@ def guardar(tipo, contenido):
         salida.write(contenido)
         salida.flush()
         os.fsync(salida.fileno())
+    if _compartiendo():
+        _compartir(nombre, contenido, ruta)
     return nombre, hashlib.sha256(contenido).hexdigest()
+
+
+def _compartir(nombre, contenido, ruta):
+    from enlace import archivos
+
+    try:
+        archivos.al_guardar(nombre, contenido)
+    except Exception:
+        ruta.unlink(missing_ok=True)
+        raise
 
 
 def descartar(nombre):

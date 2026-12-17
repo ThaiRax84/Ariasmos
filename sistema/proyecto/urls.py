@@ -1,6 +1,7 @@
 from django.urls import include, path
 
 from cuentas import views as cuentas_views
+from enlace.vistas import unirse
 
 from . import vistas
 
@@ -11,7 +12,9 @@ urlpatterns = [
     path("marca.css", vistas.marca_css, name="marca_css"),
     path("marca/vista.css", vistas.marca_vista_css, name="marca_vista_css"),
     path("marca/logo", vistas.marca_logo, name="marca_logo"),
+    path("asistente/enlazar/", unirse, name="enlace_unirse"),
     path("asistente/", include("configuracion.urls_asistente")),
+    path("enlace/", include("enlace.urls")),
     path("dispositivo/pendiente/", cuentas_views.dispositivo_pendiente, name="dispositivo_pendiente"),
     path("cuentas/", include("cuentas.urls")),
     path("titulares/", include("titulares.urls")),

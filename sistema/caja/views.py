@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 from auditoria.servicios import diferencias, registrar
 from cuentas.decoradores import requiere_permiso
 from cuentas.permisos import quienes
+from enlace import textos
 from solicitudes import motor
 
 from . import comprobantes, retiros, servicios
@@ -383,6 +384,9 @@ def retiro_descargar(request, pk):
         return redirect("caja:retiro", pk=pk)
     try:
         contenido = comprobantes.leer(archivo)
+    except comprobantes.ArchivoEnOtraComputadora:
+        messages.error(request, textos.ARCHIVO_AJENO)
+        return redirect("caja:retiro", pk=pk)
     except (OSError, comprobantes.ComprobanteInvalido):
         registrar("comprobante_alterado", request=request, objeto=objeto, datos={"archivo": archivo.archivo})
         messages.error(request, "El archivo del comprobante no está o fue alterado; quedó registrado en la bitácora.")
