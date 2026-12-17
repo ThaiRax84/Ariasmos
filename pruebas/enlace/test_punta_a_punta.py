@@ -20,7 +20,7 @@ PNG = bytes.fromhex("89504e470d0a1a0a") + os.urandom(64)
 class CentralReal:
     def __init__(self, carpeta):
         os.makedirs(carpeta)
-        self.entorno = dict(os.environ, ARIES_REPO=REPO, CENTRAL_CARPETA=str(carpeta), COMPUTADORAS=str(COMPUTADORAS), CODIGOS=str(COMPUTADORAS + 1), PYTHONDONTWRITEBYTECODE="1", DJANGO_SETTINGS_MODULE="pruebas.enlace.ajustes_central", PYTHONPATH=REPO)
+        self.entorno = dict(os.environ, ARIES_REPO=REPO, CENTRAL_CARPETA=str(carpeta), COMPUTADORAS=str(COMPUTADORAS), CODIGOS=str(COMPUTADORAS + 1), PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1", DJANGO_SETTINGS_MODULE="pruebas.enlace.ajustes_central", PYTHONPATH=REPO)
         self.proceso = subprocess.Popen([sys.executable, os.path.join(AQUI, "central_real.py")], stdout=subprocess.PIPE, text=True, env=self.entorno)
         datos = json.loads(self.proceso.stdout.readline())
         self.negocio, self.nombre, self.llave_publica, self.codigos = datos["negocio"], datos["nombre"], datos["llave_publica"], datos["codigos"]
