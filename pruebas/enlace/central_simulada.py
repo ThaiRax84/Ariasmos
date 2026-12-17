@@ -20,12 +20,13 @@ class _Cerrable:
 
 
 class CentralSimulada:
-    def __init__(self, ruta):
+    def __init__(self, ruta, instalacion=""):
         self.ruta = ruta
+        self.instalacion = instalacion
         with self._abrir() as base:
             base.execute("CREATE TABLE IF NOT EXISTS entradas (negocio BLOB, seq INTEGER, huella BLOB, entrada BLOB, PRIMARY KEY (negocio, seq))")
             base.execute("CREATE TABLE IF NOT EXISTS fotos (negocio BLOB, seq INTEGER, foto BLOB, PRIMARY KEY (negocio, seq))")
-            base.execute("CREATE TABLE IF NOT EXISTS buzones (buzon TEXT, lado TEXT, mensaje BLOB, PRIMARY KEY (buzon, lado))")
+            base.execute("CREATE TABLE IF NOT EXISTS buzones (buzon TEXT, lado TEXT, mensaje BLOB, instalacion TEXT, PRIMARY KEY (buzon, lado))")
             base.execute("CREATE TABLE IF NOT EXISTS quitadas (instalacion TEXT)")
         self.cortar_tras_aceptar = False
         self.cortar_antes = False
@@ -100,7 +101,7 @@ class CentralSimulada:
 
     def abrir_buzon(self, buzon_hex):
         with self._abrir() as base:
-            base.execute("INSERT OR IGNORE INTO buzones VALUES (?, 'abierto', x'')", (buzon_hex,))
+            base.execute("INSERT OR IGNORE INTO buzones VALUES (?, 'abierto', x'', '')", (buzon_hex,))
         return datetime.now(timezone.utc) + timedelta(minutes=15)
 
     def _existe(self, base, buzon):
@@ -112,14 +113,13 @@ class CentralSimulada:
                 raise RechazoCentral(404, "solicitar")
             if base.execute("SELECT 1 FROM buzones WHERE buzon = ? AND lado = 'nuevo'", (buzon_hex,)).fetchone():
                 raise RechazoCentral(409, "solicitar")
-            base.execute("INSERT INTO buzones VALUES (?, 'nuevo', ?)", (buzon_hex, solicitud))
+            base.execute("INSERT INTO buzones VALUES (?, 'nuevo', ?, ?)", (buzon_hex, solicitud, self.instalacion))
 
     def _mensaje(self, buzon_hex, lado):
         with self._abrir() as base:
             if not self._existe(base, buzon_hex):
                 raise RechazoCentral(404, lado)
-            fila = base.execute("SELECT mensaje FROM buzones WHERE buzon = ? AND lado = ?", (buzon_hex, lado)).fetchone()
-        return fila[0] if fila else None
+            return base.execute("SELECT mensaje, instalacion FROM buzones WHERE buzon = ? AND lado = ?", (buzon_hex, lado)).fetchone()
 
     def leer_solicitud(self, buzon_hex):
         return self._mensaje(buzon_hex, "nuevo")
@@ -128,10 +128,11 @@ class CentralSimulada:
         with self._abrir() as base:
             if not self._existe(base, buzon_hex):
                 raise RechazoCentral(404, "responder")
-            base.execute("INSERT OR REPLACE INTO buzones VALUES (?, 'aprobador', ?)", (buzon_hex, respuesta))
+            base.execute("INSERT OR REPLACE INTO buzones VALUES (?, 'aprobador', ?, '')", (buzon_hex, respuesta))
 
     def respuesta(self, buzon_hex):
-        return self._mensaje(buzon_hex, "aprobador")
+        fila = self._mensaje(buzon_hex, "aprobador")
+        return fila[0] if fila else None
 
     def cerrar_buzon(self, buzon_hex):
         with self._abrir() as base:

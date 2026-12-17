@@ -393,16 +393,14 @@ def test_union_completa_por_buzon(negocio, cadena, principal):
     assert principal.enlace("buzon_abrir", {"buzon": codigo}).status_code == 409
     assert nueva.enlace("respuesta", {"buzon": codigo}).status_code == 404
     assert cuerpo_de(principal.enlace("buzon_leer", {"buzon": codigo})) == {
-        "solicitud": None
+        "solicitud": None,
+        "instalacion": None,
     }
     assert nueva.enlace("solicitar", {"buzon": codigo}, b"s" * 300).status_code == 200
     assert nueva.enlace("solicitar", {"buzon": codigo}, b"s").status_code == 409
-    assert (
-        decodificar(
-            principal.enlace("buzon_leer", {"buzon": codigo}).json()["solicitud"]
-        )
-        == b"s" * 300
-    )
+    leida = principal.enlace("buzon_leer", {"buzon": codigo}).json()
+    assert decodificar(leida["solicitud"]) == b"s" * 300
+    assert leida["instalacion"] == nueva.huella
     assert cuerpo_de(nueva.enlace("respuesta", {"buzon": codigo})) == {
         "respuesta": None
     }

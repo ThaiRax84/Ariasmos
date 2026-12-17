@@ -27,6 +27,7 @@ ROLES = ("Operación", "Supervisión", "Dirección")
 PUBLICAS = {
     "entrar", "entrar_codigo", "activar", "dispositivo_pendiente", "asistente:inicio", "asistente:revisar", "asistente:personalizar", "asistente:grupos", "asistente:conceptos", "asistente:marca",
     "asistente:vista_marca", "asistente:logo", "asistente:credito", "asistente:pago", "asistente:caja", "asistente:reglas", "asistente:cortes", "asistente:usuario", "asistente:codigo", "asistente:licencia",
+    "enlace_unirse",
 }
 
 SOLO_SESION = {"ir", "pulso", "ultimo", "rezagos:lista", "inicio", "primeros_pasos", "marca_vista_css", "marca_css", "marca_logo", "salir", "confirmar", "totp", "contrasena", "autorizaciones", "revisar_autorizacion", "aviso_enterado", "actualizaciones:descargar", "olvidar_mis_equipos"}
@@ -57,6 +58,11 @@ MATRIZ = {
     "roles": ("administrar_roles",),
     "rol_nuevo": ("administrar_roles",),
     "rol_editar": ("administrar_roles",),
+    "enlace:inicio": ("aprobar_dispositivos",),
+    "enlace:encender": ("aprobar_dispositivos",),
+    "enlace:codigo": ("aprobar_dispositivos",),
+    "enlace:aprobar": ("aprobar_dispositivos",),
+    "enlace:baja": ("aprobar_dispositivos",),
     "dispositivos": ("aprobar_dispositivos",),
     "olvidar_equipos": ("administrar_usuarios",),
     "conectar": ("aprobar_dispositivos",),
@@ -235,7 +241,7 @@ MATRIZ = {
 }
 
 EXIGEN_INGRESOS = {"facturas:sin_factura", "conciliacion:cola", "conciliacion:movimiento", "conciliacion:proponer", "conciliacion:importaciones", "conciliacion:importacion", "conciliacion:revisada", "conciliacion:liberar"}
-CARGA_DE_OTRO = {"facturas:abrir", "conciliacion:columnas", "conciliacion:previa", "configuracion:padron_revisar"}
+CARGA_DE_OTRO = {"enlace:baja", "facturas:abrir", "conciliacion:columnas", "conciliacion:previa", "configuracion:padron_revisar"}
 LOTE_DE_OTRO = {"configuracion:padron_lote", "configuracion:padron_matriculas", "configuracion:padron_fichas"}
 
 OBJETO_PROPIO = {"caja:confirmar": {"Supervisión"}, "solicitudes:codigo": {"Operación"}, "solicitudes:detalle": None, "caja:cerrar": {"Operación"}, "caja:reconteo": {"Operación"}, "cortes:detalle": {"Supervisión", "Dirección"}, "cortes:descargar": {"Supervisión", "Dirección"}}
@@ -410,6 +416,7 @@ def escenario(db):
         "facturas:del_recibo": {"pk": pago.recibo.pk},
         "facturas:perfil_familia": {"pk": familia.pk},
         "facturas:perfil_titular": {"pk": titular.pk},
+        "enlace:baja": {"equipo": "b" * 32},
     }
     return usuarios, argumentos
 

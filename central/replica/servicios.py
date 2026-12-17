@@ -273,8 +273,13 @@ def solicitar(instalacion, identificador, solicitud):
 
 @_barriendo_vencidos
 def leer_solicitud(enlace, identificador):
-    solicitud = _buzon(identificador, enlace=enlace).solicitud
-    return {"solicitud": None if solicitud is None else _texto(solicitud)}
+    buzon = _buzon(identificador, enlace=enlace)
+    if buzon.solicitud is None:
+        return {"solicitud": None, "instalacion": None}
+    return {
+        "solicitud": _texto(buzon.solicitud),
+        "instalacion": buzon.nueva.huella,
+    }
 
 
 @_barriendo_vencidos

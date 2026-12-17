@@ -212,6 +212,8 @@ def test_baja_con_rotacion_de_llave(negocio):
     negocio.alcanzar_todos()
     c_id = c("id")
     a("baja", equipo=c_id)
+    with sqlite3.connect(negocio.central) as base:
+        assert base.execute("SELECT instalacion FROM quitadas").fetchall() == [(c_id * 2,)]
     a("alta", nombre="Ana")
     b("alcanzar")
     assert b("estado")["epoca"] == 2

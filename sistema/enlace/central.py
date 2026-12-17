@@ -85,7 +85,9 @@ class Central:
         self._pedir("solicitar", {"buzon": buzon_hex}, solicitud)
 
     def leer_solicitud(self, buzon_hex):
-        return _opcional(self._pedir("buzon_leer", {"buzon": buzon_hex}), "solicitud")
+        respuesta = self._pedir("buzon_leer", {"buzon": buzon_hex})
+        solicitud = _opcional(respuesta, "solicitud")
+        return None if solicitud is None else (solicitud, respuesta["instalacion"])
 
     def responder(self, buzon_hex, respuesta):
         self._pedir("responder", {"buzon": buzon_hex}, respuesta)

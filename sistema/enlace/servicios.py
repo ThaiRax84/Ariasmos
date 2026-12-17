@@ -218,13 +218,13 @@ def _codigo_de_la_sesion(request):
 
 def _leer_solicitud(request, codigo):
     try:
-        solicitud = _de_central(lambda: motor.central.leer_solicitud(cifrado.buzon_de(codigo).hex()))
+        leida = _de_central(lambda: motor.central.leer_solicitud(cifrado.buzon_de(codigo).hex()))
     except RechazoCentral as error:
         request.session.pop(CLAVE_CODIGO, None)
         raise ErrorEnlace(textos.CODIGO_VENCIDO) from error
-    if solicitud is None:
+    if leida is None:
         raise TodaviaNo(textos.TODAVIA_NO_SOLICITUD)
-    return solicitud
+    return leida
 
 
 def _datos_del_nuevo(request, codigo, solicitud):
@@ -236,7 +236,7 @@ def _datos_del_nuevo(request, codigo, solicitud):
         raise ErrorEnlace(textos.CODIGO_NO_COINCIDE) from error
 
 
-def _dar_de_alta(est, pub_firma, pub_kem, nombre):
+def _dar_de_alta(est, pub_firma, pub_kem, nombre, instalacion):
     from .models import Equipo
 
     identificador = cifrado.id_de(pub_firma)
@@ -245,7 +245,7 @@ def _dar_de_alta(est, pub_firma, pub_kem, nombre):
     tope = licencias.equipos_permitidos()
     if tope is not None and len(_vigentes()) >= tope:
         raise ErrorEnlace(textos.TOPE_ALCANZADO)
-    claro = _json({"equipo": {"id": identificador.hex(), "pub_firma": pub_firma.hex(), "pub_kem": pub_kem.hex(), "nombre": nombre[:LARGO_NOMBRE], "instalacion": ""}})
+    claro = _json({"equipo": {"id": identificador.hex(), "pub_firma": pub_firma.hex(), "pub_kem": pub_kem.hex(), "nombre": nombre[:LARGO_NOMBRE], "instalacion": instalacion}})
     motor.publicar_cambio(est, cifrado.ALTA, est.epoca, claro)
 
 
@@ -274,10 +274,10 @@ def _paquete_de_enlace(est):
 def aprobar(request, usuario):
     _exigir_activo()
     codigo = _codigo_de_la_sesion(request)
-    solicitud = _leer_solicitud(request, codigo)
+    solicitud, instalacion = _leer_solicitud(request, codigo)
     pub_firma, pub_kem, nombre = _datos_del_nuevo(request, codigo, solicitud)
     est = motor.estado()
-    _dar_de_alta(est, pub_firma, pub_kem, nombre)
+    _dar_de_alta(est, pub_firma, pub_kem, nombre, instalacion)
     est = motor.estado()
     equipo = llaves.equipo()
     sellada = cifrado.cifrar_foto(motor.llave_de_epoca(est.epoca), bytes(est.negocio), est.epoca, est.seq, bytes(est.cabeza), equipo, foto.tomar())

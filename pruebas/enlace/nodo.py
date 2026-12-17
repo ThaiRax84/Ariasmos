@@ -50,7 +50,7 @@ def preparar():
     licencias.identidad = lambda: (INSTALACION, None)
     licencias.equipos_permitidos = lambda: None
     servicios._aprobar_este_navegador = lambda request: None
-    central = CentralSimulada(os.environ["CENTRAL"])
+    central = CentralSimulada(os.environ["CENTRAL"], INSTALACION)
     anexar = central.anexar
 
     def contando(entrada):
