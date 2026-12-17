@@ -228,7 +228,7 @@ final class Aplicacion: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return
         }
         let principal = crearVentana(principal: true, conexion: nil)
-        let completo = ModoCompleto(datos: modo.raiz, recursos: recursos, registro: Registro.escribir)
+        let completo = ModoCompleto(datos: modo.raiz, recursos: recursos, nombre: Marca.nombre, registro: Registro.escribir)
         completo.alAvance = { @Sendable texto in
             Task { @MainActor in principal.mostrarAvance(texto) }
         }

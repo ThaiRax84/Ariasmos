@@ -18,6 +18,10 @@ final class ModoCompleto {
         let token: String?
     }
 
+    private final class TokenLeido {
+        var valor: String?
+    }
+
     private final class Vigilado {
         var proceso: Proceso?
         var espera: DispatchWorkItem?
@@ -25,7 +29,6 @@ final class ModoCompleto {
         var inicio = Date()
     }
 
-    private static let codigoServidorLocal: Int32 = 10
     private static let esperasDeReinicio: [TimeInterval] = [10, 30, 60]
     private static let horaSinFallos: TimeInterval = 3600
     private static let esperaDelTrabajador: TimeInterval = 60
@@ -61,24 +64,22 @@ final class ModoCompleto {
     private var ultimoIntentoDelTrabajador = Date.distantPast
     private var alDetener: (() -> Void)?
     private var paradaPendiente: DispatchWorkItem?
-    private var actividad: NSObjectProtocol?
 
-    init(datos: URL, recursos: URL, registro: @escaping (String) -> Void) {
+    init(datos: URL, recursos: URL, nombre: String, registro: @escaping (String) -> Void) {
         self.datos = datos
+        self.nombre = nombre
         self.registro = registro
         instancia = datos.appendingPathComponent("instancia", isDirectory: true)
         carpetaDeRegistros = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Logs", isDirectory: true)
-            .appendingPathComponent(datos.lastPathComponent, isDirectory: true)
+            .appendingPathComponent(nombre, isDirectory: true)
         python = recursos.appendingPathComponent("python/bin/python3")
         lanzador = recursos.appendingPathComponent("lanzador/lanzador_mac.py")
-        nombre = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? ProcessInfo.processInfo.processName
     }
 
     func arrancar() {
         guard fase == .inactivo else { return }
         fase = .arrancando
-        actividad = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Servidor y tareas de \(nombre)")
         empezar()
     }
 
@@ -137,11 +138,11 @@ final class ModoCompleto {
             try generarSecreto()
             try prepararCarpetas()
         } catch {
-            fallar(ModoCompleto.codigoServidorLocal, "No se pudo preparar la carpeta de datos: \(error.localizedDescription)")
+            fallar(Codigos.servidorLocal, "No se pudo preparar la carpeta de datos: \(error.localizedDescription)")
             return
         }
         guard let version = leerVersionDelPaquete() else {
-            fallar(ModoCompleto.codigoServidorLocal, "No se pudo leer la versión de \(nombre).")
+            fallar(Codigos.servidorLocal, "No se pudo leer la versión de \(nombre).")
             return
         }
         versionDelPaquete = version
@@ -185,14 +186,14 @@ final class ModoCompleto {
         do {
             guardada = try String(contentsOf: rutaDeVersionDeDatos, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
         } catch {
-            fallar(ModoCompleto.codigoServidorLocal, "No se pudo leer la versión de los datos en \(rutaVisible("version-datos", en: datos)): \(error.localizedDescription)")
+            fallar(Codigos.servidorLocal, "No se pudo leer la versión de los datos en \(rutaVisible("version-datos", en: datos)): \(error.localizedDescription)")
             return
         }
         switch Local.compararVersiones(guardada, versionDelPaquete) {
         case .orderedDescending:
             fallar(Codigos.datosMasNuevos, "Estos datos son de una versión más nueva de \(nombre) (\(guardada)). Instala esa versión o una más nueva.")
         case nil:
-            fallar(ModoCompleto.codigoServidorLocal, "No se pudo leer la versión de los datos en \(rutaVisible("version-datos", en: datos)).")
+            fallar(Codigos.servidorLocal, "No se pudo leer la versión de los datos en \(rutaVisible("version-datos", en: datos)).")
         default:
             prepararInstancia(versionDeDatos: guardada)
         }
@@ -211,7 +212,7 @@ final class ModoCompleto {
         correr(["inicializar", "--sin-https"], limite: ModoCompleto.limiteDeInicializar) { [weak self] resultado in
             guard let self, self.fase == .arrancando else { return }
             guard resultado.codigo == 0 else {
-                self.fallar(ModoCompleto.codigoServidorLocal, "No se pudieron preparar los datos. Revisa \(self.rutaVisible("arranque.log")).")
+                self.fallar(Codigos.servidorLocal, "No se pudieron preparar los datos. Revisa \(self.rutaVisible("arranque.log")).")
                 return
             }
             self.tokenPendiente = resultado.token
@@ -233,7 +234,7 @@ final class ModoCompleto {
             guard let self, self.fase == .arrancando else { return }
             switch resultado {
             case .failure(let error):
-                self.fallar(ModoCompleto.codigoServidorLocal, "No se pudo guardar una copia de los datos: \(error.localizedDescription)")
+                self.fallar(Codigos.servidorLocal, "No se pudo guardar una copia de los datos: \(error.localizedDescription)")
             case .success(let copia):
                 self.respaldar(copia: copia)
             }
@@ -297,13 +298,13 @@ final class ModoCompleto {
             guard let self, self.fase == .arrancando else { return }
             guard resultado.codigo == 0 else {
                 let guardados = copia ?? self.instancia
-                self.fallar(ModoCompleto.codigoServidorLocal, "No se pudo actualizar la base de datos. Tus datos están en \(guardados.path).")
+                self.fallar(Codigos.servidorLocal, "No se pudo actualizar la base de datos. Tus datos están en \(guardados.path).")
                 return
             }
             do {
                 try self.guardarVersionDeDatos()
             } catch {
-                self.fallar(ModoCompleto.codigoServidorLocal, "No se pudo guardar la versión de los datos: \(error.localizedDescription)")
+                self.fallar(Codigos.servidorLocal, "No se pudo guardar la versión de los datos: \(error.localizedDescription)")
                 return
             }
             self.lanzarServidor()
@@ -375,12 +376,12 @@ final class ModoCompleto {
     }
 
     private func servidorNoArranco() {
-        fallar(ModoCompleto.codigoServidorLocal, "El sistema no arrancó. Revisa \(rutaVisible("servidor.log")).")
+        fallar(Codigos.servidorLocal, "El sistema no arrancó. Revisa \(rutaVisible("servidor.log")).")
     }
 
     private func programarReinicioDelServidor() {
         guard let espera = siguienteEspera(de: servidor) else {
-            fallar(ModoCompleto.codigoServidorLocal, "El sistema se detuvo varias veces. Revisa \(rutaVisible("servidor.log")).")
+            fallar(Codigos.servidorLocal, "El sistema se detuvo varias veces. Revisa \(rutaVisible("servidor.log")).")
             return
         }
         avance("El sistema se detuvo; volviendo a arrancar…")
@@ -481,10 +482,6 @@ final class ModoCompleto {
 
     private func terminarDetencion() {
         paradaPendiente?.cancel()
-        if let actividad {
-            ProcessInfo.processInfo.endActivity(actividad)
-            self.actividad = nil
-        }
         let hecho = alDetener
         alDetener = nil
         hecho?()
@@ -492,11 +489,11 @@ final class ModoCompleto {
 
     private func correr(_ orden: [String], limite: TimeInterval, alTerminar: @escaping (Resultado) -> Void) {
         guard fase != .deteniendo else { return }
-        var token: String?
+        let token = TokenLeido()
         let proceso = crearProceso(["manage"] + orden, registro: "arranque.log")
         proceso.alRenglon = { renglon in
             DispatchQueue.main.async {
-                if let encontrado = Local.lineaToken(renglon) { token = encontrado }
+                if let encontrado = Local.lineaToken(renglon) { token.valor = encontrado }
             }
         }
         let limiteDelPaso = DispatchWorkItem { [weak self, weak proceso] in
@@ -507,7 +504,7 @@ final class ModoCompleto {
             DispatchQueue.main.async {
                 limiteDelPaso.cancel()
                 if let proceso { self?.quitarDeLosVivos(proceso) }
-                alTerminar(Resultado(codigo: codigo, token: token))
+                alTerminar(Resultado(codigo: codigo, token: token.valor))
             }
         }
         guard iniciar(proceso, entrada: nil) else {
@@ -531,7 +528,7 @@ final class ModoCompleto {
 
     private func avisar(_ texto: String) {
         registro(texto)
-        DispatchQueue.main.async { [nombre] in
+        Task { @MainActor [nombre] in
             let alerta = NSAlert()
             alerta.messageText = nombre
             alerta.informativeText = texto

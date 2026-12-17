@@ -8,7 +8,7 @@ final class Proceso {
     private static let renglonMaximo = 65536
     private static let graciaDeLaSalida: TimeInterval = 2
     private static let sinSigpipe: Void = {
-        signal(SIGPIPE, SIG_IGN)
+        _ = signal(SIGPIPE, SIG_IGN)
     }()
 
     private let proceso = Process()
