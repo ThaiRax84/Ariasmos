@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load static %}
+{% block cabeza %}<link rel="stylesheet" href="{% static 'enlace/enlace.css' %}"><script src="{% static 'enlace/campos.js' %}" defer></script>{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div class="encabezado-texto">
+    <a class="antetitulo" href="{% url 'dispositivos' %}">Equipos</a>
+    <h1>Datos compartidos</h1>
+    <p class="subtitulo">Todas las computadoras del negocio guardan y ven lo mismo, y ninguna es la principal.</p>
+  </div>
+  {% if resumen.activo %}<div class="encabezado-lado"><form method="post" action="{% url 'enlace:codigo' %}" class="en-linea">{% csrf_token %}<button class="boton" type="submit">Enlazar otra computadora</button></form></div>{% endif %}
+</div>
+{% if resumen.activo %}
+<section class="huella" aria-labelledby="huella-titulo">
+  <div class="huella-cabeza"><h2 id="huella-titulo">Huella de los datos</h2>{% include "comun/_ayuda.html" with titulo="huella de los datos" texto="Identifica lo guardado hasta ahora. Si dos computadoras al día muestran huellas distintas, algo no cuadra: avísale a quien te dio el programa." %}</div>
+  <p class="huella-valor">{{ resumen.huella_corta }}</p>
+  <p class="huella-nota">Debe verse igual en todas las computadoras cuando están al día.</p>
+</section>
+<p class="estado-enlace"><span class="estado {{ estado.0 }}">{{ estado.1 }}</span>{% if resumen.detalle %}<span>{{ resumen.detalle }}</span>{% endif %}</p>
+<h2>Computadoras{% if resumen.tope is not None %} <span class="ayuda">{{ resumen.equipos|length }} de {{ resumen.tope }}</span>{% endif %}</h2>
+<table class="tabla">
+<thead><tr><th>Nombre</th><th>Identificador</th><th></th></tr></thead>
+<tbody>
+{% for e in resumen.equipos %}
+<tr><td>{{ e.nombre }}{% if e.propio %} <span class="estado calma">Esta</span>{% endif %}</td><td class="codigo-equipo chico">{{ e.id_corto }}</td>
+<td>{% if not e.propio %}<a class="enlace" href="{% url 'enlace:baja' e.id_hex %}">Dar de baja</a>{% endif %}</td></tr>
+{% endfor %}
+</tbody></table>
+{% elif resumen.puede_encender %}
+<form method="post" action="{% url 'enlace:encender' %}" class="formulario" novalidate>
+  {% csrf_token %}
+  {% include "comun/_campo.html" with campo=formulario.nombre %}
+  <div class="acciones">
+    <button class="boton grande" type="submit">Compartir los datos con otras computadoras</button>
+    {% include "comun/_ayuda.html" with titulo="hoja de recuperación" texto="Al terminar sale una hoja con una clave. Imprímela y guárdala fuera de la computadora: con ella se recuperan los datos si se pierden todas." %}
+  </div>
+</form>
+{% else %}
+<p class="mensaje warning">{{ resumen.motivo }}</p>
+{% endif %}
+{% endblock %}
