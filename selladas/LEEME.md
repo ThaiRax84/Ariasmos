@@ -179,3 +179,13 @@ Pruebas de ataque escritas contra la sección 8 del contrato 1.0.2 antes de cons
 - A9: factura de inscripción en efectivo, familia «Familia …» en Cobrar y saludo por hora (zona del negocio America/Tijuana).
 
     python -m pytest -q selladas/prueba_de_usuario -p no:randomly
+## Fase 1.2.0 · 1 (nombre visible «Aries»)
+
+Pruebas de ataque escritas contra la «Lista cerrada de ataques» del contrato 1.2.0 (nombre) antes de construir, en `nombre/` (15 pruebas). Ayudas en `nombre/ayudas.py`; reutilizan `pruebas.conftest`, `pruebas.libro_ayudas`, `pruebas.actualizaciones_ayudas` y `licencia_autenticador`.
+
+- `test_identificadores.py` (ataques 1 a 7): licencia y aviso de actualización firmados con `ariasmos`, sobre con la marca vieja armado byte a byte, archivo de conexión (Python, patrón de `conexion.ps1` y constantes de C#), respaldo `ariasmos-….respaldo`, cookie `ariasmos_recordado` y cabeceras `X-Ariasmos-*`, e identificadores de `ariasmos.iss`, servicios y `.ps1` comparados con valores copiados de `origin/main` (c1b823e). Pasan desde antes.
+- `test_nombre_visible.py` (ataques 8 a 10): entrada, inicio con el aviso «Lista para instalar», recibo, ficha de pago, asistente y licencia vencida (pantalla y texto del bloqueo). «Texto visible» es lo que queda sin etiquetas, atributos, `<script>`, `<style>` ni comentarios. El ataque 9 cambia `nucleo.marca.NOMBRE` con `monkeypatch` (el nombre debe leerse al rendir) y revisa también el PDF del recibo, `Marca.cs`, el `#define NombreVisible` y que ninguna plantilla, `.py` de `sistema/` ni `.js` escriba el nombre a mano. Hoy fallan: `nucleo.marca` no existe.
+
+Ninguna sale a Internet.
+
+    python -m pytest -q selladas/nombre -p no:randomly
