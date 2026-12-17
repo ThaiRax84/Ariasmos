@@ -90,7 +90,7 @@ private final class VistaSplash: NSView {
     }
 
     private func dibujarContenido(_ contexto: CGContext) {
-        let extra: CGFloat = secundario.isEmpty ? 0 : 30
+        let extra: CGFloat = secundario.isEmpty ? 0 : 40 + 8
         let alto = 375 + 8 + 112 + 8 + 4 + 8 + 6 + 23 + 8 + 27 + extra
         var y = 72 + ((VistaSplash.alto - 144) - alto) / 2
         escena?.draw(
@@ -101,8 +101,8 @@ private final class VistaSplash: NSView {
         espaciado(nombre, letra: Letras.marca(112), color: Paleta.nombre, y: y - 14, separacion: 12)
         y += 112 + 8
         if !secundario.isEmpty {
-            centrado(secundario, letra: Letras.texto(26), color: Paleta.version, y: y)
-            y += 30
+            centrado(secundario, letra: Letras.texto(30), color: Paleta.texto, y: y)
+            y += 40 + 8
         }
         contexto.setFillColor(Paleta.terracota.cgColor)
         contexto.fill(CGRect(x: (VistaSplash.ancho - 760) / 2, y: y, width: 760, height: 4))
