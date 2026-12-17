@@ -75,6 +75,12 @@ public struct Argumentos: Equatable {
     public let modo: ModoUso?
     public let datos: String?
 
+    public init(verificar: Bool, modo: ModoUso?, datos: String?) {
+        self.verificar = verificar
+        self.modo = modo
+        self.datos = datos
+    }
+
     public static func leer(_ argumentos: [String]) -> Argumentos? {
         var verificar = false
         var modo: ModoUso?
