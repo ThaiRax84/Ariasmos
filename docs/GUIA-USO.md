@@ -1,16 +1,16 @@
-# Guía de uso de Ariasmos
+# Guía de uso de Aries
 
-El sistema se usa con el programa **Ariasmos**, que se abre desde su acceso directo en el escritorio o en el menú Inicio, en la computadora principal o en cualquier computadora adicional (ver la guía de instalación). Cada persona entra con su usuario, su contraseña y, si su rol lo pide, el código de 6 dígitos de su autenticador. Lo que cada quien ve depende de su rol; esta guía sigue los tres roles de las plantillas: **Operación**, **Supervisión** y **Dirección**. Cada negocio puede renombrar sus roles y moverles permisos: donde el programa dice quién puede hacer algo, muestra los nombres de los roles que hoy tienen ese permiso. Los nombres de los menús y de los textos («titulares», «matrícula», «familias», «padrón», «beca» o «descuento», «público en general») salen del vocabulario del negocio; esta guía usa los de fábrica.
+El sistema se usa con el programa **Aries (logariasmoús), antes Ariasmos**, que se abre desde su acceso directo en el escritorio o en el menú Inicio, en la computadora principal o en cualquier computadora adicional (ver la guía de instalación). Cada persona entra con su usuario, su contraseña y, si su rol lo pide, el código de 6 dígitos de su autenticador. Lo que cada quien ve depende de su rol; esta guía sigue los tres roles de las plantillas: **Operación**, **Supervisión** y **Dirección**. Cada negocio puede renombrar sus roles y moverles permisos: donde el programa dice quién puede hacer algo, muestra los nombres de los roles que hoy tienen ese permiso. Los nombres de los menús y de los textos («titulares», «matrícula», «familias», «padrón», «beca» o «descuento», «público en general») salen del vocabulario del negocio; esta guía usa los de fábrica.
 
 ## La pantalla
 
-- Al abrir el programa aparece la presentación de Ariasmos con su versión («ver. X.Y.Z») mientras arranca; se desvanece cuando carga la primera pantalla. Si la computadora principal no responde, la ventana lo dice y ofrece **Reintentar**.
-- Ariasmos abre una sola ventana por usuario de Windows: si lo abres otra vez, trae al frente la que ya está. Recuerda su tamaño y su posición.
+- Al abrir el programa aparece la presentación de Aries con su versión («ver. X.Y.Z») mientras arranca; se desvanece cuando carga la primera pantalla. Si la computadora principal no responde, la ventana lo dice y ofrece **Reintentar**.
+- Aries abre una sola ventana por usuario de Windows: si lo abres otra vez, trae al frente la que ya está. Recuerda su tamaño y su posición.
 - A la izquierda de la marca están las flechas **Atrás** y **Adelante**. También sirven **Alt + ←**, **Alt + →** y los botones laterales del ratón. Ir atrás, adelante o volver a cargar nunca repite un cobro ni ninguna otra operación: si vuelves a una operación ya hecha, ves su resultado (por ejemplo, el recibo) y el aviso «Esa operación ya se había enviado; no se repitió».
 - **Ctrl + rueda del ratón**, **Ctrl + +** y **Ctrl + −** cambian el tamaño de la letra; **Ctrl + 0** lo regresa.
 - Las **descargas** (recibos en PDF, cortes, exportaciones) siempre preguntan dónde guardar con la ventana «Guardar como» de Windows; nunca se abren solas. Los recibos se imprimen con el botón **Imprimir** dentro de la ventana.
 - Los campos que piden una **carpeta** (destinos de cortes, respaldo, carpeta vigilada del banco) tienen **Examinar…** en la computadora principal, que abre la ventana de Windows para elegirla. En una computadora adicional se escribe la ruta o se elige desde la principal, porque las carpetas son del disco de la principal.
-- Arriba está la marca de Ariasmos y, a su lado, el logo y el nombre del negocio. Las entradas más usadas del menú se ven siempre (Inicio, Cobrar, el padrón, Inventario, Mi caja, Banco, Efectivo, Solicitudes y Cortes, según tu rol); las demás (familias, conceptos, usuarios, roles, configuración, respaldos, bitácora y otras) están en **Más**. **Más** se abre con un clic o con Enter y se recorre con las flechas; Esc lo cierra.
+- Arriba está la marca de Aries y, a su lado, el logo y el nombre del negocio. Las entradas más usadas del menú se ven siempre (Inicio, Cobrar, el padrón, Inventario, Mi caja, Banco, Efectivo, Solicitudes y Cortes, según tu rol); las demás (familias, conceptos, usuarios, roles, configuración, respaldos, bitácora y otras) están en **Más**. **Más** se abre con un clic o con Enter y se recorre con las flechas; Esc lo cierra.
 - A la derecha ves tu nombre, tu rol y, si tienes turno abierto, la caja y la hora en que lo abriste.
 - Las acciones que mueven dinero o no se deshacen piden confirmación en un recuadro propio del programa; los avisos de que algo salió bien aparecen abajo unos segundos.
 
@@ -194,7 +194,7 @@ Solo si el negocio lleva inventario (menú **Inventario**). Ver también la [gu�
 
 - Cuando hay una versión nueva, el Inicio de todos muestra **«Hay una versión nueva: X.Y.Z»** con la lista de cambios.
 - **Descargar** la pide al servicio; cualquiera puede pedirla. Se baja una a la vez y como máximo tres intentos por hora. El servicio comprueba que el instalador sea exactamente el del aviso firmado; si no, lo borra y avisa a Dirección.
-- Cuando termina, el aviso cambia a **«Lista para instalar»**. La instalación se hace a mano en la computadora del servidor: menú Inicio → Ariasmos → **Instalar actualización** (pide permiso de administrador). Vuelve a comprobar la firma y la huella antes de abrir el instalador y se niega si no coinciden. Antes, haz un respaldo y cierra los turnos de caja abiertos: el aviso dice si hay alguno.
+- Cuando termina, el aviso cambia a **«Lista para instalar»**. La instalación se hace a mano en la computadora del servidor: menú Inicio → Aries → **Instalar actualización** (pide permiso de administrador). Vuelve a comprobar la firma y la huella antes de abrir el instalador y se niega si no coinciden. Antes, haz un respaldo y cierra los turnos de caja abiertos: el aviso dice si hay alguno.
 - Si el aviso dice que antes hay que instalar otra versión, pide ese instalador al dueño del programa.
 - Sin internet no pasa nada: el aviso simplemente no aparece.
 
@@ -228,10 +228,10 @@ Solo si el negocio lleva inventario (menú **Inventario**). Ver también la [gu�
 **Más → Configuración → Marca del negocio** (pide tu contraseña otra vez):
 
 1. **Colores tomados del logo**: al subir el logo, el programa propone el color principal y el de acento a partir de él y los muestra en una **vista previa**; elige **Usar estos colores** o escribe otros. **Usar los colores del logo** vuelve a proponerlos cuando quieras. El mismo logo da siempre los mismos colores, y ya vienen ajustados para leerse bien.
-2. **Colores**: escribe el color principal y el de acento como `#` y seis dígitos hexadecimales (por ejemplo `#1F1A4E` y `#F58634`) y guarda. El principal pinta los botones y el menú activo; el acento, la franja de arriba, los subrayados y los fondos suaves. Si el principal es demasiado claro para leer texto blanco encima, los botones usan un tono oscuro y la pantalla te lo indica en **Lectura**. **Usar los colores de Ariasmos** quita los del negocio.
+2. **Colores**: escribe el color principal y el de acento como `#` y seis dígitos hexadecimales (por ejemplo `#1F1A4E` y `#F58634`) y guarda. El principal pinta los botones y el menú activo; el acento, la franja de arriba, los subrayados y los fondos suaves. Si el principal es demasiado claro para leer texto blanco encima, los botones usan un tono oscuro y la pantalla te lo indica en **Lectura**. **Usar los colores de Aries** quita los del negocio.
 3. **Logo**: sube una imagen JPEG o PNG de hasta 1 MB. El programa revisa el contenido real del archivo y lo vuelve a dibujar solo con sus píxeles; cualquier otra cosa se rechaza. **Quitar logo** deja solo el nombre del negocio.
-4. El logo y el nombre aparecen en la barra y en el recibo (en pantalla, impreso y en PDF); Ariasmos queda solo en la línea del pie del recibo. Cada cambio queda en la bitácora.
-5. Sin colores se usan los de Ariasmos; sin logo, solo el nombre. El asistente de instalación siempre usa los colores de Ariasmos; su paso de marca muestra la vista previa con los colores del negocio.
+4. El logo y el nombre aparecen en la barra y en el recibo (en pantalla, impreso y en PDF); Aries queda solo en la línea del pie del recibo. Cada cambio queda en la bitácora.
+5. Sin colores se usan los de Aries; sin logo, solo el nombre. El asistente de instalación siempre usa los colores de Aries; su paso de marca muestra la vista previa con los colores del negocio.
 
 ### Respaldos
 

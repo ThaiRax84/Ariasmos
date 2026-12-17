@@ -1,4 +1,4 @@
-# Ariasmos
+# Aries (logariasmoús), antes Ariasmos
 
 Sistema local y multiusuario de cobro y control de titulares: padrón con matrícula única como referencia de pago, cobro en efectivo y por banco con conciliación, inventario opcional, aprobaciones, cortes diario y mensual, bitácora sellada y respaldos cifrados. Se instala en Windows como programa con su propia ventana (`Ariasmos.exe`): una computadora principal guarda los datos y las adicionales se conectan a ella con un archivo de conexión. El repositorio no trae datos de ningún negocio.
 
