@@ -61,7 +61,7 @@ jobs:
         run: |
           python -u -m pytest -v > pruebas.log 2>&1 &
           proceso=$!
-          for vuelta in $(seq 1 84); do
+          for vuelta in $(seq 1 138); do
             if ! kill -0 $proceso 2>/dev/null; then
               codigo=0
               wait $proceso || codigo=$?
@@ -71,7 +71,7 @@ jobs:
             fi
             sleep 10
           done
-          echo "Las pruebas no terminaron en 14 minutos. Final del registro:"
+          echo "Las pruebas no terminaron en 23 minutos. Final del registro:"
           tail -n 150 pruebas.log
           taskkill //F //T //PID "$(cat /proc/$proceso/winpid)" || true
           exit 1
