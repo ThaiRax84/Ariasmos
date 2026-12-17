@@ -6,4 +6,5 @@ handler404 = "emision.views.no_encontrada"
 urlpatterns = [
     path("", include("emision.urls")),
     path("", include("mensajeria.urls")),
+    path("", include("replica.urls")),
 ]
