@@ -49,7 +49,7 @@ namespace Ariasmos
             this.verificar = verificar;
             this.aviso = aviso;
             Resultado = Codigos.Inesperado;
-            Text = "Ariasmos";
+            Text = Marca.Nombre;
             try
             {
                 Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -265,7 +265,7 @@ namespace Ariasmos
             }
             if (string.IsNullOrEmpty(disponible))
             {
-                Fallar(Codigos.Componente, "Falta el componente WebView2 de Microsoft, que la ventana de Ariasmos necesita. Vuelve a ejecutar el instalador de Ariasmos para instalarlo.", false);
+                Fallar(Codigos.Componente, "Falta el componente WebView2 de Microsoft, que la ventana de " + Marca.Nombre + " necesita. Vuelve a ejecutar el instalador de " + Marca.Nombre + " para instalarlo.", false);
                 return;
             }
             try
@@ -699,7 +699,7 @@ namespace Ariasmos
             string herramienta = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "herramientas", "permiso-carpeta.ps1");
             if (!File.Exists(herramienta))
             {
-                MessageBox.Show(this, "No se encontró la herramienta para dar permiso en esta computadora.", "Ariasmos", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, "No se encontró la herramienta para dar permiso en esta computadora.", Marca.Nombre, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             var respuesta = MessageBox.Show(this,
@@ -738,11 +738,11 @@ namespace Ariasmos
             Registro.Escribir("Dar permiso terminó con código " + codigo);
             if (codigo == 0)
             {
-                MessageBox.Show(this, "Listo: el sistema ya puede escribir en\n\n" + ruta + "\n\nVuelve a guardar la pantalla.", "Ariasmos", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, "Listo: el sistema ya puede escribir en\n\n" + ruta + "\n\nVuelve a guardar la pantalla.", Marca.Nombre, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             else
             {
-                MessageBox.Show(this, "No se dio el permiso sobre esa carpeta. Elige una carpeta propia (no del sistema ni del programa) en un disco de esta computadora.", "Ariasmos", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, "No se dio el permiso sobre esa carpeta. Elige una carpeta propia (no del sistema ni del programa) en un disco de esta computadora.", Marca.Nombre, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 

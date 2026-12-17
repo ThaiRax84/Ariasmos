@@ -11,7 +11,7 @@
     <FileVersion>$(VersionAriasmos).0</FileVersion>
     <InformationalVersion>$(VersionAriasmos)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <Product>Ariasmos</Product>
+    <Product>Aries</Product>
     <Company>Ariasmos</Company>
     <Authors>Ariasmos</Authors>
     <NeutralLanguage>es-MX</NeutralLanguage>

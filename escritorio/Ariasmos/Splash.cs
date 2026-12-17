@@ -6,6 +6,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using Ariasmos.Nucleo;
 
 namespace Ariasmos
 {
@@ -109,6 +110,7 @@ namespace Ariasmos
         private readonly Image escena;
         private readonly Font letraMarca;
         private readonly Font letraTexto;
+        private readonly Font letraSecundaria;
         private readonly Font letraVersion;
         private readonly Timer desvanecer;
         private bool pedido;
@@ -119,6 +121,7 @@ namespace Ariasmos
             escena = Recursos.Escena();
             letraMarca = Recursos.Marca(112f);
             letraTexto = Recursos.Texto(17f);
+            letraSecundaria = Recursos.Texto(30f);
             letraVersion = Recursos.Texto(20f);
             float escala;
             using (var g = CreateGraphics())
@@ -131,7 +134,7 @@ namespace Ariasmos
             BackColor = Fondo;
             ShowInTaskbar = true;
             TopMost = true;
-            Text = "Ariasmos";
+            Text = Marca.Nombre;
             try
             {
                 Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -210,15 +213,17 @@ namespace Ariasmos
             Greca(g, 0, true);
             Greca(g, AltoEscena - 72, false);
 
-            float alto = 375 + 8 + 112 + 8 + 4 + 8 + 6 + 23 + 8 + 27;
+            float alto = 375 + 8 + 112 + 8 + 40 + 8 + 4 + 8 + 6 + 23 + 8 + 27;
             float y = 72 + ((AltoEscena - 144) - alto) / 2;
             if (escena != null)
             {
                 g.DrawImage(escena, new RectangleF((AnchoEscena - 760) / 2, y, 760, 375));
             }
             y += 375 + 8;
-            Espaciado(g, "ARIASMOS", letraMarca, ColorNombre, y - 14, 12);
+            Espaciado(g, Marca.Nombre.ToUpperInvariant(), letraMarca, ColorNombre, y - 14, 12);
             y += 112 + 8;
+            Centrado(g, Marca.Secundario, letraSecundaria, ColorTexto, y);
+            y += 40 + 8;
             using (var pincel = new SolidBrush(Terracota))
             {
                 g.FillRectangle(pincel, (AnchoEscena - 760) / 2, y, 760, 4);
@@ -305,6 +310,7 @@ namespace Ariasmos
                 }
                 letraMarca.Dispose();
                 letraTexto.Dispose();
+                letraSecundaria.Dispose();
                 letraVersion.Dispose();
             }
             base.Dispose(disposing);

@@ -112,7 +112,7 @@ namespace Ariasmos.Nucleo
             }
             if (Cadena(objeto, "producto") != Producto)
             {
-                throw new ErrorFormato("El archivo no es de Ariasmos.");
+                throw new ErrorFormato("El archivo no es de " + Marca.Nombre + ".");
             }
             if (Entero(objeto, "formato") != Formato)
             {

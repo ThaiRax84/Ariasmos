@@ -3,6 +3,6 @@
     <OutputType>Library</OutputType>
     <AssemblyName>Ariasmos.Nucleo</AssemblyName>
     <RootNamespace>Ariasmos.Nucleo</RootNamespace>
-    <AssemblyTitle>Ariasmos</AssemblyTitle>
+    <AssemblyTitle>Aries</AssemblyTitle>
   </PropertyGroup>
 </Project>
