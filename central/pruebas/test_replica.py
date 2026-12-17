@@ -627,5 +627,6 @@ def test_los_avisos_se_cierran_a_quien_no_esta_admitido_o_es_quitado(
     assert (
         principal.enlace("quitar", {"instalacion": extraña.huella}).status_code == 200
     )
+    assert next(renglones(flujo)).strip() == 'data: {"fuera": true}'
     assert siguiente_evento(flujo) is None
     assert servidor.post(extraña, "avisos").status == 403

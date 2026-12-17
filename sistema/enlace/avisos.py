@@ -7,7 +7,7 @@ from licencias import cliente, servicios
 
 from nucleo import cifrado_enlace as cifrado
 
-from . import motor
+from . import motor, textos
 from .central import RechazoCentral, SinRespuesta
 
 logger = logging.getLogger(__name__)
@@ -43,6 +43,14 @@ def _atender(n):
     connection.close()
 
 
+def _recibir(aviso):
+    if aviso.get("fuera"):
+        motor.detener("fuera", textos.FUERA)
+        connection.close()
+    else:
+        _atender(aviso["seq"])
+
+
 def _leer(flujo):
     recibio = False
     try:
@@ -50,7 +58,7 @@ def _leer(flujo):
             recibio = True
             texto = renglon.decode("utf-8").strip()
             if texto.startswith("data:"):
-                _atender(json.loads(texto[5:])["seq"])
+                _recibir(json.loads(texto[5:]))
     except (OSError, ValueError, KeyError):
         logger.warning("Se cortó la conexión de avisos con Central", exc_info=True)
     finally:

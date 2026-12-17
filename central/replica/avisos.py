@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 ESPERA_MANTENIMIENTO = 25
 LINEA_MANTENIMIENTO = ": \n\n"
+EVENTO_FUERA = f"data: {json.dumps({'fuera': True})}\n\n"
 
 _candado = threading.Lock()
 _canales = {}
@@ -21,6 +22,7 @@ class Conexion:
     clave: tuple
     canal: Canal
     reemplazada: bool = False
+    expulsada: bool = False
 
 
 def _canal(enlace):
@@ -35,9 +37,10 @@ def publicar(enlace, seq):
         canal.condicion.notify_all()
 
 
-def _terminar(conexion):
+def _terminar(conexion, expulsada=False):
     with conexion.canal.condicion:
         conexion.reemplazada = True
+        conexion.expulsada = expulsada
         conexion.canal.condicion.notify_all()
 
 
@@ -58,7 +61,7 @@ def expulsar(enlace, instalacion):
     with _candado:
         conexion = _conexiones.pop((enlace, instalacion), None)
     if conexion is not None:
-        _terminar(conexion)
+        _terminar(conexion, expulsada=True)
 
 
 def _liberar(conexion):
@@ -82,6 +85,8 @@ def flujo(conexion, seq):
                     ESPERA_MANTENIMIENTO,
                 )
                 if conexion.reemplazada:
+                    if conexion.expulsada:
+                        yield EVENTO_FUERA
                     return
                 nueva = canal.seq
             if nueva > seq:

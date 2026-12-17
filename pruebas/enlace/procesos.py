@@ -16,10 +16,10 @@ class ErrorNodo(Exception):
 
 
 class Computadora:
-    def __init__(self, carpeta, central, semilla=None, negocio=""):
+    def __init__(self, carpeta, central, semilla=None, negocio="", **entorno_extra):
         os.makedirs(carpeta, exist_ok=True)
         self.semilla = semilla or secrets.token_bytes(32)
-        entorno = dict(os.environ, NODO_CARPETA=carpeta, CENTRAL=central, SEMILLA=self.semilla.hex(), ARIES_REPO=REPO, COBRO_INSTANCIA=carpeta, NEGOCIO=negocio, PYTHONDONTWRITEBYTECODE="1")
+        entorno = dict(os.environ, NODO_CARPETA=carpeta, CENTRAL=central, SEMILLA=self.semilla.hex(), ARIES_REPO=REPO, COBRO_INSTANCIA=carpeta, NEGOCIO=negocio, PYTHONDONTWRITEBYTECODE="1", **entorno_extra)
         self.proceso = subprocess.Popen([sys.executable, os.path.join(AQUI, "nodo.py")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=entorno, cwd=carpeta)
 
     def __call__(self, orden, **datos):
