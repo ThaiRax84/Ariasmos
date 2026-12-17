@@ -1,0 +1,43 @@
+.huella { background: var(--negro-marca); color: #F7EBD8; border-radius: 16px; padding: 20px 24px; display: flex; flex-direction: column; gap: 6px; max-width: 520px; }
+.huella-cabeza { display: flex; align-items: center; gap: 4px; }
+.huella-cabeza h2 { margin: 0; font-size: 15px; color: #F2D2B3; }
+.huella-valor { margin: 0; font-family: "Cinzel", serif; font-size: 40px; letter-spacing: 6px; overflow-wrap: anywhere; }
+.huella-nota { margin: 0; font-size: 14px; color: #F2D2B3; }
+.estado.peligro { color: var(--peligro); background: var(--peligro-fondo); }
+.estado-enlace { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
+.instrucciones { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 620px; }
+.enlace-codigo { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; max-width: 460px; }
+.enlace-codigo p { margin: 0; }
+.entrada-enlace { margin: 0 0 16px; font-size: 15px; color: var(--suave); }
+.entrada-enlace a { font-weight: 700; color: var(--tinta); }
+
+.pagina-hoja { background: var(--fondo); }
+.hoja-aviso { max-width: 680px; margin: 24px auto 0; padding: 0 16px; display: flex; flex-direction: column; gap: 16px; }
+.hoja-recuperacion { background: #fff; max-width: 680px; margin: 24px auto; padding: 32px; border: 1px solid var(--borde); border-radius: 18px; display: flex; flex-direction: column; gap: 24px; }
+.hoja-cabeza { display: flex; align-items: center; gap: 16px; }
+.hoja-cabeza h1 { margin: 0; font-family: "Cinzel", serif; font-size: 24px; letter-spacing: 2px; }
+.hoja-cabeza p { margin: 0; color: var(--suave); }
+.hoja-medallon { width: 72px; height: 72px; }
+.hoja-logo { width: 72px; height: 72px; object-fit: contain; }
+.hoja-recuperacion h2 { margin: 0 0 8px; font-size: 15px; color: var(--suave); }
+.hoja-clave { margin: 0; padding: 16px; border: 2px solid var(--tinta); border-radius: 12px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 22px; font-weight: 800; line-height: 1.7; letter-spacing: .06em; overflow-wrap: break-word; }
+.hoja-datos { display: grid; grid-template-columns: 170px minmax(0, 1fr); margin: 0; font-size: 15px; }
+.hoja-datos dt, .hoja-datos dd { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--borde); overflow-wrap: anywhere; }
+.hoja-datos dt { color: var(--suave); }
+.hoja-huella { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-weight: 800; }
+.hoja-nota { margin: 0; font-size: 15px; }
+
+@media (max-width: 560px) {
+  .huella-valor { font-size: 30px; letter-spacing: 4px; }
+  .hoja-recuperacion { padding: 20px; }
+  .hoja-datos { grid-template-columns: minmax(0, 1fr); }
+  .hoja-datos dt { border-bottom: 0; padding-bottom: 0; }
+}
+
+@media print {
+  @page { margin: 16mm; }
+  .pagina-hoja { background: #fff; }
+  .no-imprimir { display: none !important; }
+  .hoja-recuperacion { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; break-inside: avoid; }
+  .hoja-medallon { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
