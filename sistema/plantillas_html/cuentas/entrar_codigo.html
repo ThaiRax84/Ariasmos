@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% block contenido %}
+{% blocktranslate asvar ayuda with nombre=programa.nombre %}Es la aplicación de códigos de tu celular (Google Authenticator, Authy o similar). Busca {{ nombre }} ahí y escribe los 6 números, que cambian cada 30 segundos.{% endblocktranslate %}
 <form method="post" class="formulario angosto">
   {% csrf_token %}
-  <div class="con-ayuda"><h1>Código del autenticador</h1>{% include "comun/_ayuda.html" with titulo="el autenticador" texto="Es la aplicación de códigos de tu celular (Google Authenticator, Authy o similar). Busca Ariasmos ahí y escribe los 6 números, que cambian cada 30 segundos." %}</div>
+  <div class="con-ayuda"><h1>Código del autenticador</h1>{% include "comun/_ayuda.html" with titulo="el autenticador" texto=ayuda %}</div>
   {% include "comun/_campos.html" %}
   <div class="acciones"><button class="boton grande" type="submit">{% include "comun/_icono.html" with nombre="flecha" %}<span>Entrar</span></button><a class="boton secundario" href="{% url 'entrar' %}">Atrás</a></div>
 </form>

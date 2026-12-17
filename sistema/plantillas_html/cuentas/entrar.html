@@ -5,7 +5,7 @@
 {% block contenido %}
 <div class="acceso-pantalla">
   <div class="acceso-caja">
-    <div class="acceso-marca"><img class="medallon" src="{% static 'marca/grifo-medallon.jpg' %}" alt="" width="46" height="46"><span class="nombre-ariasmos">ARIASMOS</span></div>
+    <div class="acceso-marca"><img class="medallon" src="{% static 'marca/grifo-medallon.jpg' %}" alt="" width="46" height="46"><span class="nombre-doble"><span class="nombre-ariasmos">{{ programa.nombre_mayusculas }}</span><span class="nombre-secundario">{{ programa.secundario }}</span></span></div>
     <div>
       {% if negocio %}<span class="antetitulo">{{ negocio.nombre }}</span>{% endif %}
       <h1>Iniciar sesión</h1>
@@ -17,6 +17,6 @@
     </form>
     <p class="ayuda"><a href="{% url 'activar' %}">Tengo un código de activación</a></p>
   </div>
-  <p class="ayuda">Ariasmos {{ version }}</p>
+  <p class="ayuda">{{ programa.nombre }} {{ version }}</p>
 </div>
 {% endblock %}

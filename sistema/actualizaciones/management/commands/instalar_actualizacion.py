@@ -1,4 +1,5 @@
 from django.core.management.base import BaseCommand, CommandError
+from nucleo import marca
 
 from actualizaciones import servicios
 
@@ -14,7 +15,7 @@ class Command(BaseCommand):
             preparada = servicios.preparar_instalacion()
         except servicios.ErrorActualizacion as error:
             raise CommandError(str(error))
-        self.stdout.write(f"Firma y huella correctas: Ariasmos {preparada['version']} (SHA-256 {preparada['sha256']}).")
+        self.stdout.write(f"Firma y huella correctas: {marca.NOMBRE} {preparada['version']} (SHA-256 {preparada['sha256']}).")
         if preparada["turnos_abiertos"]:
             self.stdout.write(f"AVISO: hay {preparada['turnos_abiertos']} turno(s) de caja abierto(s). Conviene cerrarlos antes de instalar.")
         self.stdout.write("Antes de seguir, haz un respaldo desde la pantalla Respaldos. El instalador detiene los servicios unos minutos, hace otro respaldo y los vuelve a arrancar.")

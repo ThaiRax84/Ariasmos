@@ -2,6 +2,7 @@ import unicodedata
 
 from django.db.models import PROTECT, Count
 
+from nucleo import marca
 from tarifas.models import TarifaAgrupacion
 from titulares.models import Agrupacion
 
@@ -79,7 +80,7 @@ def aviso_de_borrado(perdidos, nombres):
     escritos = ", ".join(f"«{n}»" for n in quitados)
     cambio = len(quitados) == 1 and len(nuevos) == 1
     titulo = f"¿Cambiar «{quitados[0]}» por «{nuevos[0]}»?" if cambio else f"¿Quitar {escritos}?"
-    inicio = "Ariasmos lo toma como uno distinto." if cambio else "Ya no estará en tu lista."
+    inicio = f"{marca.NOMBRE} lo toma como uno distinto." if cambio else "Ya no estará en tu lista."
     precios = ("Se borra el precio que ya tenía", "escribirlo") if total == 1 else (f"Se borran los {total} precios que ya tenían", "escribirlos")
     texto = f"{inicio} {precios[0]} {escritos} y tendrás que {precios[1]} otra vez."
     return {"titulo": titulo, "texto": texto, "cambio": cambio}

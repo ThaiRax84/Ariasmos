@@ -12,6 +12,7 @@ from cuentas import recordados
 from cuentas.formularios import ContrasenaNueva
 from licencias.formularios import FormularioCodigoDeActivacion
 from nucleo.dinero import ErrorImporte, a_centavos
+from nucleo import marca
 from proyecto.captura import CampoContrasena, CampoGuiadoTexto, CampoUsuario
 from proyecto.carpetas import con_carpetas
 from proyecto.dependencias import ConDependencias, depende
@@ -563,7 +564,7 @@ class FormularioAsistenteGrupos(ConDependencias, forms.Form):
 
 OPCIONES_CREDITO = (
     ("no", "No, todo se paga en el momento", "Las ventas se cobran al momento y no se lleva lista de adeudos."),
-    ("si", "Sí, les doy crédito", "Ariasmos lleva la cuenta de lo que te deben y te avisa cuando alguien se pasa."),
+    ("si", "Sí, les doy crédito", "{nombre} lleva la cuenta de lo que te deben y te avisa cuando alguien se pasa."),
 )
 DIAS_DE_LISTA = [(str(numero), nombre) for numero, nombre in enumerate(("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"), start=1)]
 
@@ -598,7 +599,7 @@ class FormularioAsistenteCredito(ConDependencias, forms.Form):
         depende(self, "lista_dia", "lista_adeudos")
 
     def opciones(self):
-        return [(opcion, detalle) for opcion, (_, _, detalle) in zip(self["da_credito"], OPCIONES_CREDITO)]
+        return [(opcion, detalle.format(nombre=marca.NOMBRE)) for opcion, (_, _, detalle) in zip(self["da_credito"], OPCIONES_CREDITO)]
 
     def clean(self):
         datos = super().clean()

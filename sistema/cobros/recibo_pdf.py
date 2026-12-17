@@ -5,6 +5,7 @@ from reportlab.pdfgen import canvas
 from configuracion import hoja as tamano_hoja
 from configuracion.models import vocabulario
 from configuracion.moneda import formatear
+from nucleo import marca
 
 from . import libro, qr
 
@@ -186,11 +187,12 @@ def generar(objeto, negocio):
     )
     hoja.setFillColor(tinta)
     hoja.setFont("Times-Roman", 10)
-    hoja.drawRightString(derecha, y, "A R I A S M O S")
+    rotulo = " ".join(marca.NOMBRE.upper())
+    hoja.drawRightString(derecha, y, rotulo)
     hoja.setFillColor(suave)
     hoja.setFont("Helvetica", 8)
     hoja.drawRightString(
-        derecha - hoja.stringWidth("A R I A S M O S", "Times-Roman", 10) - 4,
+        derecha - hoja.stringWidth(rotulo, "Times-Roman", 10) - 4,
         y,
         "Hecho con",
     )

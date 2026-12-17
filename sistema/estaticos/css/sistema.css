@@ -68,6 +68,8 @@ code { font-size: .95em; }
 .marca-ariasmos { display: flex; align-items: center; gap: 12px; }
 .medallon { display: block; width: 46px; height: 46px; border-radius: 50%; box-shadow: 0 0 0 2px var(--terracota); }
 .nombre-ariasmos { font-family: var(--letra-marca); font-size: 20px; font-weight: 700; letter-spacing: 2px; color: var(--tinta); line-height: 1; }
+.nombre-doble { display: flex; flex-direction: column; gap: 4px; }
+.nombre-secundario { font-family: var(--letra-marca); font-size: 11px; letter-spacing: 1px; color: var(--suave); line-height: 1; }
 .separador-marcas { width: 1px; height: 36px; background: var(--borde); }
 .marca-negocio { display: flex; align-items: center; gap: 12px; }
 .logo-negocio { display: block; width: 56px; height: 56px; object-fit: contain; }
@@ -91,7 +93,7 @@ code { font-size: .95em; }
 
 .barra { --b-linea: color-mix(in srgb, var(--barra-texto) 28%, transparent); --b-menu: color-mix(in srgb, var(--barra-texto) 84%, transparent); --b-pasa: color-mix(in srgb, var(--barra-texto) 13%, transparent); --b-control: color-mix(in srgb, var(--barra-texto) 8%, transparent); --b-control-pasa: color-mix(in srgb, var(--barra-texto) 16%, transparent); --b-borde: color-mix(in srgb, var(--barra-texto) 32%, transparent); --b-kbd: color-mix(in srgb, var(--barra-texto) 38%, transparent); --b-aro: var(--acento); --b-activo-fondo: #fff; --b-activo-texto: var(--barra); --b-globo-fondo: #fff; --b-globo-texto: var(--barra); }
 .barra.clara { --b-linea: color-mix(in srgb, var(--barra-texto) 30%, transparent); --b-pasa: color-mix(in srgb, var(--barra-texto) 10%, transparent); --b-control: rgba(255, 255, 255, .22); --b-control-pasa: rgba(255, 255, 255, .4); --b-borde: color-mix(in srgb, var(--barra-texto) 35%, transparent); --b-aro: #fff; --b-activo-fondo: var(--barra-texto); --b-activo-texto: #fff; --b-globo-fondo: var(--barra-texto); --b-globo-texto: #fff; }
-.barra .marcas, .barra .nombre-ariasmos, .barra .nombre-negocio, .barra .instalacion-titulo, .barra .instalacion-paso, .barra .sesion { color: var(--barra-texto); }
+.barra .marcas, .barra .nombre-ariasmos, .barra .nombre-secundario, .barra .nombre-negocio, .barra .instalacion-titulo, .barra .instalacion-paso, .barra .sesion { color: var(--barra-texto); }
 .barra .medallon { box-shadow: 0 0 0 2px var(--b-aro); }
 .barra .separador-marcas { background: var(--b-linea); }
 .barra .logo-negocio { box-sizing: content-box; background: #fff; padding: 4px; border-radius: 12px; box-shadow: 0 1px 4px rgba(20, 16, 13, .28); }
