@@ -84,11 +84,11 @@ def flujo(conexion, seq):
                     lambda: conexion.reemplazada or canal.seq > seq,
                     ESPERA_MANTENIMIENTO,
                 )
-                if conexion.reemplazada:
-                    if conexion.expulsada:
-                        yield EVENTO_FUERA
-                    return
-                nueva = canal.seq
+                terminada, expulsada, nueva = conexion.reemplazada, conexion.expulsada, canal.seq
+            if terminada:
+                if expulsada:
+                    yield EVENTO_FUERA
+                return
             if nueva > seq:
                 seq = nueva
                 yield _evento(seq)

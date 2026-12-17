@@ -76,9 +76,10 @@ def _guardar_estado_de(request):
 
 
 def _leer_cuerpo(request):
-    request.POST
+    # El cuerpo se lee antes del primer intento: un reintento ya no podría volver a leerlo.
+    _ = request.POST
     if not request._read_started:
-        request.body
+        _ = request.body
 
 
 class Escritura:

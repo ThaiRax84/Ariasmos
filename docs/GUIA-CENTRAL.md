@@ -127,7 +127,7 @@ python manage.py enlace_borrar "Infinite College"
 python manage.py enlace_borrar "Infinite College" --confirmar
 ```
 
-Sin `--confirmar` solo muestra lo que borraría y termina con error; con él borra el enlace y todo lo suyo (entradas, copias, archivos y computadoras admitidas) y lo anota en la bitácora. No cancela licencias. Las computadoras que sigan conectadas dejan de poder usarlo.
+Sin `--confirmar` solo muestra lo que borraría y termina con error; con él borra el enlace y todo lo suyo (entradas, copias, archivos y computadoras admitidas) y lo anota en la bitácora. No cancela licencias. Las computadoras que sigan conectadas dejan de poder usarlo. Este comando corre en otro proceso y no cierra las conexiones de avisos que ya estén abiertas: después de usarlo hay que reiniciar Central (`sudo systemctl restart central`, o el nombre que tenga el servicio).
 
 ## Si el reloj de un equipo está mal
 

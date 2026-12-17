@@ -4,9 +4,16 @@ import re
 import pytest
 
 from pruebas.enlace.procesos import Computadora, ErrorNodo
-from pruebas.enlace.test_replica import Negocio, negocio, plantilla  # noqa: F401
+from pruebas.enlace.test_replica import Negocio, plantilla  # noqa: F401
 
 CODIGO = re.compile(r"[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}")
+
+
+@pytest.fixture
+def negocio(plantilla, tmp_path):  # noqa: F811
+    n = Negocio(plantilla, tmp_path / "negocio")
+    yield n
+    n.cerrar()
 
 
 def _pagos(volcado):
@@ -62,7 +69,7 @@ def test_transaccion_de_una_sentencia_con_returning(negocio):
     b("alcanzar")
     assert b("parametro", clave="otra_prueba") == clave + 1
     negocio.alcanzar_todos()
-    assert any(f"'prueba_returning'" in fila for fila in negocio.iguales()["filas"]["configuracion_parametro"])
+    assert any("'prueba_returning'" in fila for fila in negocio.iguales()["filas"]["configuracion_parametro"])
 
 
 def test_la_ancla_de_auditoria_se_escribe_al_aplicar(negocio):

@@ -31,7 +31,7 @@ def _entrada_valida(entrada):
     try:
         return formato.leer_encabezado(entrada)
     except formato.ErrorEntrada as error:
-        raise Denegado(400, f"entrada_{error.motivo}")
+        raise Denegado(400, f"entrada_{error.motivo}") from error
 
 
 def _hex(valor, patron, causa):
@@ -83,7 +83,7 @@ def _validar_foto_inicial(foto, negocio):
     try:
         seq = formato.seq_de_foto(foto)
     except formato.ErrorEntrada as error:
-        raise Denegado(400, f"foto_{error.motivo}", negocio)
+        raise Denegado(400, f"foto_{error.motivo}", negocio) from error
     if seq != 1:
         raise Denegado(400, "foto_no_inicial", negocio)
 

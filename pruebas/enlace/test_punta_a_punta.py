@@ -112,10 +112,10 @@ def cobrar_a_la_vez(red, nombres):
 
 def test_tres_computadoras_con_central_de_verdad(red):
     central = red.central
-    for nombre, codigo in zip("abc", central.codigos):
+    for nombre in "abc":
         red.computadora(nombre)
     a, b, c = red.equipos["a"], red.equipos["b"], red.equipos["c"]
-    for nombre, codigo in zip("abc", central.codigos):
+    for nombre, codigo in zip("abc", central.codigos, strict=True):
         assert red.equipos[nombre]("activar", codigo=codigo) == "activada", nombre
 
     assert "sin enlace" in central.peek_enlace()
