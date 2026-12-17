@@ -1,5 +1,6 @@
 """Una computadora del negocio en su propio proceso. Lee órdenes JSON por stdin, responde por stdout."""
 import dataclasses
+import hashlib
 import json
 import os
 import sys
@@ -54,6 +55,7 @@ def _con_central_real():
     from django.conf import settings
     from licencias import cliente
 
+    settings.CLAVE_SECRETOS = hashlib.sha256(b"clave-de-secretos" + SEMILLA).digest()
     settings.CENTRAL_URL = f"https://{CENTRAL_REAL}"
     settings.FABRICA = {"licencias": [os.environ["LLAVE_PUBLICA"]]}
     cliente._direccion = lambda ruta: f"http://{CENTRAL_REAL}{ruta}"

@@ -115,7 +115,7 @@ def test_tres_computadoras_con_central_de_verdad(red):
     for nombre in "abc":
         red.computadora(nombre)
     a, b, c = red.equipos["a"], red.equipos["b"], red.equipos["c"]
-    for nombre, codigo in zip("abc", central.codigos, strict=True):
+    for nombre, codigo in zip("abc", central.codigos[:COMPUTADORAS], strict=True):
         assert red.equipos[nombre]("activar", codigo=codigo) == "activada", nombre
 
     assert "sin enlace" in central.peek_enlace()
