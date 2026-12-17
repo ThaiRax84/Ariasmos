@@ -85,7 +85,7 @@ probar_lanzador() {
   esperar_igual "Sin cookie" "$(codigo_http "$base")" 403
   esperar_igual "Cookie errónea" "$(codigo_http --cookie 'aries_arranque=0000' "$base")" 403
   esperar_igual "Otro Host" "$(codigo_http --cookie "aries_arranque=$SECRETO" --header "Host: otro:$PUERTO" "$base")" 403
-  codigo="$(codigo_http --cookie "aries_arranque=$SECRETO" --header 'X-Forwarded-For: 203.0.113.9' "$base")"
+  codigo="$(codigo_http --cookie "aries_arranque=$SECRETO" --header 'X-Forwarded-For: 203.0.113.9' "${base}asistente/")"
   [ "$codigo" != 403 ] || fallar "La cookie correcta recibió 403."
 
   paso "Lanzador: X-Forwarded-For no llega a Django"
