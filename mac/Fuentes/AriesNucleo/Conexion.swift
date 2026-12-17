@@ -74,7 +74,7 @@ public struct Conexion {
             throw ErrorFormato("Falta el campo \(campo).")
         }
         if try cadena(objeto, "producto") != producto {
-            throw ErrorFormato("El archivo no es de Ariasmos.")
+            throw ErrorFormato("El archivo no es un archivo de conexión.")
         }
         if try entero(objeto, "formato") != formato {
             throw ErrorFormato("Formato de archivo de conexión no soportado.")
