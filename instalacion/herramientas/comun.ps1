@@ -218,7 +218,7 @@ function Instalar-Firewall {
     param([Parameter(Mandatory = $true)][int]$Puerto)
     Quitar-Firewall
     Escribir-Registro "Regla de firewall: HTTPS $Puerto solo desde la red local"
-    New-NetFirewallRule -Name $script:ReglaFirewall -DisplayName 'Ariasmos (HTTPS en la red local)' -Direction Inbound -Protocol TCP -LocalPort $Puerto -RemoteAddress LocalSubnet -Action Allow -Profile Any | Out-Null
+    New-NetFirewallRule -Name $script:ReglaFirewall -DisplayName 'Aries (HTTPS en la red local)' -Direction Inbound -Protocol TCP -LocalPort $Puerto -RemoteAddress LocalSubnet -Action Allow -Profile Any | Out-Null
 }
 
 function Quitar-Firewall {

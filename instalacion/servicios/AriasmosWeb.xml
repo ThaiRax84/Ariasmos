@@ -1,7 +1,7 @@
 <service>
   <id>AriasmosWeb</id>
-  <name>Ariasmos Web</name>
-  <description>Aplicación web de Ariasmos. Escucha solo en 127.0.0.1:8000; la red la atiende AriasmosTLS.</description>
+  <name>Aries Web</name>
+  <description>Aplicación web de Aries. Escucha solo en 127.0.0.1:8000; la red la atiende AriasmosTLS.</description>
   <executable>%BASE%\..\python\python.exe</executable>
   <arguments>-X utf8 -B "%BASE%\..\app\sistema\manage.py" servir --host 127.0.0.1 --puerto 8000</arguments>
   <workingdirectory>%BASE%\..\app\sistema</workingdirectory>

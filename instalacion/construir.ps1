@@ -135,7 +135,7 @@ try {
     $exe = Join-Path $escritorio 'Ariasmos.exe'
     if (-not (Test-Path -LiteralPath $exe)) { throw "Falta ${exe}: compila escritorio/Ariasmos antes de construir el paquete." }
     $info = (Get-Item -LiteralPath $exe).VersionInfo
-    if ($info.ProductName -ne 'Ariasmos' -or -not "$($info.ProductVersion)".StartsWith($version)) { throw "Ariasmos.exe no es Ariasmos $version ($($info.ProductName) $($info.ProductVersion))." }
+    if ($info.ProductName -ne 'Aries' -or -not "$($info.ProductVersion)".StartsWith($version)) { throw "Ariasmos.exe no es Aries $version ($($info.ProductName) $($info.ProductVersion))." }
     foreach ($necesario in @('Ariasmos.Nucleo.dll', 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll')) {
         if (-not (Test-Path -LiteralPath (Join-Path $escritorio $necesario))) { throw "Falta $necesario junto a Ariasmos.exe." }
     }
@@ -202,7 +202,7 @@ try {
     Ejecutar -Archivo $pythonEmbebido -Argumentos @('-c', $importaciones) | Out-Null
     $manage = Join-Path $app 'sistema\manage.py'
     $mostrada = Ejecutar -Archivo $pythonEmbebido -Argumentos @('-X', 'utf8', $manage, 'version')
-    if (($mostrada -join '').Trim() -ne "Ariasmos $version") { throw "manage.py version mostró '$($mostrada -join ' ')' y se esperaba 'Ariasmos $version'." }
+    if (($mostrada -join '').Trim() -ne "Aries $version") { throw "manage.py version mostró '$($mostrada -join ' ')' y se esperaba 'Aries $version'." }
     $instanciaPrueba = Join-Path $Salida 'instancia-de-prueba'
     if (Test-Path -LiteralPath $instanciaPrueba) { Remove-Item -LiteralPath $instanciaPrueba -Recurse -Force }
     $env:COBRO_INSTANCIA = $instanciaPrueba

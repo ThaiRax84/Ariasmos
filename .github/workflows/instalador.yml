@@ -100,7 +100,7 @@ jobs:
           $version = (Get-Content -LiteralPath VERSION -Raw).Trim()
           $info = (Get-Item -LiteralPath build/escritorio/Ariasmos.exe).VersionInfo
           Write-Host "Ariasmos.exe: $($info.ProductName) $($info.ProductVersion) $($info.FileVersion)"
-          if ($info.ProductName -ne 'Ariasmos') { throw "El nombre del producto de Ariasmos.exe es '$($info.ProductName)'" }
+          if ($info.ProductName -ne 'Aries') { throw "El nombre del producto de Ariasmos.exe es '$($info.ProductName)'" }
           if (-not $info.ProductVersion.StartsWith($version)) { throw "La versión de Ariasmos.exe ($($info.ProductVersion)) no es $version" }
           Get-ChildItem -LiteralPath build/escritorio -Recurse -File | ForEach-Object { Write-Host "  $($_.FullName.Substring((Resolve-Path build/escritorio).Path.Length)) $($_.Length)" }
       - uses: actions/upload-artifact@v4
