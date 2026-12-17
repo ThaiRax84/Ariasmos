@@ -10,7 +10,7 @@ REPO = os.environ.get("ARIES_REPO", os.path.abspath(os.path.join(AQUI, "..", "..
 
 class ErrorNodo(Exception):
     def __init__(self, respuesta):
-        super().__init__(respuesta.get("error"), respuesta.get("mensaje"))
+        super().__init__(respuesta.get("error"), respuesta.get("mensaje"), respuesta.get("traza"))
         self.respuesta = respuesta
         self.tipo = respuesta.get("error")
 

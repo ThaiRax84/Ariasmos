@@ -64,7 +64,7 @@ def preparar():
     os.makedirs(CARPETA, exist_ok=True)
     if not os.path.exists(os.path.join(CARPETA, "configuracion.json")):
         with open(os.path.join(CARPETA, "configuracion.json"), "w", encoding="utf-8") as archivo:
-            json.dump({"semilla_enlace": SEMILLA.hex()}, archivo)
+            json.dump({"semilla_enlace": SEMILLA.hex(), "token_asistente_hash": django.conf.settings.TOKEN_ASISTENTE_HASH}, archivo)
     servicios._aprobar_este_navegador = lambda request: None
     central = _con_central_real() if CENTRAL_REAL else _con_dobles()
     anexar = central.anexar
@@ -154,6 +154,129 @@ def recuperar(negocio, llave):
     return {"seq": seq, "entradas_aplicadas": len(datos)}
 
 
+CLIENTES = {}
+ORIGINALES = {}
+
+
+def _cliente_web(nombre):
+    from django.test import Client
+
+    from pruebas.conftest import cliente
+
+    if nombre not in CLIENTES:
+        if nombre == "nuevo":
+            CLIENTES[nombre] = Client(raise_request_exception=False)
+        else:
+            from cuentas.models import Rol, Usuario
+
+            usuario = Usuario.objects.filter(usuario=nombre).first() or _crear_usuario(nombre, Rol.objects.get(nombre=ROLES_WEB[nombre]))
+            CLIENTES[nombre] = motor.tarea(cliente, usuario)
+            CLIENTES[nombre].raise_request_exception = False
+    return CLIENTES[nombre]
+
+
+ROLES_WEB = {"direccion": "Dirección", "operacion": "Operación"}
+
+
+def _crear_usuario(nombre, rol):
+    from pruebas.conftest import nuevo_usuario
+
+    return escribiendo(lambda: nuevo_usuario(nombre, rol))
+
+
+def web(orden):
+    from django.urls import reverse
+
+    c = _cliente_web(orden.get("cliente", "operacion"))
+    url = reverse(orden["ruta"], args=orden.get("args", ()))
+    respuesta = getattr(c, orden.get("metodo", "get"))(url, orden.get("datos"))
+    return {"estado": respuesta.status_code, "url": getattr(respuesta, "url", ""), "cuerpo": respuesta.content.decode(errors="replace"), "cache": respuesta.headers.get("Cache-Control", "")}
+
+
+def post_cobro(orden):
+    import re
+
+    from django.urls import reverse
+    from titulares.models import Titular
+
+    from pruebas.libro_ayudas import campos_piezas
+
+    c = _cliente_web("operacion")
+    url = reverse("cobros:cobrar", args=[Titular.objects.get(nombre=orden["nombre"]).pk])
+    previa = c.post(url, {"importe": str(orden["importe"])}).content.decode()
+    ficha, centavos = (re.search(rf'name="{campo}" value="([^"]+)"', previa).group(1) for campo in ("ficha", "importe"))
+    respuesta = c.post(url, {"paso": "confirmar", "ficha": ficha, "importe": centavos, **campos_piezas(int(centavos), "r_")})
+    return {"estado": respuesta.status_code, "url": getattr(respuesta, "url", "")}
+
+
+def recibo_pdf(_):
+    from cobros.models import Recibo
+    from django.urls import reverse
+
+    respuesta = _cliente_web("operacion").get(reverse("cobros:recibo_pdf", args=[Recibo.objects.order_by("-pk").first().pk]))
+    return {"estado": respuesta.status_code, "cuerpo": respuesta.content.decode(errors="replace")}
+
+
+def cortar_siempre(orden):
+    from enlace.central import SinRespuesta
+
+    def sin_red(*_, **__):
+        raise SinRespuesta("Sin red.")
+
+    for metodo in ("anexar", "entradas"):
+        ORIGINALES.setdefault(metodo, getattr(motor.central, metodo))
+        setattr(motor.central, metodo, sin_red if orden["cortar"] else ORIGINALES[metodo])
+    return True
+
+
+def marcar_conectado(_):
+    from enlace.models import Estado
+
+    Estado.objects.filter(pk=1).update(conectado=True)
+    return True
+
+
+def ciclo(_):
+    from configuracion import trabajador
+
+    return [[nombre, exito, texto] for nombre, exito, texto in trabajador.ejecutar_ciclo()]
+
+
+def crear_parametro(orden):
+    from configuracion.models import Parametro
+
+    return Parametro.objects.create(clave=orden["clave"], valor="1").pk
+
+
+def ancla(_):
+    from auditoria import ancla as ancla_auditoria
+    from auditoria.models import Evento
+
+    ultimo = Evento.objects.order_by("-numero").first()
+    guardada = ancla_auditoria.leer() or {}
+    return {"ancla": guardada.get("numero"), "autentica": ancla_auditoria.es_autentica(guardada), "ultimo": ultimo.numero}
+
+
+def anuncio(orden):
+    def publicar():
+        est = motor.estado()
+        claro = json.dumps({"version": orden["version"], "esquema": "ab" * 8}).encode()
+        motor.publicar_entrada(est, cifrado.CONTROL, est.epoca, claro)
+
+    return escribiendo(publicar)
+
+
+def sembrar_solo(_):
+    sembrar()
+    return True
+
+
+def identidad(_):
+    from django.conf import settings
+
+    return {"huella": servicios.licencias.identidad()[0], "clave": bytes(settings.CLAVE_SECRETOS).hex()}
+
+
 def esperar_seq(orden):
     limite = time.monotonic() + orden["segundos"]
     while time.monotonic() < limite:
@@ -195,7 +318,7 @@ def iniciar_avisos(_):
     return avisos.iniciar()
 
 
-ORDENES_REALES = {
+ORDENES_EXTRA = {
     "activar": lambda orden: servicios.licencias.activar(orden["codigo"]),
     "renovar": lambda _: servicios.licencias.renovar(),
     "avisos": iniciar_avisos,
@@ -204,6 +327,18 @@ ORDENES_REALES = {
     "archivo_leer": leer_archivo,
     "central": pedir_a_central,
     "resumen": resumen,
+    "web": web,
+    "post_cobro": post_cobro,
+    "recibo_pdf": recibo_pdf,
+    "cortar_siempre": cortar_siempre,
+    "marcar_conectado": marcar_conectado,
+    "ciclo": ciclo,
+    "parametro": crear_parametro,
+    "ancla": ancla,
+    "anuncio": anuncio,
+    "sembrar": sembrar_solo,
+    "identidad": identidad,
+    "token": lambda _: __import__("django.conf", fromlist=["settings"]).settings.TOKEN_ASISTENTE,
 }
 
 
@@ -245,8 +380,8 @@ def ejecutar(orden):
         return subir_foto()
     if tipo == "recuperar":
         return recuperar(bytes.fromhex(orden["negocio"]), bytes.fromhex(orden["recuperacion"]))
-    if tipo in ORDENES_REALES:
-        return ORDENES_REALES[tipo](orden)
+    if tipo in ORDENES_EXTRA:
+        return ORDENES_EXTRA[tipo](orden)
     if tipo == "esperar":
         time.sleep(orden["segundos"])
         return True

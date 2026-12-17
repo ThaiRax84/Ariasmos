@@ -125,8 +125,12 @@ def test_tres_computadoras_con_central_de_verdad(red):
     assert "cabeza 2 " in central.peek_enlace() and "computadoras admitidas 1 de 3" in central.peek_enlace()
     assert a("avisos") is True
 
-    # 2. Unir B con el código tecleado en minúsculas y con guiones
+    # 2. Unir B con el código tecleado en minúsculas y con guiones; conserva su licencia y la vuelve a cifrar con la clave del negocio
+    propia = b("identidad")
     enlazar(red, "a", "b")
+    unida = b("identidad")
+    assert unida["huella"] == propia["huella"] and unida["clave"] == a("identidad")["clave"] != propia["clave"]
+    assert b("renovar") == "renovada"
     assert "computadoras admitidas 2 de 3" in central.peek_enlace()
     estados = red.alcanzados("a", "b")
     assert estados[0]["corta"] == estados[1]["corta"] and estados[0]["seq"] == estados[1]["seq"]
