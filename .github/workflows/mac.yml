@@ -1,0 +1,53 @@
+name: Aries para Mac
+
+on:
+  pull_request:
+    paths:
+      - "mac/**"
+      - "sistema/**"
+      - "nucleo/**"
+      - "datos/**"
+      - "plantillas/**"
+      - "requirements*.txt"
+      - "VERSION"
+      - "escritorio/Ariasmos/Recursos/**"
+      - "instalacion/ariasmos.ico"
+      - ".github/workflows/mac.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nucleo-mac:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pruebas del núcleo
+        run: swift test --package-path mac
+
+  app-mac:
+    needs: nucleo-mac
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Construir
+        run: bash mac/construir.sh
+      - name: Prueba de humo
+        run: bash mac/prueba-humo-mac.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aries-mac
+          if-no-files-found: error
+          retention-days: 7
+          path: build/mac/Aries-*-mac.dmg*

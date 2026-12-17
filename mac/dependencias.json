@@ -1,9 +1,9 @@
 {
   "python": {
-    "version": "",
-    "publicacion": "",
-    "url": "",
-    "sha256": "",
-    "nota": ""
+    "version": "3.12.16",
+    "publicacion": "20261215",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16+20261215-aarch64-apple-darwin-install_only.tar.gz",
+    "sha256": "8f49cf65aeaf5f9e412ba809c8fd298bdd062e51995dcbe68fc566d70495ead4",
+    "nota": "Publicación 20261215, la más reciente con Python 3.12 al fijarla. El SHA-256 se leyó del archivo SHA256SUMS de esa misma publicación y coincide con el calculado sobre el archivo descargado."
   }
 }
