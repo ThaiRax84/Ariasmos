@@ -187,6 +187,11 @@ def activo():
     return connection.enlace_esta_activo()
 
 
+def exigir_apagado():
+    if activo():
+        raise ErrorEnlace(textos.BLOQUEADO)
+
+
 def refrescar(conexion=connection):
     conexion.enlace_activo = None
 
@@ -333,6 +338,13 @@ def publicar_entrada(est, tipo, epoca, claro, envolturas=None, llave=None):
     _avanzar(est.seq + 1, entrada)
     _hilo.cuenta = publicaciones() + 1
     return entrada
+
+
+def publicar_cambio(est, tipo, epoca, claro, envolturas=None, llave=None):
+    from . import llaves
+
+    entrada = publicar_entrada(est, tipo, epoca, claro, envolturas, llave)
+    _aplicar_por_tipo(cifrado.leer_encabezado(entrada), claro, llaves.equipo())
 
 
 def publicar(captura):
@@ -514,13 +526,13 @@ def _aplicar_datos(enc, claro):
         reproducir(cursor, paquete)
     tablas = {coincidencia.group(1) for sentencia in paquete["s"] if (coincidencia := TABLA.match(sentencia[0]))}
     if "auditoria_evento" in tablas:
-        transaction.on_commit(_anclar_ultimo_evento, robust=True)
+        transaction.on_commit(anclar_ultimo_evento, robust=True)
     if tablas & TABLAS_DE_ARCHIVOS:
         transaction.on_commit(_traer_archivos, robust=True)
     return True
 
 
-def _anclar_ultimo_evento():
+def anclar_ultimo_evento():
     from auditoria import ancla
     from auditoria.models import Evento
 
@@ -586,7 +598,8 @@ def anunciar_version():
 
     def publicar_anuncio():
         claro = json.dumps({"version": version.actual(), "esquema": esquema_local().hex()}).encode()
-        publicar_entrada(estado(), cifrado.CONTROL, estado().epoca, claro)
+        est = estado()
+        publicar_entrada(est, cifrado.CONTROL, est.epoca, claro)
         _modelos().Estado.objects.filter(pk=1).update(version_red=version.actual(), esquema_red=esquema_local())
 
     escribir(publicar_anuncio)

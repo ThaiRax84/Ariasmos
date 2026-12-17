@@ -32,3 +32,6 @@ BLOQUEADO = "Con los datos compartidos entre computadoras esto no se hace desde 
 OMITIDA_SIN_CENTRAL = "omitida: sin conexión con Central"
 OMITIDA_DETENIDA = "omitida: esta computadora dejó de compartir datos"
 OMITIDA_CARPETA = "omitida: la carpeta vigilada no se usa con datos compartidos en esta versión"
+SIN_COMPARTIR = "Esta computadora no comparte datos con otras."
+SIN_CONEXION = "No hay conexión con Central. Intenta de nuevo en un momento."
+CODIGO_USADO = "Ese código ya lo está usando otra computadora. Genera uno nuevo."
