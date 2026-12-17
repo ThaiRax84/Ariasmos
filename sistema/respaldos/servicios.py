@@ -21,6 +21,7 @@ from django.utils import timezone
 from auditoria import ancla
 from auditoria.servicios import registrar
 from configuracion.models import Negocio, hoy_negocio, parametro
+from enlace import motor
 from nucleo import cadena, sobre
 from proyecto import instancia
 
@@ -93,6 +94,7 @@ def clave_respaldo():
 
 
 def nueva_clave_respaldo(usuario=None, request=None):
+    motor.exigir_apagado()
     clave = sobre.nueva_clave()
     ruta = getattr(settings, "RUTA_INSTANCIA", "")
     if ruta and (Path(ruta) / instancia.ARCHIVO).exists():

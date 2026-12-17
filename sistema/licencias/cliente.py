@@ -34,20 +34,23 @@ def _direccion(ruta):
     return base.rstrip("/") + ruta
 
 
-def _pedir(peticion, tiempo):
-    abridor = urllib.request.build_opener(
+def _abridor():
+    return urllib.request.build_opener(
         urllib.request.HTTPSHandler(context=ssl.create_default_context()),
         _SinRedireccion,
     )
+
+
+def _pedir(peticion, tiempo, limite=LIMITE_RESPUESTA):
     try:
-        with abridor.open(peticion, timeout=tiempo) as respuesta:
-            estado, crudos = respuesta.status, respuesta.read(LIMITE_RESPUESTA + 1)
+        with _abridor().open(peticion, timeout=tiempo) as respuesta:
+            estado, crudos = respuesta.status, respuesta.read(limite + 1)
     except urllib.error.HTTPError as error:
         error.close()
         return error.code, {}
     except (OSError, ValueError, http.client.HTTPException) as error:
         raise SinConexion(str(error))
-    if len(crudos) > LIMITE_RESPUESTA:
+    if len(crudos) > limite:
         raise SinConexion("La respuesta de Central es demasiado grande.")
     try:
         datos = json.loads(crudos.decode("utf-8"))
@@ -58,14 +61,24 @@ def _pedir(peticion, tiempo):
     return estado, datos
 
 
-def enviar(ruta, cuerpo):
-    peticion = urllib.request.Request(
+def _peticion(ruta, cuerpo, aceptar):
+    return urllib.request.Request(
         _direccion(ruta),
         data=json.dumps(cuerpo).encode("utf-8"),
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers={"Content-Type": "application/json", "Accept": aceptar},
         method="POST",
     )
-    return _pedir(peticion, TIEMPO_LIMITE)
+
+
+def enviar(ruta, cuerpo, limite=LIMITE_RESPUESTA):
+    return _pedir(_peticion(ruta, cuerpo, "application/json"), TIEMPO_LIMITE, limite)
+
+
+def abrir_flujo(ruta, cuerpo, tiempo):
+    try:
+        return _abridor().open(_peticion(ruta, cuerpo, "text/event-stream"), timeout=tiempo)
+    except (OSError, ValueError, http.client.HTTPException) as error:
+        raise SinConexion(str(error))
 
 
 def hora_central():

@@ -313,8 +313,16 @@ def normalizar_activacion(texto):
     return "".join(c for c in str(texto or "").upper() if c.isascii() and c.isalnum())
 
 
+def _hash_con(llave, codigo):
+    return hmac.new(llave, ("activacion|" + normalizar_activacion(codigo)).encode("utf-8"), hashlib.sha256).hexdigest()
+
+
 def hash_activacion(codigo):
-    return hmac.new(settings.SECRET_KEY.encode("utf-8"), ("activacion|" + normalizar_activacion(codigo)).encode("utf-8"), hashlib.sha256).hexdigest()
+    return _hash_con(bytes(settings.CLAVE_SECRETOS), codigo)
+
+
+def hash_activacion_anterior(codigo):
+    return _hash_con(settings.SECRET_KEY.encode("utf-8"), codigo)
 
 
 def invalidar_activaciones(usuario):
@@ -350,4 +358,5 @@ def restablecer_acceso(usuario, actor, request=None):
 
 
 def buscar_activacion(usuario, codigo):
-    return CodigoActivacion.objects.filter(usuario=usuario, hash_codigo=hash_activacion(codigo)).first()
+    hashes = [hash_activacion(codigo), hash_activacion_anterior(codigo)]
+    return CodigoActivacion.objects.filter(usuario=usuario, hash_codigo__in=hashes).first()

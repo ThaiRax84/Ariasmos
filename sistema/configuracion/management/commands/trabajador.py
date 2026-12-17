@@ -5,6 +5,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections, connection
 
 from configuracion.models import Negocio, parametro
+from enlace import avisos, motor
 from configuracion.trabajador import ejecutar_ciclo
 
 
@@ -29,6 +30,9 @@ class Command(BaseCommand):
                 fecha = date.fromisoformat(opciones["fecha"])
             except ValueError:
                 raise CommandError("Fecha no válida; usa AAAA-MM-DD.")
+        avisos.reclamar()
+        if motor.activo():
+            avisos.iniciar()
         while True:
             self._renovar_conexion()
             for nombre, exito, texto in ejecutar_ciclo(fecha):

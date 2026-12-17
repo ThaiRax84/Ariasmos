@@ -19,6 +19,7 @@ from caja.servicios import recibe_movimientos, turno_abierto
 from cobros import libro
 from cobros.formularios import FormularioVerificarRecibo
 from cobros.models import Recibo
+from enlace import textos
 from cobros.vistas_cobro import _verificaciones_bloqueadas, proponer_cambio
 from configuracion.models import parametro, vocabulario
 from configuracion.moneda import formatear
@@ -414,6 +415,9 @@ def registro_descargar(request, pk):
         return redirect("inventario:registro", pk=pk)
     try:
         contenido = comprobantes.leer(archivo)
+    except comprobantes.ArchivoEnOtraComputadora:
+        messages.error(request, textos.ARCHIVO_AJENO)
+        return redirect("inventario:registro", pk=pk)
     except (OSError, comprobantes.ComprobanteInvalido):
         registrar("comprobante_alterado", request=request, objeto=objeto, datos={"archivo": archivo.archivo})
         messages.error(request, "El archivo del comprobante no está o fue alterado; quedó registrado en la bitácora.")
