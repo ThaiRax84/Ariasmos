@@ -2,7 +2,7 @@ import re
 
 from django import forms
 
-from nucleo.dinero import ErrorImporte, a_centavos, a_texto
+from nucleo.dinero import ErrorComaImporte, ErrorImporte, a_centavos, a_texto
 from proyecto.captura import CampoGuiadoTexto, EntradaDinero, EntradaPorcentaje
 from proyecto.dependencias import ConDependencias, depende
 from proyecto.plegables import ConPlegables, plegar
@@ -34,6 +34,8 @@ class CampoImporte(forms.CharField):
             return None
         try:
             centavos = a_centavos(valor)
+        except ErrorComaImporte as error:
+            raise forms.ValidationError(str(error))
         except ErrorImporte:
             raise forms.ValidationError("Escribe una cantidad válida, por ejemplo 1250.50")
         if centavos < 0:

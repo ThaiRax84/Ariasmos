@@ -7,7 +7,7 @@
   <div class="encabezado-texto">
     <span class="antetitulo">Cobrar en efectivo</span>
     <h1>{{ titular.nombre_completo }}</h1>
-    <p class="subtitulo">{{ voc.matricula }} <strong>{{ titular.matricula_formateada }}</strong>{% if titular.agrupacion %} · {{ titular.agrupacion }}{% endif %}{% if titular.familia %} · {{ voc.familia }} <a href="{% url 'titulares:familia' titular.familia.pk %}">{{ titular.familia }}</a>{% endif %}</p>
+    <p class="subtitulo">{{ voc.matricula }} <strong>{{ titular.matricula_formateada }}</strong>{% if titular.agrupacion %} · {{ titular.agrupacion }}{% endif %}{% if titular.familia %} · <a href="{% url 'titulares:familia' titular.familia.pk %}">{{ titular.familia|con_etiqueta:voc.familia }}</a>{% endif %}</p>
   </div>
   <div class="encabezado-lado">
     <div class="recuadro-cifra"><span class="etiqueta">Adeudo{% if titular.familia %} de la {{ voc.familia_min }}{% endif %}</span><span class="valor grande cifra-importe" aria-label="{{ estado.adeudo|dinero }}">{{ estado.adeudo|cifra }}</span></div>

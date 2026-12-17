@@ -17,4 +17,10 @@ AVISOS = {
     "llaves": "El archivo con las llaves de la licencia está dañado, así que no se puede activar. Pide ayuda a quien te dio el programa.",
     "apagada": "Este programa no usa licencia, así que no hay nada que activar.",
 }
+RENOVACION = {
+    "renovada": "Tu licencia está al día.",
+    "sin_conexion": "No se pudo conectar. Revisa tu Internet e inténtalo otra vez.",
+    "apagada": "Primero activa tu licencia con tu código.",
+}
+RENOVACION_FALLIDA = "Tu licencia no se pudo actualizar. Comunícate con quien te dio el programa."
 FRENO = "Demasiados intentos desde este equipo. Espera unos minutos."

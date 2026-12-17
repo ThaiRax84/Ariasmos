@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% load formato %}
 {% block contenido %}
 <div class="encabezado">
   <div class="encabezado-texto">
     <span class="antetitulo">{{ voc.familias }}</span>
-    <h1>{{ voc.familia }} {{ familia }}</h1>
+    <h1>{{ familia|con_etiqueta:voc.familia }}</h1>
   </div>
   <div class="encabezado-lado"><a class="boton secundario" href="{% url 'titulares:familia_estado_pdf' familia.pk %}">Estado de cuenta (PDF)</a></div>
 </div>

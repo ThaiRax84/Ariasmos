@@ -500,8 +500,8 @@ def avance_periodo(ahora=None):
 
 def saludo(ahora=None):
     hora = local(ahora or timezone.now()).hour
-    if hora < 12:
+    if 5 <= hora < 12:
         return "Buenos días"
-    if hora < 19:
+    if 12 <= hora < 19:
         return "Buenas tardes"
     return "Buenas noches"

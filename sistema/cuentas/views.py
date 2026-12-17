@@ -18,7 +18,7 @@ from nucleo import totp
 
 from . import conectar as conectar_mod
 from . import qr, recordados, secretos, servicios
-from .decoradores import requiere_permiso, requiere_sesion
+from .decoradores import REGRESO_ENVIO, requiere_permiso, requiere_sesion
 from .formularios import (
     FormularioActivacion,
     FormularioAprobarDispositivo,
@@ -247,6 +247,10 @@ def confirmar(request):
             servicios.reiniciar_intentos(usuario)
             servicios.marcar_reingreso(request)
             registrar("reingreso_confirmado", usuario=usuario, request=request)
+            regreso = None if siguiente else request.session.pop(REGRESO_ENVIO, None)
+            if regreso:
+                messages.success(request, "Contraseña confirmada. Vuelve a presionar el botón.")
+                return redirect(_destino_seguro(request, regreso))
             return redirect(_destino_seguro(request, siguiente))
         servicios.registrar_fallo(usuario, request, motivo="reingreso")
         messages.error(request, "La contraseña no es correcta.")

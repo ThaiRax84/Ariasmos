@@ -610,10 +610,12 @@ begin
     Exit;
   end;
   Accion := 'conservar';
-  if SuppressibleMsgBox('¿Borrar también los datos?' + #13#10#13#10 +
-    'Si eliges Sí se borran la base de datos, las claves y los registros de ' + CarpetaDatos() + '. No se puede deshacer y sin un respaldo la información se pierde.' + #13#10#13#10 +
-    'Elige No para conservarlos (recomendado).', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
-    Accion := 'borrar';
+  if SuppressibleMsgBox('¿Conservar tus datos?' + #13#10#13#10 +
+    'Los datos son la base de datos, las claves y los registros de ' + CarpetaDatos() + '.' + #13#10#13#10 +
+    'Elige Sí para conservarlos (recomendado).', mbConfirmation, MB_YESNO, IDYES) = IDNO then
+    if SuppressibleMsgBox('Se van a borrar la base de datos, las claves y los registros de ' + CarpetaDatos() + '. No se puede deshacer y sin un respaldo la información se pierde.' + #13#10#13#10 +
+      '¿Borrar todo?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
+      Accion := 'borrar';
   if not ExecAndCaptureOutput(PowerShell(), ParametrosScript('desinstalar.ps1', ' -DatosAccion ' + Accion), ExpandConstant('{app}\herramientas'), SW_HIDE, ewWaitUntilTerminated, Codigo, Resultado) then
     SuppressibleMsgBox('No se pudo ejecutar el desinstalador de los servicios.', mbError, MB_OK, IDOK)
   else if Codigo <> 0 then

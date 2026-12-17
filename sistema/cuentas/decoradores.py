@@ -1,9 +1,10 @@
 from functools import wraps
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.urls import reverse
 
 from auditoria.servicios import registrar
@@ -27,6 +28,25 @@ def _pide_reingreso(reingreso, request):
     return reingreso is True or (reingreso == "escritura" and request.method not in ("GET", "HEAD", "OPTIONS"))
 
 
+REGRESO_ENVIO = "regreso_tras_confirmar"
+
+
+def _pagina_de_origen(request):
+    origen = request.META.get("HTTP_REFERER", "")
+    if origen and url_has_allowed_host_and_scheme(origen, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        partes = urlsplit(origen)
+        return partes.path + ("?" + partes.query if partes.query else "")
+    return reverse("inicio")
+
+
+def _pedir_confirmacion(request):
+    if request.method == "GET":
+        request.session.pop(REGRESO_ENVIO, None)
+        return redirect(reverse("confirmar") + "?" + urlencode({"siguiente": request.get_full_path()}))
+    request.session[REGRESO_ENVIO] = _pagina_de_origen(request)
+    return redirect("confirmar")
+
+
 def requiere_permiso(*permisos, reingreso=False):
     def decorador(vista):
         @wraps(vista)
@@ -37,8 +57,7 @@ def requiere_permiso(*permisos, reingreso=False):
                 registrar("acceso_denegado", request=request, datos={"ruta": request.path, "permisos": list(permisos)})
                 raise PermissionDenied
             if _pide_reingreso(reingreso, request) and not reingreso_vigente(request):
-                destino = request.get_full_path() if request.method == "GET" else request.path
-                return redirect(reverse("confirmar") + "?" + urlencode({"siguiente": destino}))
+                return _pedir_confirmacion(request)
             return vista(request, *args, **kwargs)
 
         envoltura.permisos_requeridos = permisos

@@ -25,7 +25,7 @@
     <div class="ventana-texto">
       <div>
         <h2 id="ventana-titulo" data-titulo{% if titulo_copiado %} data-copiado="{{ titulo_copiado }}"{% endif %}>{{ titulo_listo }}</h2>
-        <p class="ayuda" data-linea data-copiado="WhatsApp ya está en el chat de {{ contacto.nombre }}." data-fallo="No se abrió WhatsApp. Inténtalo de nuevo.">Abre WhatsApp en el chat de {{ contacto.nombre }}.</p>
+        <p class="ayuda" data-linea data-copiado="Se abrió WhatsApp para el chat de {{ contacto.nombre }}." data-fallo="No se abrió WhatsApp. Inténtalo de nuevo.">Abre WhatsApp en el chat de {{ contacto.nombre }}.</p>
         {% if sin_enlace %}<p class="ayuda" role="alert">{{ sin_enlace }}</p>{% endif %}
       </div>
       <ul class="pasos-teclas">

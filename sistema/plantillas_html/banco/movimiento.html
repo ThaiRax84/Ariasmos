@@ -46,7 +46,7 @@
   </form>
   {% if q %}
   {% include "comun/_orden_formulario.html" %}
-  <ul class="lista-estado">{% for t in encontrados %}<li><span class="renglon-texto"><span class="renglon-titulo">{{ t.matricula_formateada }} · {{ t.nombre_completo }}</span>{% if t.agrupacion or t.familia %}<span class="renglon-detalle">{% if t.agrupacion %}{{ t.agrupacion }}{% endif %}{% if t.agrupacion and t.familia %} · {% endif %}{% if t.familia %}{{ voc.familia }} {{ t.familia }}{% endif %}</span>{% endif %}</span><a class="boton chico secundario" href="?matricula={{ t.matricula }}">Usar {{ voc.matricula_min }}</a></li>{% empty %}<li>Sin resultados.</li>{% endfor %}</ul>
+  <ul class="lista-estado">{% for t in encontrados %}<li><span class="renglon-texto"><span class="renglon-titulo">{{ t.matricula_formateada }} · {{ t.nombre_completo }}</span>{% if t.agrupacion or t.familia %}<span class="renglon-detalle">{% if t.agrupacion %}{{ t.agrupacion }}{% endif %}{% if t.agrupacion and t.familia %} · {% endif %}{% if t.familia %}{{ t.familia|con_etiqueta:voc.familia }}{% endif %}</span>{% endif %}</span><a class="boton chico secundario" href="?matricula={{ t.matricula }}">Usar {{ voc.matricula_min }}</a></li>{% empty %}<li>Sin resultados.</li>{% endfor %}</ul>
   {% endif %}
 </section>
 <div class="rejilla">

@@ -58,8 +58,8 @@ def test_dinero_y_porcentaje_con_adornos_y_largos(personas):
     html = c.get(reverse("cobros:regla_nueva")).content.decode()
     importe = entrada(html, "valor_importe")
     porcentaje = entrada(html, "valor_porcentaje")
-    assert importe["data-acepta"] == "dinero" and importe["inputmode"] == "decimal" and importe["maxlength"].isdigit()
-    assert porcentaje["data-acepta"] == "porcentaje" and porcentaje["maxlength"] == "6"
+    assert importe["data-acepta"] == "dinero" and importe["inputmode"] == "decimal" and importe["data-maximo"].isdigit() and "maxlength" not in importe
+    assert porcentaje["data-acepta"] == "porcentaje" and porcentaje["data-maximo"] == "6" and "maxlength" not in porcentaje
     assert re.search(r'<span class="adorno"[^>]*>\$</span><input[^>]*name="valor_importe"[^>]*><span class="adorno"[^>]*>MXN</span>', html)
     assert re.search(r'<input[^>]*name="valor_porcentaje"[^>]*><span class="adorno"[^>]*>%</span>', html)
     ana = titular_activo(personas["op"], personas["sup"], "Ana")

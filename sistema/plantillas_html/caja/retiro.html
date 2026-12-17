@@ -16,7 +16,7 @@
     <dt>Motivo</dt><dd>{{ retiro.motivo }}</dd>
     {% if retiro.nota %}<dt>Nota</dt><dd>{{ retiro.nota }}</dd>{% endif %}
     {% if retiro.autorizado_por %}<dt>Autorizó</dt><dd>{{ retiro.autorizado_por }}</dd>{% endif %}
-    {% if piezas %}<dt>Piezas</dt><dd>{% for p in piezas %}{{ p.piezas|stringformat:"d" }} × {{ p.denominacion|dinero }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+    {% if piezas %}<dt>Piezas</dt><dd>{% for p in piezas %}{{ p.piezas|stringformat:"d"|cut:"-" }} × {{ p.denominacion|dinero }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
     <dt>Comprobante</dt><dd>{{ retiro.get_comprobante_display }}{% if archivo %} · <a href="{% url 'caja:retiro_descargar' retiro.pk %}">Descargar</a> · huella {{ archivo.sha256|slice:":16" }}…{% endif %}{% if retiro.motivo_sin_comprobante %} · {{ retiro.motivo_sin_comprobante }}{% endif %}</dd>
     <dt>Revisión</dt><dd>{{ retiro.get_revision_display }}{% if retiro.revisado_por %} por {{ retiro.revisado_por }} el {{ retiro.revisado_en|date:"d/m/Y H:i" }}{% endif %}{% if retiro.nota_revision %} · {{ retiro.nota_revision }}{% endif %}</dd>
     {% if reversion %}<dt>Revertido</dt><dd>{{ reversion.creada|date:"d/m/Y H:i" }} · {{ reversion.motivo }}</dd>{% endif %}

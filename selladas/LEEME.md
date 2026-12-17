@@ -166,3 +166,16 @@ Pruebas de ataque escritas contra la sección 4 del contrato 1.0.1 antes de cons
 
     python -m pytest -q selladas/cupo_equipos -p no:randomly
     python -m pytest -q --ds=proyecto_central.ajustes_pruebas selladas/central -p no:randomly
+## Fase 1.0.2 (correcciones de la primera prueba de usuario)
+
+Pruebas de ataque escritas contra la sección 8 del contrato 1.0.2 antes de construir, en `prueba_de_usuario/` (86 pruebas, ataques 1 a 9; el 10 es correr las selladas anteriores). Ayudas y textos exactos en `prueba_de_usuario/ayudas.py`; reutilizan `pruebas.conftest`, `pruebas.libro_ayudas`, `cupo_equipos`, `licencia_autenticador`, `pulido` y `facturas`.
+
+- A1 y A2: cargo manual y tarifa nueva; las comas de miles válidas y todo lo que va sin coma son controles que ya pasan.
+- A3 y A4: se recorren Equipos → Aprobar → «Confirma tu contraseña»; la «página desde la que se envió» llega en el Referer del navegador (el producto puede llevarla además en un campo oculto o la sesión). Externas por Referer, por campo oculto alterado y por `siguiente` (control).
+- A5: la carpeta de la instancia es temporal (`COBRO_INSTANCIA`), el archivo lo crea `inicializar` y el token se cambia con `inicializar --nuevo-token` (lo que corre `token-nuevo.ps1`), sin recargar ajustes.
+- A6: cobro de $350 con $500 y cambio rechazado (falta, sobra, otras piezas), en página completa y en panel.
+- A7: `licencias.servicios.renovar` se sustituye por un doble; sin activar se espera «Primero activa…» aunque Central contestara un rechazo.
+- A8: lectura de `CurUninstallStepChanged` en `instalacion/ariasmos.iss`.
+- A9: factura de inscripción en efectivo, familia «Familia …» en Cobrar y saludo por hora (zona del negocio America/Tijuana).
+
+    python -m pytest -q selladas/prueba_de_usuario -p no:randomly

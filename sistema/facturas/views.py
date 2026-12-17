@@ -126,7 +126,7 @@ def _pantalla_del_recibo(request, recibo, formulario=None, folio=None):
         "formulario": formulario,
         "folio": folio or formularios.FormularioFolio(),
         "colegiaturas": colegiaturas,
-        "efectivo": colegiaturas and recibo.pago.medio == Pago.EFECTIVO,
+        "efectivo": colegiaturas and recibo.pago.medio == Pago.EFECTIVO and perfiles.es_de_colegiatura(recibo),
         "filas": filas,
         "todo": presentacion.todo_en_lineas(filas),
         "todo_sin_escolar": presentacion.todo_en_lineas([fila for fila in filas if not fila.escolar]),
