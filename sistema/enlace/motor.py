@@ -12,16 +12,16 @@ import zlib
 
 from django.db import DatabaseError, connection, connections, transaction
 from django.db.models import Q
+from proyecto import version
 
 from nucleo import cifrado_enlace as cifrado
-from proyecto import version
 
 from . import textos
 from .central import Central, SinRespuesta
 
 logger = logging.getLogger(__name__)
 
-TABLA = re.compile(r'\s*(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+"?(\w+)"?', re.I)
+TABLA = re.compile(r'\s*(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+"?(\w+)"?', re.IGNORECASE)
 LOCALES = frozenset({
     "django_session",
     "cuentas_dispositivo",
@@ -388,6 +388,8 @@ def cerrar_unidad():
 
 
 def escribir(funcion, al_reintentar=None):
+    if not activo():
+        return funcion()
     if connection.in_atomic_block:
         raise RuntimeError("escribir() debe ser la transacción más externa.")
     _preparar_escritura()

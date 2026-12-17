@@ -2,17 +2,17 @@ import json
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import datetime
 
+from auditoria.servicios import registrar
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
-
-from auditoria.servicios import registrar
 from licencias import servicios as licencias
+from proyecto import version
+
 from nucleo import cifrado_enlace as cifrado
 from nucleo import sobre
-from proyecto import version
 
 from . import foto, llaves, motor, textos
 from .central import RechazoCentral, SinRespuesta
@@ -55,7 +55,7 @@ class Hoja:
     clave_texto: str
     negocio: str
     huella_corta: str
-    fecha: date
+    fecha: datetime
 
 
 @dataclass(frozen=True)
@@ -142,7 +142,7 @@ def resumen():
 
 
 def encender(nombre, usuario, request):
-    from .models import Equipo, EntradaGuardada, Estado, Llave
+    from .models import EntradaGuardada, Equipo, Estado, Llave
 
     _exigir_licencia()
     if motor.activo():
@@ -174,7 +174,7 @@ def encender(nombre, usuario, request):
         EntradaGuardada.objects.create(seq=1, huella=cabeza, entrada=genesis)
     motor.refrescar()
     _registrar_aparte("enlace_encendido", usuario, request)
-    return Hoja(sobre.clave_a_texto(recuperacion), str(uuid.UUID(bytes=negocio)), cifrado.huella_corta(1, cabeza), timezone.localdate())
+    return Hoja(sobre.clave_a_texto(recuperacion), str(uuid.UUID(bytes=negocio)), cifrado.huella_corta(1, cabeza), timezone.now())
 
 
 def _crear_en_central(genesis, sellada):

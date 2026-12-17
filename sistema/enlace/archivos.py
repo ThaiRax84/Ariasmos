@@ -1,9 +1,10 @@
 import logging
 import os
 
+from nucleo import cifrado_enlace as cifrado
+
 from . import motor
 from .central import RechazoCentral, SinRespuesta
-from nucleo import cifrado_enlace as cifrado
 
 logger = logging.getLogger(__name__)
 

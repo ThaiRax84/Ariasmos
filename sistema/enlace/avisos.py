@@ -3,8 +3,8 @@ import logging
 import threading
 
 from django.db import connection
-
 from licencias import cliente, servicios
+
 from nucleo import cifrado_enlace as cifrado
 
 from . import motor

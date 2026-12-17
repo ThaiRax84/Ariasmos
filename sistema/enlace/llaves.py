@@ -3,10 +3,10 @@ import secrets
 
 from django.conf import settings
 from django.db import transaction
+from proyecto import instancia
 
 from nucleo import cifrado_enlace as cifrado
 from nucleo import sobre
-from proyecto import instancia
 
 SECRETOS_COMPARTIDOS = ("clave_matricula", "clave_auditoria", "clave_secretos", "clave_respaldo")
 CLAVE_SEMILLA = "semilla_enlace"

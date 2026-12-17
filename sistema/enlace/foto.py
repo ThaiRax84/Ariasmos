@@ -1,4 +1,5 @@
 import os
+import re
 import sqlite3
 import tempfile
 import zlib
@@ -21,8 +22,15 @@ def _tablas(cruda, esquema="main"):
     return [nombre for (nombre,) in cruda.execute(f"SELECT name FROM {esquema}.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")]
 
 
+def _conectar(ruta):
+    # Las restricciones de la base usan REGEXP, que SQLite no trae: se registra igual que lo hace Django.
+    cruda = sqlite3.connect(ruta)
+    cruda.create_function("REGEXP", 2, lambda patron, texto: texto is not None and re.search(patron, texto) is not None, deterministic=True)
+    return cruda
+
+
 def tomar():
-    copia = sqlite3.connect(":memory:")
+    copia = _conectar(":memory:")
     origen = sqlite3.connect(_ruta_de_la_base())
     try:
         origen.backup(copia)
@@ -60,12 +68,12 @@ def restaurar(comprimido):
     descriptor, temporal = tempfile.mkstemp(suffix=".foto", dir=Path(ruta_viva).parent)
     with os.fdopen(descriptor, "wb") as archivo:
         archivo.write(zlib.decompress(comprimido))
-    cruda = sqlite3.connect(temporal)
+    cruda = _conectar(temporal)
     try:
         _traer_filas_locales(cruda, ruta_viva)
         _revisar(cruda)
         connections.close_all()
-        vivo = sqlite3.connect(ruta_viva)
+        vivo = _conectar(ruta_viva)
         try:
             cruda.backup(vivo)
             vivo.execute("PRAGMA journal_mode=WAL")

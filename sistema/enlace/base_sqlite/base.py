@@ -4,10 +4,10 @@ from django.db.backends.sqlite3 import base as sqlite3
 
 from enlace import motor
 
-ESCRITURA = re.compile(r"\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER|SAVEPOINT|RELEASE|ROLLBACK)\b", re.I)
-DDL = re.compile(r"\s*(CREATE|DROP|ALTER)\b", re.I)
-DEVUELVE_FILAS = re.compile(r"\bRETURNING\b", re.I)
-NO_DETERMINISTA = re.compile(r"\brandom(blob)?\s*\(|'now'|\bcurrent_(time|date|timestamp)\b|\bchanges\s*\(|\blast_insert_rowid\s*\(", re.I)
+ESCRITURA = re.compile(r"\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER|SAVEPOINT|RELEASE|ROLLBACK)\b", re.IGNORECASE)
+DDL = re.compile(r"\s*(CREATE|DROP|ALTER)\b", re.IGNORECASE)
+DEVUELVE_FILAS = re.compile(r"\bRETURNING\b", re.IGNORECASE)
+NO_DETERMINISTA = re.compile(r"\brandom(blob)?\s*\(|'now'|\bcurrent_(time|date|timestamp)\b|\bchanges\s*\(|\blast_insert_rowid\s*\(", re.IGNORECASE)
 
 
 class Captura:
