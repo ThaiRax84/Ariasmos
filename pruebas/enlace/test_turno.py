@@ -9,7 +9,12 @@ import pytest
 from pruebas.enlace.central_simulada import CentralSimulada
 from pruebas.enlace.procesos import REPO, Computadora, ErrorNodo
 from pruebas.enlace.test_punta_a_punta import Red, cobrar_a_la_vez, enlazar
-from pruebas.enlace.test_replica import Negocio, _cadena_lineal, _pagos, plantilla  # noqa: F401
+from pruebas.enlace.test_replica import (  # noqa: F401
+    Negocio,
+    _cadena_lineal,
+    _pagos,
+    plantilla,
+)
 
 TURNOS_EN_CENTRAL = os.path.exists(os.path.join(REPO, "central", "replica", "turnos.py"))
 

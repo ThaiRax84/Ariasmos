@@ -77,7 +77,7 @@ def preparar():
 
     def contando(entrada, turno=None):
         respuesta = anexar(entrada, turno=turno)
-        conflictos[0] += respuesta["estado"] in ("base_vieja", "en_turno")
+        conflictos[0] += respuesta["estado"] == "base_vieja"
         return respuesta
 
     central.anexar = contando
