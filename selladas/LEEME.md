@@ -199,3 +199,16 @@ Pruebas de ataque escritas contra `contrato-1.2.0-mac.md` (secciones 5.3, 7.3 y 
 - Fuera (necesitan macOS): ataques 1–4, 6, 7, 9, la construcción del ataque 8 y el candado `aries.lock` del 10.
 
     python -m pytest -q selladas/mac -p no:randomly
+## Fase 1.2.0 · turno justo, zona Central
+
+Pruebas de ataque escritas antes del código contra `contrato-turno.md` con lo que manda el matemático (`DISENO-turno.md` §0 C1–C6 y §4), en `turno_central/` (5 pruebas). Central real (Django) servida por waitress en hilos; plazos cortos por `Ajuste` (`turno_plazo`, `turno_espera`, `turnos_maximo`, `turnos_por_equipo`). Las carreras se repiten dentro de cada prueba (6 traspasos y 5 vencimientos) con cuatro hilos que anexan sin turno sin parar.
+
+- `test_1_…` (ataque 1): no admitida, de otro negocio o revocada: 403 al pedir y al soltar, sin quedar en la fila; un equipo de otro enlace no suelta el turno ajeno.
+- `test_2_…` (ataques 2, 9 y 11): sin token, token inventado, vencido o de otro enlace → `en_turno` con la cabeza; reenvío guardado → `ya_estaba`; base vieja → `base_vieja`; nadie entra sin turno justo después de que el dueño anexa.
+- `test_3_…` (ataques 3, 13 y 14): a partir de la tercera ficha del mismo equipo y con el cupo global lleno → 200 `{"estado":"ocupado"}` al instante; hilos libres; sin rechazos anotados y avisos sin 429; quien llegó primero recibe el turno primero.
+- `test_4_…` (ataque 4): el dueño nunca anexa: el turno pasa al vencer el plazo, nadie se cuela en ese instante y el token vencido recibe `en_turno`.
+- `test_7_…` (ataque 7): quitar al dueño pasa el turno al instante; quitar a quien espera le contesta 403 y no retrasa a nadie.
+
+Hoy fallan: `/v1/enlace/turno` responde 404.
+
+    python -m pytest -q --ds=proyecto_central.ajustes_pruebas selladas/turno_central -p no:randomly
