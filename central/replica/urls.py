@@ -5,6 +5,8 @@ from . import views
 urlpatterns = [
     path("v1/enlace/crear", views.crear),
     path("v1/enlace/anexar", views.anexar),
+    path("v1/enlace/turno", views.turno),
+    path("v1/enlace/turno_soltar", views.turno_soltar),
     path("v1/enlace/entradas", views.entradas),
     path("v1/enlace/foto_subir", views.foto_subir),
     path("v1/enlace/foto", views.foto),

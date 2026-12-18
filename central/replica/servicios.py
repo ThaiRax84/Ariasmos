@@ -6,13 +6,13 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import F
-
 from emision import ajustes, reloj
 from emision.servicios import anotar
 from emision.views import Denegado
+
 from nucleo import licencia
 
-from . import avisos, formato
+from . import avisos, formato, turnos
 from .models import Admitido, Archivo, Buzon, Enlace, Entrada, Foto
 
 MEGA = 1024 * 1024
@@ -20,7 +20,7 @@ SIN_ENLACE = "Enlace: sin enlace"
 FOTOS_GUARDADAS = 2
 MAXIMO_RESPUESTA = 4 * 1024 * 1024
 PATRON_ARCHIVO = re.compile(r"[0-9a-f]{64}")
-PATRON_BUZON = re.compile(r"[0-9a-f]{32}")
+PATRON_HEX32 = re.compile(r"[0-9a-f]{32}")
 
 
 def _texto(datos):
@@ -141,19 +141,62 @@ def _guardar_entrada(enlace, encabezado, entrada, huella):
     transaction.on_commit(lambda: avisos.publicar(enlace.pk, encabezado.seq))
 
 
-def anexar(admitido, entrada):
+def _comparar_y_cambiar(admitido, encabezado, entrada, huella, permitido):
+    with transaction.atomic():
+        enlace = _cabeza_firme(admitido.enlace)
+        estado = _estado_de(enlace, encabezado, huella)
+        if estado == "aceptada" and not permitido:
+            estado = "en_turno"
+        elif estado == "aceptada":
+            _guardar_entrada(enlace, encabezado, entrada, huella)
+    seq = enlace.cabeza_seq if estado in ("base_vieja", "en_turno") else encabezado.seq
+    return {"estado": estado, "seq": seq}
+
+
+def anexar(admitido, entrada, turno=None):
     encabezado = _entrada_valida(entrada)
     negocio = admitido.enlace.negocio_id
     if encabezado.tipo == formato.GENESIS or encabezado.negocio != negocio.bytes:
         raise Denegado(400, "entrada_ajena", admitido.instalacion.negocio)
+    if turno is not None:
+        _hex(turno, PATRON_HEX32, "turno_invalido")
     huella = formato.huella(entrada)
-    with transaction.atomic():
-        enlace = _cabeza_firme(admitido.enlace)
-        estado = _estado_de(enlace, encabezado, huella)
-        if estado == "aceptada":
-            _guardar_entrada(enlace, encabezado, entrada, huella)
-    seq = enlace.cabeza_seq if estado == "base_vieja" else encabezado.seq
-    return {"estado": estado, "seq": seq}
+    return turnos.anexando(
+        admitido.enlace_id,
+        turno,
+        lambda permitido: _comparar_y_cambiar(
+            admitido, encabezado, entrada, huella, permitido
+        ),
+    )
+
+
+def pedir_turno(admitido, ficha, limites):
+    _hex(ficha, PATRON_HEX32, "ficha_invalida")
+    try:
+        turno = turnos.pedir(
+            admitido.enlace_id, admitido.instalacion_id, ficha, limites
+        )
+    except turnos.Ocupado:
+        admitido_de(admitido.instalacion)
+        return {"estado": "ocupado"}
+    try:
+        admitido_de(admitido.instalacion)
+    except Denegado:
+        turnos.soltar(admitido.enlace_id, turno.token)
+        raise
+    cabeza = _cabeza_firme(admitido.enlace).cabeza_seq
+    return {
+        "estado": "tuyo",
+        "turno": turno.token,
+        "cabeza": cabeza,
+        "plazo": limites.plazo,
+    }
+
+
+def soltar_turno(admitido, token):
+    _hex(token, PATRON_HEX32, "turno_invalido")
+    turnos.soltar(admitido.enlace_id, token)
+    return {"ok": True}
 
 
 def entradas(enlace, desde, limite):
@@ -230,7 +273,7 @@ def _barriendo_vencidos(funcion):
 
 
 def _buzon(identificador, **filtros):
-    _hex(identificador, PATRON_BUZON, "buzon_invalido")
+    _hex(identificador, PATRON_HEX32, "buzon_invalido")
     buzon = Buzon.objects.filter(
         buzon=identificador, vence__gt=reloj.ahora(), **filtros
     ).first()
@@ -241,7 +284,7 @@ def _buzon(identificador, **filtros):
 
 @_barriendo_vencidos
 def abrir_buzon(admitido, identificador):
-    _hex(identificador, PATRON_BUZON, "buzon_invalido")
+    _hex(identificador, PATRON_HEX32, "buzon_invalido")
     with transaction.atomic():
         if Buzon.objects.filter(buzon=identificador).exists():
             raise Denegado(409, "buzon_repetido", admitido.instalacion.negocio)
@@ -305,10 +348,15 @@ def leer_respuesta(instalacion, identificador):
 
 @_barriendo_vencidos
 def cerrar_buzon(enlace, identificador):
-    _hex(identificador, PATRON_BUZON, "buzon_invalido")
+    _hex(identificador, PATRON_HEX32, "buzon_invalido")
     with transaction.atomic():
         Buzon.objects.filter(buzon=identificador, enlace=enlace).delete()
     return {"ok": True}
+
+
+def _expulsar(enlace, instalacion):
+    avisos.expulsar(enlace, instalacion)
+    turnos.quitar(enlace, instalacion)
 
 
 def quitar(admitido, huella):
@@ -325,9 +373,7 @@ def quitar(admitido, huella):
         if _admitidos(enlace) <= 1:
             raise Denegado(409, "ultima", enlace.negocio)
         quitada.delete()
-        transaction.on_commit(
-            lambda: avisos.expulsar(enlace.pk, quitada.instalacion_id)
-        )
+        transaction.on_commit(lambda: _expulsar(enlace.pk, quitada.instalacion_id))
     return {"ok": True}
 
 

@@ -1,11 +1,10 @@
 from django.db import connection, transaction
 from django.http import StreamingHttpResponse
-
 from emision import ajustes
 from emision import views as base
 from mensajeria.views import _autenticar_servicio, _exigir, _servicio
 
-from . import avisos, servicios
+from . import avisos, servicios, turnos
 
 MEGA = 1024 * 1024
 MAXIMO_ENTRADA = 16 * MEGA + 64 * 1024
@@ -66,8 +65,31 @@ def crear(instalacion, datos, adjunto):
 
 @_de_admitida("enlace_anexar", MAXIMO_ENTRADA)
 def anexar(admitido, datos, entrada):
-    _exigir(datos, {})
-    return servicios.anexar(admitido, entrada)
+    _exigir(datos, {}, {"turno": str})
+    return servicios.anexar(admitido, entrada, datos.get("turno"))
+
+
+def _limites_de_turno():
+    limites = turnos.Limites(
+        ajustes.valor("turno_plazo"),
+        ajustes.valor("turno_espera"),
+        ajustes.valor("turnos_maximo"),
+        ajustes.valor("turnos_por_equipo"),
+    )
+    connection.close()
+    return limites
+
+
+@_de_admitida("enlace_turno")
+def turno(admitido, datos):
+    _exigir(datos, {"ficha": str})
+    return servicios.pedir_turno(admitido, datos["ficha"], _limites_de_turno())
+
+
+@_de_admitida("enlace_turno_soltar")
+def turno_soltar(admitido, datos):
+    _exigir(datos, {"turno": str})
+    return servicios.soltar_turno(admitido, datos["turno"])
 
 
 @_de_admitida("enlace_entradas")

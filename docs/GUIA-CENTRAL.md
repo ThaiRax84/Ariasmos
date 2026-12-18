@@ -23,7 +23,7 @@ Si corres `inicializar_central` otra vez sobre la misma carpeta, no cambia la co
 
 ### Hilos de waitress
 
-Con los datos compartidos entre computadoras, cada computadora enlazada mantiene una conexión abierta con Central para recibir avisos, y cada una ocupa un hilo de waitress mientras dure. El servicio de Central debe arrancar con `--threads=32` (8 para las peticiones normales y 24 para los avisos, que es el ajuste `avisos_maximo`). Central tiene que correr en un solo proceso de waitress: los avisos viven en su memoria. Si hay un proxy delante, no debe guardar las respuestas del tipo `text/event-stream` ni cortarlas por inactividad antes de 30 segundos.
+Con los datos compartidos entre computadoras, cada computadora enlazada mantiene una conexión abierta con Central para recibir avisos, y cada una ocupa un hilo de waitress mientras dure. El servicio de Central debe arrancar con `--threads=32` (8 para las peticiones normales y 24 para los avisos, que es el ajuste `avisos_maximo`). Los turnos de guardado también viven en la memoria de Central: hasta 6 de los 8 hilos de trabajo pueden estar esperando un turno (ajuste `turnos_maximo`), así que no se sube ese ajuste sin subir antes `--threads`. Central tiene que correr en un solo proceso de waitress: los avisos viven en su memoria. Si hay un proxy delante, no debe guardar las respuestas del tipo `text/event-stream` ni cortarlas por inactividad antes de 30 segundos.
 
 ## El atajo `central` y cómo actualizar
 
