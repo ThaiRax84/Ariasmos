@@ -1,13 +1,13 @@
+import contextlib
 import datetime
 import decimal
 import hashlib
 import json
 import logging
-import random
 import re
+import secrets
 import sqlite3
 import threading
-import time
 import zlib
 
 from django.db import DatabaseError, connection, connections, transaction
@@ -17,7 +17,7 @@ from proyecto import version
 from nucleo import cifrado_enlace as cifrado
 
 from . import textos
-from .central import Central, SinRespuesta
+from .central import Central, Ocupado, RechazoCentral, SinRespuesta
 
 logger = logging.getLogger(__name__)
 
@@ -46,9 +46,18 @@ LOCALES = frozenset({
 PREFIJO_LOCAL = "_replica_"
 TABLAS_DE_ARCHIVOS = frozenset({"caja_comprobanteretiro", "inventario_comprobanteinventario", "configuracion_marcanegocio", "enlace_archivo"})
 INTENTOS = 8
-ESPERA_BASE = 0.005
+TURNOS_REINTENTOS = 2
+
+
+class _Hilo(threading.local):
+    cuenta = 0
+    turno = None
+    en_fila = False
+
+
 central = Central()
-_hilo = threading.local()
+_hilo = _Hilo()
+_fila_local = threading.Lock()
 _esquema = None
 
 
@@ -230,7 +239,7 @@ def numero_de_version(texto):
 
 
 def publicaciones():
-    return getattr(_hilo, "cuenta", 0)
+    return _hilo.cuenta
 
 
 def estado():
@@ -326,15 +335,18 @@ def publicar_entrada(est, tipo, epoca, claro, envolturas=None, llave=None):
     llave = llave if llave is not None else llave_de_epoca(est.epoca)
     entrada = cifrado.sellar_entrada(tipo, bytes(est.negocio), epoca, llave, est.seq + 1, bytes(est.cabeza), llaves.equipo(), esquema_local(), claro, envolturas)
     try:
-        respuesta = central.anexar(entrada)
+        respuesta = central.anexar(entrada, turno=_hilo.turno)
     except SinRespuesta as error:
+        # El turno se olvida sin soltarlo: la entrada en camino aún puede entrar y debe hacerlo protegida por él.
+        _hilo.turno = None
         _dejar_pendiente(entrada)
         raise SinCentral(textos.INCIERTO) from error
-    if respuesta["estado"] == "base_vieja":
-        if respuesta["seq"] < est.seq:
-            detener("central_mintio", "Central dice tener menos entradas de las que esta computadora ya confirmó.")
-            raise CentralMintio(textos.DETENIDO)
+    if respuesta["estado"] == "base_vieja" and respuesta["seq"] < est.seq:
+        detener("central_mintio", "Central dice tener menos entradas de las que esta computadora ya confirmó.")
+        raise CentralMintio(textos.DETENIDO)
+    if respuesta["estado"] in ("base_vieja", "en_turno"):
         raise LlegasteTarde()
+    _hilo.turno = None
     _avanzar(est.seq + 1, entrada)
     _hilo.cuenta = publicaciones() + 1
     return entrada
@@ -354,19 +366,75 @@ def publicar(captura):
 
 
 def reintentar(operacion, al_reintentar=None, puede=None):
-    for intento in range(INTENTOS):
+    try:
+        return operacion()
+    except LlegasteTarde:
+        if _hilo.en_fila or (puede is not None and not puede()):
+            raise
+    return _con_turno(operacion, al_reintentar, puede)
+
+
+@contextlib.contextmanager
+def _fila_del_equipo():
+    if _hilo.en_fila:
+        yield
+        return
+    with _fila_local:
+        _hilo.en_fila = True
         try:
-            return operacion()
-        except LlegasteTarde:
-            if puede is not None and not puede():
-                raise
-            if intento < INTENTOS - 1:
-                alcanzar_o_detener()
-                # Espera al azar antes de reintentar (no es sondeo): evita que dos computadoras choquen siempre al mismo ritmo.
-                time.sleep(random.uniform(0, ESPERA_BASE * 2**intento))
-                if al_reintentar is not None:
-                    al_reintentar()
+            yield
+        finally:
+            _hilo.en_fila = False
+
+
+def _con_turno(operacion, al_reintentar, puede):
+    ficha = secrets.token_hex(16)
+    ejecuciones, turnos_perdidos = 1, 0
+    with _fila_del_equipo():
+        while ejecuciones < INTENTOS and turnos_perdidos <= TURNOS_REINTENTOS:
+            ejecuciones += 1
+            try:
+                return _una_vuelta_con_turno(ficha, operacion, al_reintentar)
+            except LlegasteTarde:
+                turnos_perdidos += _hilo.turno is not None
+                if puede is not None and not puede():
+                    raise
+            finally:
+                _soltar_turno_sin_gastar()
     raise SinTurno()
+
+
+def _una_vuelta_con_turno(ficha, operacion, al_reintentar):
+    turno = _pedir_turno(ficha)
+    _hilo.turno = turno.token
+    if turno.cabeza > estado().seq:
+        alcanzar_o_detener()
+    if al_reintentar is not None:
+        al_reintentar()
+    return operacion()
+
+
+def _pedir_turno(ficha):
+    for ultimo in (False, True):
+        try:
+            return central.turno(ficha)
+        except Ocupado as error:
+            raise SinTurno() from error
+        except RechazoCentral as error:
+            raise SinCentral() from error
+        except SinRespuesta as error:
+            if ultimo:
+                raise SinCentral() from error
+
+
+def _soltar_turno_sin_gastar():
+    token, _hilo.turno = _hilo.turno, None
+    if token is None:
+        return
+    try:
+        central.soltar(token)
+    except (SinRespuesta, RechazoCentral):
+        logger.warning("No se pudo soltar el turno; vencerá solo.", exc_info=True)
 
 
 def alcanzar_o_detener():
@@ -582,8 +650,9 @@ def resolver_pendiente():
         return None
     pendiente = bytes(pendiente)
     try:
-        central.anexar(pendiente)
-    except SinRespuesta:
+        if _reenviar(pendiente)["estado"] == "en_turno":
+            return "sigue_pendiente"
+    except (SinRespuesta, SinTurno, SinCentral):
         return "sigue_pendiente"
     alcanzar()
     m = _modelos()
@@ -591,6 +660,24 @@ def resolver_pendiente():
     entro = guardada is not None and bytes(guardada.huella) == cifrado.huella(pendiente)
     m.Estado.objects.filter(pk=1).update(pendiente=None, aviso=textos.ENTRO if entro else textos.DESCARTADA)
     return "entro" if entro else "descartada"
+
+
+def _reenviar(pendiente):
+    respuesta = central.anexar(pendiente)
+    if respuesta["estado"] != "en_turno":
+        return respuesta
+    with _fila_del_equipo():
+        _hilo.turno = _pedir_turno(secrets.token_hex(16)).token
+        try:
+            respuesta = central.anexar(pendiente, turno=_hilo.turno)
+            if respuesta["estado"] in ("aceptada", "ya_estaba"):
+                _hilo.turno = None
+            return respuesta
+        except SinRespuesta:
+            _hilo.turno = None
+            raise
+        finally:
+            _soltar_turno_sin_gastar()
 
 
 def anunciar_version():

@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import sys
+import threading
 import time
 import traceback
 import types
@@ -30,6 +31,7 @@ BASE = os.path.join(CARPETA, "cobro.sqlite3")
 SEMILLA = bytes.fromhex(os.environ["SEMILLA"])
 NEGOCIO = os.environ.get("NEGOCIO", "")
 CENTRAL_REAL = os.environ.get("CENTRAL_REAL", "")
+RETRASO = float(os.environ.get("RETRASO", "0"))
 INSTALACION = cifrado.Equipo(SEMILLA).id.hex() * 2
 
 
@@ -39,6 +41,8 @@ class Sesion(dict):
 
 PETICION = types.SimpleNamespace(session=Sesion(), META={}, user=None, dispositivo=None)
 conflictos = [0]
+ejecuciones = [0]
+candado_de_cuenta = threading.Lock()
 
 
 def _con_dobles():
@@ -48,7 +52,7 @@ def _con_dobles():
     licencias.negocio_de_licencia = lambda: str(uuid.UUID(NEGOCIO)) if NEGOCIO else None
     licencias.identidad = lambda: (INSTALACION, None)
     licencias.equipos_permitidos = lambda: None
-    return CentralSimulada(os.environ["CENTRAL"], INSTALACION)
+    return CentralSimulada(os.environ["CENTRAL"], INSTALACION, plazo=float(os.environ.get("TURNO_PLAZO", "5")))
 
 
 def _con_central_real():
@@ -71,8 +75,8 @@ def preparar():
     central = _con_central_real() if CENTRAL_REAL else _con_dobles()
     anexar = central.anexar
 
-    def contando(entrada):
-        respuesta = anexar(entrada)
+    def contando(entrada, turno=None):
+        respuesta = anexar(entrada, turno=turno)
         conflictos[0] += respuesta["estado"] == "base_vieja"
         return respuesta
 
@@ -120,10 +124,46 @@ def cobro(nombre, importe):
     op, _ = personas()
 
     def hacer():
+        with candado_de_cuenta:
+            ejecuciones[0] += 1
         titular = Titular.objects.get(nombre=nombre)
+        time.sleep(RETRASO)
         return libro.registrar_pago(titular, importe, Pago.EFECTIVO, op, turno=turno_abierto(op), piezas=cobro_en_piezas(importe)).pk
 
     return escribiendo(hacer)
+
+
+def parametro_si_falta(orden):
+    from configuracion.models import Parametro
+
+    def hacer():
+        with candado_de_cuenta:
+            ejecuciones[0] += 1
+        if not Parametro.objects.filter(clave=orden["clave"]).exists():
+            Parametro.objects.create(clave=orden["clave"], valor="1")
+
+    escribiendo(hacer)
+    return ejecuciones[0]
+
+
+def cobros_en_hilos(orden):
+    errores = []
+
+    def cobrar():
+        try:
+            for _ in range(orden["veces"]):
+                cobro(orden["nombre"], orden["importe"])
+        except Exception as error:
+            errores.append(type(error).__name__)
+        finally:
+            connection.close()
+
+    hilos = [threading.Thread(target=cobrar) for _ in range(orden["hilos"])]
+    for hilo in hilos:
+        hilo.start()
+    for hilo in hilos:
+        hilo.join()
+    return errores
 
 
 def volcado():
@@ -136,7 +176,7 @@ def estado():
     est = motor.estado()
     return {
         "seq": est.seq, "cabeza": bytes(est.cabeza).hex(), "epoca": est.epoca, "pendiente": est.pendiente is not None,
-        "corta": cifrado.huella_corta(est.seq, bytes(est.cabeza)), "conflictos": conflictos[0], "detenido": est.detenido,
+        "corta": cifrado.huella_corta(est.seq, bytes(est.cabeza)), "conflictos": conflictos[0], "ejecuciones": ejecuciones[0], "detenido": est.detenido,
     }
 
 
@@ -338,6 +378,8 @@ ORDENES_EXTRA = {
     "parametro": crear_parametro,
     "ancla": ancla,
     "anuncio": anuncio,
+    "cobros_en_hilos": cobros_en_hilos,
+    "parametro_si_falta": parametro_si_falta,
     "sembrar": sembrar_solo,
     "identidad": identidad,
     "token": lambda _: __import__("django.conf", fromlist=["settings"]).settings.TOKEN_ASISTENTE,

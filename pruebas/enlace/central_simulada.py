@@ -1,9 +1,11 @@
 """Central simulada: guarda bytes, solo lee el encabezado en claro y habla la interfaz de enlace.central.Central."""
 import os
+import secrets
 import sqlite3
+import time
 from datetime import datetime, timedelta, timezone
 
-from enlace.central import RechazoCentral, SinRespuesta
+from enlace.central import Ocupado, RechazoCentral, SinRespuesta, Turno
 
 from nucleo import cifrado_enlace as cifrado
 
@@ -19,15 +21,25 @@ class _Cerrable:
         self.base.close()
 
 
+PAUSA_DE_TURNO = 0.005
+TURNOS_POR_EQUIPO = 2
+
+
 class CentralSimulada:
-    def __init__(self, ruta, instalacion=""):
+    """Cada computadora de prueba es un proceso con su propio objeto: la fila de turnos vive en el archivo y quien espera revisa con pausas cortas (solo en este doble; la Central de verdad duerme en una condición)."""
+
+    def __init__(self, ruta, instalacion="", plazo=5.0, espera=12.0):
         self.ruta = ruta
         self.instalacion = instalacion
+        self.plazo = plazo
+        self.espera = espera
         with self._abrir() as base:
             base.execute("CREATE TABLE IF NOT EXISTS entradas (negocio BLOB, seq INTEGER, huella BLOB, entrada BLOB, PRIMARY KEY (negocio, seq))")
             base.execute("CREATE TABLE IF NOT EXISTS fotos (negocio BLOB, seq INTEGER, foto BLOB, PRIMARY KEY (negocio, seq))")
             base.execute("CREATE TABLE IF NOT EXISTS buzones (buzon TEXT, lado TEXT, mensaje BLOB, instalacion TEXT, PRIMARY KEY (buzon, lado))")
             base.execute("CREATE TABLE IF NOT EXISTS quitadas (instalacion TEXT)")
+            base.execute("CREATE TABLE IF NOT EXISTS fila (orden INTEGER PRIMARY KEY AUTOINCREMENT, instalacion TEXT, ficha TEXT)")
+            base.execute("CREATE TABLE IF NOT EXISTS turno (instalacion TEXT, ficha TEXT, token TEXT, vence REAL)")
         self.cortar_tras_aceptar = False
         self.cortar_antes = False
 
@@ -55,31 +67,94 @@ class CentralSimulada:
             base.execute("INSERT INTO fotos VALUES (?, 1, ?)", (enc.negocio, foto))
             base.execute("COMMIT")
 
-    def anexar(self, entrada):
+    def _al_dia(self, base):
+        ahora = time.time()
+        base.execute("DELETE FROM turno WHERE vence <= ?", (ahora,))
+        if base.execute("SELECT 1 FROM turno").fetchone() is None:
+            primero = base.execute("SELECT orden, instalacion, ficha FROM fila ORDER BY orden LIMIT 1").fetchone()
+            if primero:
+                base.execute("DELETE FROM fila WHERE orden = ?", primero[:1])
+                base.execute("INSERT INTO turno VALUES (?, ?, ?, ?)", (*primero[1:], secrets.token_hex(16), ahora + self.plazo))
+
+    def _cabeza(self, base):
+        return base.execute("SELECT max(seq) FROM entradas").fetchone()[0] or 0
+
+    def turno(self, ficha):
+        limite = time.time() + self.espera
+        formado = False
+        while True:
+            with self._abrir() as base:
+                base.execute("BEGIN IMMEDIATE")
+                self._al_dia(base)
+                vigente = base.execute("SELECT token FROM turno WHERE instalacion = ? AND ficha = ?", (self.instalacion, ficha)).fetchone()
+                en_fila = base.execute("SELECT 1 FROM fila WHERE instalacion = ? AND ficha = ?", (self.instalacion, ficha)).fetchone()
+                if vigente:
+                    cabeza = self._cabeza(base)
+                    base.execute("COMMIT")
+                    return Turno(vigente[0], cabeza, int(self.plazo))
+                if formado and not en_fila:
+                    base.execute("COMMIT")
+                    raise SinRespuesta("Central se reinició.")
+                suyas = base.execute("SELECT count(*) FROM fila WHERE instalacion = ?", (self.instalacion,)).fetchone()[0]
+                if not en_fila and suyas >= TURNOS_POR_EQUIPO:
+                    base.execute("COMMIT")
+                    raise Ocupado()
+                if not en_fila:
+                    base.execute("INSERT INTO fila (instalacion, ficha) VALUES (?, ?)", (self.instalacion, ficha))
+                    formado = True
+                elif time.time() >= limite:
+                    base.execute("DELETE FROM fila WHERE instalacion = ? AND ficha = ?", (self.instalacion, ficha))
+                    base.execute("COMMIT")
+                    raise Ocupado()
+                base.execute("COMMIT")
+            time.sleep(PAUSA_DE_TURNO)
+
+    def soltar(self, token):
+        with self._abrir() as base:
+            base.execute("BEGIN IMMEDIATE")
+            base.execute("DELETE FROM turno WHERE token = ?", (token,))
+            self._al_dia(base)
+            base.execute("COMMIT")
+
+    def reiniciar(self):
+        with self._abrir() as base:
+            base.execute("DELETE FROM fila")
+            base.execute("DELETE FROM turno")
+
+    def _veredicto(self, base, enc, nueva, entrada, permitido):
+        ultima = base.execute("SELECT seq, huella FROM entradas WHERE negocio = ? ORDER BY seq DESC LIMIT 1", (enc.negocio,)).fetchone()
+        seq, cabeza = ultima if ultima else (0, cifrado.PREVIO_INICIAL)
+        if enc.seq <= seq:
+            guardada = base.execute("SELECT huella FROM entradas WHERE negocio = ? AND seq = ?", (enc.negocio, enc.seq)).fetchone()
+            if guardada and guardada[0] == nueva:
+                return {"estado": "ya_estaba", "seq": enc.seq}
+            return {"estado": "base_vieja", "seq": seq}
+        if enc.seq != seq + 1 or enc.previo != cabeza:
+            return {"estado": "base_vieja", "seq": seq}
+        if not permitido:
+            return {"estado": "en_turno", "seq": seq}
+        self._guardar(base, entrada)
+        return {"estado": "aceptada", "seq": enc.seq}
+
+    def anexar(self, entrada, turno=None):
         if self.cortar_antes:
             self.cortar_antes = False
             raise SinRespuesta("Se cortó la red antes de llegar.")
         enc = cifrado.leer_encabezado(entrada)
-        nueva = cifrado.huella(entrada)
         with self._abrir() as base:
             base.execute("BEGIN IMMEDIATE")
-            ultima = base.execute("SELECT seq, huella FROM entradas WHERE negocio = ? ORDER BY seq DESC LIMIT 1", (enc.negocio,)).fetchone()
-            seq, cabeza = ultima if ultima else (0, cifrado.PREVIO_INICIAL)
-            if enc.seq <= seq:
-                guardada = base.execute("SELECT huella FROM entradas WHERE negocio = ? AND seq = ?", (enc.negocio, enc.seq)).fetchone()
-                base.execute("COMMIT")
-                if guardada and guardada[0] == nueva:
-                    return {"estado": "ya_estaba", "seq": enc.seq}
-                return {"estado": "base_vieja", "seq": seq}
-            if enc.seq != seq + 1 or enc.previo != cabeza:
-                base.execute("COMMIT")
-                return {"estado": "base_vieja", "seq": seq}
-            self._guardar(base, entrada)
+            self._al_dia(base)
+            vigente = base.execute("SELECT token FROM turno").fetchone()
+            propio = vigente is not None and vigente[0] == turno
+            respuesta = self._veredicto(base, enc, cifrado.huella(entrada), entrada, vigente is None or propio)
+            if propio and respuesta["estado"] in ("aceptada", "ya_estaba"):
+                base.execute("DELETE FROM turno")
+                self._al_dia(base)
             base.execute("COMMIT")
-        if self.cortar_tras_aceptar:
+        if self.cortar_tras_aceptar and respuesta["estado"] == "aceptada":
             self.cortar_tras_aceptar = False
             raise SinRespuesta("Se cortó la red después de aceptar.")
-        return {"estado": "aceptada", "seq": enc.seq}
+        return respuesta
 
     def entradas(self, desde):
         with self._abrir() as base:
