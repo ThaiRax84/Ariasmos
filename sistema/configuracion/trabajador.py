@@ -9,6 +9,7 @@ from banco.models import depurar_cargas
 from cobros import generacion
 from cortes import servicios as cortes
 from cuentas import secretos
+from enlace import avisos, motor as enlace_motor, textos
 from licencias import servicios as licencias
 from respaldos import servicios as respaldos
 from cuentas.servicios import depurar_pendientes
@@ -132,25 +133,55 @@ ESCRIBEN_DATOS = frozenset(
 )
 
 
+def _motivo_de_omision():
+    if not enlace_motor.activo():
+        return None
+    if enlace_motor.estado_actual().detenido:
+        return textos.OMITIDA_DETENIDA
+    return None if avisos.asegurar() else textos.OMITIDA_SIN_CENTRAL
+
+
+def _anotar(tarea, hoy, exito, texto):
+    sin_cambios = (tarea.exito, tarea.ultima_fecha, tarea.resultado) == (exito, hoy, texto)
+    if enlace_motor.activo() and sin_cambios:
+        return
+    Tarea.objects.filter(pk=tarea.pk).update(ultima_ejecucion=timezone.now(), ultima_fecha=hoy, exito=exito, resultado=texto, ejecuciones=tarea.ejecuciones + 1)
+
+
+def _ejecutar(nombre, funcion, diaria, hoy):
+    tarea, _ = Tarea.objects.get_or_create(nombre=nombre)
+    if diaria and tarea.exito and tarea.ultima_fecha is not None and tarea.ultima_fecha >= hoy:
+        return nombre, True, "ya se hizo hoy"
+    try:
+        texto = funcion(hoy)
+        exito = True
+    except Exception as error:
+        texto = f"{type(error).__name__}: {error}"[:500]
+        exito = False
+        registrar("tarea_fallida", datos={"tarea": nombre, "error": texto, "detalle": traceback.format_exc()[-1500:]})
+    _anotar(tarea, hoy, exito, texto)
+    return nombre, exito, texto
+
+
+def _correr(nombre, funcion, diaria, hoy):
+    try:
+        return enlace_motor.tarea(_ejecutar, nombre, funcion, diaria, hoy)
+    except enlace_motor.ErrorEnlace as error:
+        return nombre, False, error.mensaje
+
+
 def ejecutar_ciclo(hoy=None):
     hoy = hoy or hoy_negocio()
+    omision = _motivo_de_omision()
+    if omision:
+        return [(nombre, True, omision) for nombre, _, _ in TAREAS]
     informe = []
     escribe = licencias.permite_escribir()
     for nombre, funcion, diaria in TAREAS:
         if nombre in ESCRIBEN_DATOS and not escribe:
             informe.append((nombre, True, "omitida: la licencia está en solo consulta"))
-            continue
-        tarea, _ = Tarea.objects.get_or_create(nombre=nombre)
-        if diaria and tarea.exito and tarea.ultima_fecha is not None and tarea.ultima_fecha >= hoy:
-            informe.append((nombre, True, "ya se hizo hoy"))
-            continue
-        try:
-            texto = funcion(hoy)
-            exito = True
-        except Exception as error:
-            texto = f"{type(error).__name__}: {error}"[:500]
-            exito = False
-            registrar("tarea_fallida", datos={"tarea": nombre, "error": texto, "detalle": traceback.format_exc()[-1500:]})
-        Tarea.objects.filter(pk=tarea.pk).update(ultima_ejecucion=timezone.now(), ultima_fecha=hoy, exito=exito, resultado=texto, ejecuciones=tarea.ejecuciones + 1)
-        informe.append((nombre, exito, texto))
+        elif nombre == "carpeta_banco" and enlace_motor.activo():
+            informe.append((nombre, True, textos.OMITIDA_CARPETA))
+        else:
+            informe.append(_correr(nombre, funcion, diaria, hoy))
     return informe

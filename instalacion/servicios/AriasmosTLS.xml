@@ -1,6 +1,6 @@
 <service>
   <id>AriasmosTLS</id>
-  <name>Ariasmos TLS</name>
+  <name>Aries TLS</name>
   <description>Atiende la red local por HTTPS, en el puerto elegido al instalar, con el certificado único del servidor y reenvía a la aplicación en 127.0.0.1:8000.</description>
   <executable>%BASE%\..\caddy\caddy.exe</executable>
   <arguments>run --config "%ProgramData%\Ariasmos\caddy\caddy.json"</arguments>

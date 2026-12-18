@@ -3,7 +3,7 @@
 {% block clase_cuerpo %} class="instalacion"{% endblock %}
 {% block barra %}
 <header class="barra">
-  <span class="marcas"><span class="marca-ariasmos"><img class="medallon" src="{% static 'marca/grifo-medallon.jpg' %}" alt="" width="46" height="46"><span class="nombre-ariasmos">ARIASMOS</span></span><span class="separador-marcas"></span><span class="instalacion-titulo">Instalación</span></span>
+  <span class="marcas"><span class="marca-ariasmos"><img class="medallon" src="{% static 'marca/grifo-medallon.jpg' %}" alt="" width="46" height="46"><span class="nombre-doble"><span class="nombre-ariasmos">{{ programa.nombre_mayusculas }}</span><span class="nombre-secundario">{{ programa.secundario }}</span></span></span><span class="separador-marcas"></span><span class="instalacion-titulo">Instalación</span></span>
   <span class="instalacion-paso">Instalación · {{ bloque }}, paso {{ paso }} de {{ total_pasos }}</span>
 </header>
 {% endblock %}

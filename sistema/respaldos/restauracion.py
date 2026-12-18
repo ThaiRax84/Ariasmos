@@ -6,6 +6,7 @@ from pathlib import Path
 
 from django.utils import timezone
 
+from enlace import motor
 from nucleo import sobre
 from proyecto import instancia
 
@@ -13,6 +14,7 @@ from . import servicios
 
 
 def restaurar(archivo, texto_clave, reemplazar=False, destino=None):
+    motor.exigir_apagado()
     clave = sobre.texto_a_clave(texto_clave)
     archivo = Path(archivo)
     if not archivo.is_file():

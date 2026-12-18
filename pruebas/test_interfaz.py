@@ -240,7 +240,7 @@ def test_recibo_lleva_la_marca_del_negocio_y_ariasmos_al_pie(personas, limpio):
     libro.registrar_pago(ana, 10000, Pago.BANCO, personas["dir"])
     recibo = Recibo.objects.get()
     pagina = cliente(personas["op"]).get(reverse("cobros:recibo", args=[recibo.pk])).content.decode()
-    assert reverse("marca_logo") in pagina and "Hecho con <b>ARIASMOS</b>" in pagina and recibo.codigo in pagina
+    assert reverse("marca_logo") in pagina and "Hecho con <b>ARIES</b>" in pagina and recibo.codigo in pagina
     pdf = cliente(personas["op"]).get(reverse("cobros:recibo_pdf", args=[recibo.pk]))
     assert pdf.content.startswith(b"%PDF") and b"/Image" in pdf.content
 

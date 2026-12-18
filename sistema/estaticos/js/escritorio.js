@@ -146,7 +146,7 @@
         caja.appendChild(dar);
       }
     } else {
-      nota.textContent = "La carpeta es de la computadora principal: se elige con «Examinar…» desde el programa Ariasmos de esa computadora, o se escribe la ruta aquí.";
+      nota.textContent = "La carpeta es de la computadora principal: se elige con «Examinar…» desde el programa " + document.body.dataset.programa + " de esa computadora, o se escribe la ruta aquí.";
     }
     caja.appendChild(nota);
     campo.insertAdjacentElement("afterend", caja);

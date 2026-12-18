@@ -3,7 +3,7 @@
 <section class="panel {% if a.lista %}bien{% else %}calma{% endif %}" aria-labelledby="aviso-version">
   {% if a.lista %}
   <h2 id="aviso-version">Lista para instalar: versión {{ a.version.version }}</h2>
-  <p>La versión nueva ya se descargó y se comprobó su firma. Para instalarla, en la computadora del servidor abre el menú Inicio, entra a Ariasmos y elige «Instalar actualización»: vuelve a comprobar la firma y la huella antes de ejecutar el instalador.</p>
+  <p>La versión nueva ya se descargó y se comprobó su firma. Para instalarla, en la computadora del servidor abre el menú Inicio, entra a {{ programa.nombre }} y elige «Instalar actualización»: vuelve a comprobar la firma y la huella antes de ejecutar el instalador.</p>
   <p>Antes de instalar haz un respaldo y avisa a quien esté usando el sistema: los servicios se detienen unos minutos.{% if a.turnos_abiertos %} <strong>Hay {{ a.turnos_abiertos }} turno{{ a.turnos_abiertos|pluralize }} de caja abierto{{ a.turnos_abiertos|pluralize }}:</strong> conviene cerrarlos antes.{% endif %}</p>
   {% else %}
   <h2 id="aviso-version">Hay una versión nueva: {{ a.version.version }}</h2>

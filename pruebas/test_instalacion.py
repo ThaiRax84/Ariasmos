@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from auditoria.models import Evento
 from cuentas import conectar
+from nucleo import marca
 from proyecto import certificado, equipo, instancia
 from proyecto.version import actual
 
@@ -37,9 +38,9 @@ def manage(*argumentos, entorno=None):
 def test_version_en_archivo_pie_y_comando(personas):
     texto = (RAIZ / "VERSION").read_text(encoding="utf-8").strip()
     assert re.fullmatch(r"\d+\.\d+\.\d+", texto) and actual() == texto
-    assert f"Ariasmos {texto}" in cliente(personas["op"]).get(reverse("inicio")).content.decode()
+    assert f"{marca.NOMBRE} {texto}" in cliente(personas["op"]).get(reverse("inicio")).content.decode()
     resultado = manage("version", entorno={"COBRO_INSTANCIA": str(RAIZ / "no-existe-esta-instancia")})
-    assert resultado.returncode == 0 and resultado.stdout.strip() == f"Ariasmos {texto}"
+    assert resultado.returncode == 0 and resultado.stdout.strip() == f"{marca.NOMBRE} {texto}"
 
 
 def test_inicializar_con_nombres_de_equipo(tmp_path):
@@ -427,8 +428,8 @@ def test_instalador_inno():
     assert "Token" not in re.sub(r"(?s)\[Code\].*", "", texto)
     secciones = re.sub(r"(?s)\[Code\].*", "", texto)
     assert "https://" not in secciones and "shellexec" not in secciones and "navegador" not in texto.lower()
-    assert re.search(r'Name: "\{commondesktop\}\\Ariasmos"; Filename: "\{app\}\\Ariasmos\.exe"', texto)
-    assert re.search(r'Name: "\{group\}\\Ariasmos"; Filename: "\{app\}\\Ariasmos\.exe"', texto)
+    assert re.search(r'Name: "\{commondesktop\}\\\{#NombreVisible\}"; Filename: "\{app\}\\Ariasmos\.exe"', texto)
+    assert re.search(r'Name: "\{group\}\\\{#NombreVisible\}"; Filename: "\{app\}\\Ariasmos\.exe"', texto)
     assert re.search(r'Filename: "\{app\}\\Ariasmos\.exe";[^\n]*Flags: postinstall[^\n]*runasoriginaluser', texto)
     for necesario in ("{param:MODO|}", "{param:PUERTO|}", "{param:CONEXION|}", "CreateInputFilePage", "CreateInputOptionPage", "Check: EsPrincipal", "-Accion Validar", "-Accion Instalar", "WebView2Instalado", "MicrosoftEdgeWebview2Setup.exe", "F3017226-FE2A-4295-8BDF-00C3A9A7E4C5", "Ariasmos.url", "SOFTWARE\\Ariasmos", "no se puede instalar como adicional"):
         assert necesario in texto, necesario

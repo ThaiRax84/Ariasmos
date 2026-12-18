@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "licencias",
     "transferencias",
     "facturas",
+    "enlace",
 ]
 
 MIDDLEWARE = [
@@ -43,6 +44,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "enlace.middleware.Errores",
     "envios.middleware.FichaDeEnvio",
     "envios.middleware.BaseOcupada",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -50,6 +52,7 @@ MIDDLEWARE = [
     "cuentas.middleware.ControlDispositivo",
     "cuentas.middleware.ControlSesion",
     "licencias.middleware.Candado",
+    "enlace.middleware.Escritura",
 ]
 
 ROOT_URLCONF = "proyecto.urls"
@@ -124,7 +127,7 @@ MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
 def base_de_datos(ruta):
     return {
         "default": {
-            "ENGINE": "django.db.backends.sqlite3",
+            "ENGINE": "enlace.base_sqlite",
             "NAME": ruta,
             "OPTIONS": {
                 "timeout": 30,

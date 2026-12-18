@@ -1,8 +1,8 @@
-# Guía de instalación de Ariasmos
+# Guía de instalación de Aries
 
-Esta guía es para la persona que instala Ariasmos. No hace falta saber programar.
+Esta guía es para la persona que instala Aries (logariasmoús), antes Ariasmos. No hace falta saber programar.
 
-Ariasmos es un programa de Windows con su propia ventana. Se instala con el mismo instalador en cada computadora, de una de dos formas:
+Aries es un programa de Windows con su propia ventana. Se instala con el mismo instalador en cada computadora, de una de dos formas:
 
 - **Computadora principal**: guarda los datos del negocio y da servicio a las demás. Si el negocio usa una sola computadora, es esta.
 - **Computadora adicional**: solo instala el programa y se conecta a la principal con un **archivo de conexión**.
@@ -36,11 +36,11 @@ Ariasmos es un programa de Windows con su propia ventana. Se instala con el mism
 7. Si este equipo **reemplaza a otro** donde ya usabas el sistema, marca «Restaurar desde un respaldo» y sigue la guía [RESTAURAR.md](RESTAURAR.md). Si es una instalación nueva, déjala sin marcar.
 8. Haz clic en **Instalar** y espera. Tarda unos minutos: prepara la base de datos, los tres servicios del sistema, el certificado del servidor, el archivo de conexión de esta computadora y la regla del cortafuegos. Si a Windows le falta el componente **WebView2** de Microsoft (algunos Windows 10 antiguos), el instalador lo instala con el instalador oficial de Microsoft; para eso esa computadora necesita internet.
 9. Al terminar, el instalador muestra el **token del asistente**. Haz clic en **Copiar**. Ese token se pide una sola vez y no se guarda en ningún lado.
-10. Deja marcada la casilla «Abrir Ariasmos» y haz clic en **Finalizar**.
+10. Deja marcada la casilla «Abrir Aries» y haz clic en **Finalizar**.
 
-El instalador deja un acceso directo **Ariasmos** en el escritorio y en el menú Inicio, con el medallón negro del jinete. Abre la ventana del programa: primero aparece la presentación de Ariasmos con su versión mientras arranca y después la primera pantalla. El asistente muestra a la izquierda la lista de pasos y en cuál vas.
+El instalador deja un acceso directo **Aries** en el escritorio y en el menú Inicio, con el medallón negro del jinete. Abre la ventana del programa: primero aparece la presentación de Aries con su versión mientras arranca y después la primera pantalla. El asistente muestra a la izquierda la lista de pasos y en cuál vas.
 
-Si perdiste el token antes de terminar el asistente: menú Inicio → **Ariasmos** → **Generar token nuevo del asistente**. Pide permiso de administrador y muestra un token nuevo; el anterior deja de servir.
+Si perdiste el token antes de terminar el asistente: menú Inicio → **Aries** → **Generar token nuevo del asistente**. Pide permiso de administrador y muestra un token nuevo; el anterior deja de servir.
 
 ### Instalación sin preguntas
 
@@ -55,7 +55,7 @@ Sin `/PUERTO` se usa el que ya tenía la computadora o el propuesto. Una computa
 
 ## 3. Asistente de primer uso
 
-La primera vez que abres Ariasmos en la computadora principal aparece el asistente. Los pasos aparecen numerados en la lista de la izquierda. Cada paso dice para qué sirve, trae los valores de fábrica puestos y pliega lo avanzado bajo **Más opciones**. Desde el paso 3, **Atrás** regresa al paso anterior sin perder lo que ya escribiste en el actual, y los pasos ya hechos de la lista de la izquierda se pueden abrir para revisarlos. Los pasos marcados como opcionales se pueden omitir y completar después desde *Configuración*; los valores de fábrica sirven para empezar a trabajar el mismo día.
+La primera vez que abres Aries en la computadora principal aparece el asistente. Los pasos aparecen numerados en la lista de la izquierda. Cada paso dice para qué sirve, trae los valores de fábrica puestos y pliega lo avanzado bajo **Más opciones**. Desde el paso 3, **Atrás** regresa al paso anterior sin perder lo que ya escribiste en el actual, y los pasos ya hechos de la lista de la izquierda se pueden abrir para revisarlos. Los pasos marcados como opcionales se pueden omitir y completar después desde *Configuración*; los valores de fábrica sirven para empezar a trabajar el mismo día.
 
 1. **Datos del negocio**: pega el token, escribe el nombre, elige la zona horaria de la lista (escribe una ciudad en el buscador para encontrarla; cada zona muestra su diferencia con la hora universal y el asistente propone la de esta computadora), la moneda y la plantilla (viene marcada la genérica), y marca si el negocio lleva **inventario** de artículos (se puede cambiar después en *Configuración → Inventario*). Plantillas incluidas: **genérica** (sirve tal cual a la mayoría), **escuela**, **gimnasio o club**, **academia o talleres**, **rentas** y **servicios con cuota**; cada una trae su vocabulario, conceptos y periodicidades (mensual, quincenal o semanal), sin importes. También puedes importar un archivo de plantilla. La plantilla trae además los conceptos que se cobran por cantidad (en escuela, «Libros») y las **reglas de rezago** de arranque con su contexto (por ejemplo, en escuela, «Pago atrasado» a los 10 días y «No puede pasar» a los 30), todas editables después; las reglas solo llegan en una instalación nueva. Los límites de adeudo empiezan en «Ilimitado».
 2. **Vocabulario y conceptos**: cómo se llaman las personas a las que se cobra, su número, la lista de todos ellos, el descuento autorizado y la venta sin registro, y qué conceptos se cobran. Se puede dejar como viene.
@@ -99,30 +99,30 @@ Si te saltaste ese paso, Dirección verá un aviso en el inicio hasta que la gua
 
 Tu licencia dice cuántas computadoras puede usar el negocio, la principal incluida. Cuando todas están en uso, el programa no deja aprobar otra: quita una en **Equipos** o pide que te amplíen la licencia (el cambio llega con la siguiente renovación). Las computadoras que ya estaban aprobadas nunca se desconectan por esto. Sin licencia, o si la licencia no trae tope, no hay límite.
 
-Cada computadora adicional instala el programa Ariasmos con el mismo instalador y se conecta a la principal con un **archivo de conexión**. No instala Python, servicios ni reglas del cortafuegos, y no guarda datos del negocio.
+Cada computadora adicional instala el programa Aries con el mismo instalador y se conecta a la principal con un **archivo de conexión**. No instala Python, servicios ni reglas del cortafuegos, y no guarda datos del negocio.
 
-El archivo de conexión lleva tres cosas: la **dirección** de la computadora principal (su nombre o su IP), el **puerto** y la **huella SHA-256** de su certificado. La huella es la que permite que el programa compruebe que habla con tu computadora principal y no con otra: Ariasmos se niega a conectarse si el certificado no coincide. No contiene contraseñas ni datos del negocio, pero quien lo cambiara podría apuntar una computadora a otro servidor: **pásalo con una memoria USB o en persona, nunca por correo ni por un chat**.
+El archivo de conexión lleva tres cosas: la **dirección** de la computadora principal (su nombre o su IP), el **puerto** y la **huella SHA-256** de su certificado. La huella es la que permite que el programa compruebe que habla con tu computadora principal y no con otra: Aries se niega a conectarse si el certificado no coincide. No contiene contraseñas ni datos del negocio, pero quien lo cambiara podría apuntar una computadora a otro servidor: **pásalo con una memoria USB o en persona, nunca por correo ni por un chat**.
 
 1. En la computadora principal, entra con un usuario de Supervisión o Dirección y abre **Equipos** → **Conectar otra computadora**.
 2. Elige la dirección (de preferencia el nombre del equipo; una IP solo sirve mientras no cambie) y haz clic en **Descargar el archivo de conexión**. Elige dónde guardarlo, por ejemplo la memoria USB. Queda registrado en la bitácora.
 3. En la otra computadora, ejecuta el instalador (pasos 1 a 4 de la sección 2), elige **Computadora adicional** y, cuando lo pida, elige el archivo de conexión con **Examinar**. El instalador lo revisa y lo guarda en `C:\ProgramData\Ariasmos\conexion.json`, que solo un administrador puede cambiar.
-4. Abre **Ariasmos** desde el escritorio. La primera vez esa computadora queda **pendiente**: apruébala en la computadora principal en **Equipos**.
+4. Abre **Aries** desde el escritorio. La primera vez esa computadora queda **pendiente**: apruébala en la computadora principal en **Equipos**.
 
-Ninguna computadora instala el certificado del servidor en Windows: el programa Ariasmos reconoce a la computadora principal por la huella del archivo de conexión, y es la única forma soportada de usar el sistema.
+Ninguna computadora instala el certificado del servidor en Windows: el programa Aries reconoce a la computadora principal por la huella del archivo de conexión, y es la única forma soportada de usar el sistema.
 
 El certificado de la computadora principal vence en **10 años**. Cuando falten 60 días o menos, quienes aprueban equipos verán un aviso en el inicio. Basta con volver a ejecutar el instalador en la computadora principal (sección 7): genera un certificado nuevo y después hay que llevar un archivo de conexión nuevo a cada computadora adicional y volver a ejecutar ahí el instalador. Lo mismo si cambia el nombre de la computadora principal.
 
-Si el programa de una computadora adicional es más viejo que el de la principal, Ariasmos lo avisa en esa computadora: instálale la versión nueva con el mismo instalador.
+Si el programa de una computadora adicional es más viejo que el de la principal, Aries lo avisa en esa computadora: instálale la versión nueva con el mismo instalador.
 
 ## 6. Dar permiso a una carpeta
 
 El sistema corre con una cuenta de Windows limitada que, por seguridad, no puede escribir en las carpetas personales de los usuarios. Si quieres que los cortes, los respaldos o la carpeta vigilada del banco estén, por ejemplo, en una carpeta de OneDrive de tu usuario:
 
 1. En la computadora principal, en la pantalla de **Destinos de cortes**, de **Respaldos** o de **Carpeta vigilada del banco**, elige la carpeta con **Examinar…** y guarda.
-2. Si la pantalla dice que el servicio no tiene permiso para escribir en la carpeta, aparece el botón **Dar permiso**. Ariasmos muestra qué carpeta es y pide confirmación; después Windows pide la confirmación de un administrador. El permiso se da sobre esa carpeta únicamente.
+2. Si la pantalla dice que el servicio no tiene permiso para escribir en la carpeta, aparece el botón **Dar permiso**. Aries muestra qué carpeta es y pide confirmación; después Windows pide la confirmación de un administrador. El permiso se da sobre esa carpeta únicamente.
 3. Guarda la carpeta otra vez.
 
-Las carpetas son siempre del disco de la computadora principal, así que **Examinar…** y **Dar permiso** solo aparecen ahí. También puedes usar menú Inicio → **Ariasmos** → **Dar permiso a una carpeta** y escribir la ruta. La herramienta no acepta carpetas de red, enlaces, unidades completas ni carpetas del sistema o del programa.
+Las carpetas son siempre del disco de la computadora principal, así que **Examinar…** y **Dar permiso** solo aparecen ahí. También puedes usar menú Inicio → **Aries** → **Dar permiso a una carpeta** y escribir la ruta. La herramienta no acepta carpetas de red, enlaces, unidades completas ni carpetas del sistema o del programa.
 
 ## 7. Actualizar
 
@@ -132,7 +132,7 @@ Si Dirección activó las **actualizaciones del programa** (*Configuración → 
 
 1. Alguien elige **Descargar** en el aviso. El servicio baja el instalador a `C:\ProgramData\Ariasmos\instancia\actualizaciones\` (no se sirve por la red) y comprueba su tamaño y su huella contra el aviso firmado.
 2. Cuando el aviso dice **«Lista para instalar»**, haz un respaldo (menú **Respaldos**) y pide que se cierren los turnos de caja.
-3. En el servidor: menú Inicio → **Ariasmos** → **Instalar actualización**. Acepta el permiso de administrador. La herramienta vuelve a comprobar la firma y la huella, copia el instalador a una carpeta propia, te pide escribir `SI` y abre el instalador. Si algo no coincide, no ejecuta nada.
+3. En el servidor: menú Inicio → **Aries** → **Instalar actualización**. Acepta el permiso de administrador. La herramienta vuelve a comprobar la firma y la huella, copia el instalador a una carpeta propia, te pide escribir `SI` y abre el instalador. Si algo no coincide, no ejecuta nada.
 4. Sigue los pasos del instalador como en la actualización a mano (abajo, desde el paso 2).
 
 Si esta copia del programa no trae llaves de actualización, la opción no se puede activar y se actualiza a mano.
@@ -156,7 +156,7 @@ La base de datos se actualiza sola y todo sigue funcionando igual, con un cambio
 
 ## 8. Desinstalar
 
-Panel de control → Programas → **Ariasmos** → Desinstalar (o menú Inicio → Ariasmos → Desinstalar Ariasmos).
+Panel de control → Programas → **Aries** → Desinstalar (o menú Inicio → Aries → Desinstalar Aries).
 
 - En la computadora principal se detienen y quitan los servicios y la regla del cortafuegos. Si una versión anterior había instalado el certificado del servidor en Windows, también se quita.
 - En una computadora adicional se quitan el programa y su archivo de conexión.
@@ -169,5 +169,5 @@ Panel de control → Programas → **Ariasmos** → Desinstalar (o menú Inicio 
 - El registro de la instalación está en `C:\ProgramData\Ariasmos\registros\instalacion.log`.
 - Los registros de los tres servicios (`AriasmosWeb`, `AriasmosTrabajador`, `AriasmosTLS`) están en la misma carpeta.
 - Si el puerto elegido está ocupado por otro programa, el instalador lo dice: elige otro.
-- Si Ariasmos dice que no puede conectarse con el servidor, revisa que la computadora principal esté encendida y en la misma red, y usa **Reintentar**. Si dice que el certificado es distinto, la computadora principal cambió de certificado: lleva un archivo de conexión nuevo.
-- El registro de la ventana de Ariasmos de cada usuario está en `%LOCALAPPDATA%\Ariasmos\registro.log`.
+- Si Aries dice que no puede conectarse con el servidor, revisa que la computadora principal esté encendida y en la misma red, y usa **Reintentar**. Si dice que el certificado es distinto, la computadora principal cambió de certificado: lleva un archivo de conexión nuevo.
+- El registro de la ventana de Aries de cada usuario está en `%LOCALAPPDATA%\Ariasmos\registro.log`.

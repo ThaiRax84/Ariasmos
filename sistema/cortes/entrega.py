@@ -13,6 +13,7 @@ from auditoria.models import Evento
 from configuracion.models import Negocio
 from nucleo import sobre
 from nucleo.cadena import canonico
+from nucleo import marca
 from proyecto import instancia
 
 from . import salida
@@ -64,7 +65,7 @@ def validar_ruta(texto, crear=True):
         except PermissionError:
             raise ErrorEntrega(
                 "El servicio no tiene permiso para escribir en esa carpeta. En el equipo donde está instalado, abre «Dar permiso a una carpeta» "
-                "desde el menú Inicio (Ariasmos), escribe esta ruta y vuelve a intentarlo."
+                f"desde el menú Inicio ({marca.NOMBRE}), escribe esta ruta y vuelve a intentarlo."
             )
         except OSError as error:
             raise ErrorEntrega(f"No se puede escribir en la carpeta: {error.strerror or error}")

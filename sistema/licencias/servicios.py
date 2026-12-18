@@ -280,7 +280,7 @@ def _anotar_intento(resultado):
     return resultado
 
 
-def _intentar(ruta, tipo, huella, privada, adicional, momento, campos=None):
+def _cuerpo_firmado(tipo, huella, privada, adicional, momento, campos=None):
     sello = secrets.token_hex(16)
     carga = {
         **(campos or {}),
@@ -292,24 +292,42 @@ def _intentar(ruta, tipo, huella, privada, adicional, momento, campos=None):
         "sello": sello,
         "version": version.actual(),
     }
-    estado, respuesta = cliente.enviar(
-        ruta, {**adicional, **licencia.firmar(carga, privada)}
-    )
+    return {**adicional, **licencia.firmar(carga, privada)}, sello
+
+
+def _intentar(ruta, tipo, huella, privada, adicional, momento, campos=None, limite=None):
+    cuerpo, sello = _cuerpo_firmado(tipo, huella, privada, adicional, momento, campos)
+    opciones = {} if limite is None else {"limite": limite}
+    estado, respuesta = cliente.enviar(ruta, cuerpo, **opciones)
     return estado, respuesta, sello
 
 
-def _enviar_firmado(ruta, tipo, huella, privada, adicional, campos=None):
+def _enviar_firmado(ruta, tipo, huella, privada, adicional, campos=None, limite=None):
     momento = momento_efectivo()
     estado, respuesta, sello = _intentar(
-        ruta, tipo, huella, privada, adicional, momento, campos
+        ruta, tipo, huella, privada, adicional, momento, campos, limite
     )
     if estado == 403:
         hora = cliente.hora_central()
         if hora is not None and abs(hora - momento) > politica.DESFASE_PARA_REINTENTO:
             estado, respuesta, sello = _intentar(
-                ruta, tipo, huella, privada, adicional, hora, campos
+                ruta, tipo, huella, privada, adicional, hora, campos, limite
             )
     return estado, respuesta, sello
+
+
+def cuerpo_firmado(accion, datos):
+    huella, privada = identidad()
+    cuerpo, _ = _cuerpo_firmado(
+        "servicio", huella, privada, {"instalacion": huella}, momento_efectivo(),
+        {"accion": accion, "datos": datos},
+    )
+    return cuerpo
+
+
+def negocio_de_licencia():
+    actual, carga = _leer()
+    return carga["negocio"] if actual.estado in ("vigente", "gracia") else None
 
 
 def _aplicar_acuse(acuse, sello, huella):
@@ -402,7 +420,7 @@ def servicios_disponibles():
     )
 
 
-def _pedir_firmado(ruta, accion, datos, adjunto):
+def _pedir_firmado(ruta, accion, datos, adjunto, limite):
     if not servicios_disponibles():
         return 0, {}
     huella, privada = identidad()
@@ -410,16 +428,16 @@ def _pedir_firmado(ruta, accion, datos, adjunto):
     if adjunto is not None:
         adicional["adjunto"] = base64.b64encode(adjunto).decode("ascii")
     estado, respuesta, sello = _enviar_firmado(
-        ruta, "servicio", huella, privada, adicional, {"accion": accion, "datos": datos}
+        ruta, "servicio", huella, privada, adicional, {"accion": accion, "datos": datos}, limite
     )
     if estado == 200 and not _aplicar_acuse(respuesta.get("acuse"), sello, huella):
         return 0, {}
     return estado, respuesta
 
 
-def pedir(ruta, accion, datos, adjunto=None):
+def pedir(ruta, accion, datos, adjunto=None, limite=None):
     try:
-        return _pedir_firmado(ruta, accion, datos, adjunto)
+        return _pedir_firmado(ruta, accion, datos, adjunto, limite)
     except cliente.SinConexion:
         return 0, {}
     except Exception:

@@ -19,7 +19,7 @@
 <script src="{% static 'js/mensajes.js' %}" defer></script>
 {% block cabeza %}{% endblock %}
 </head>
-<body{% block clase_cuerpo %}{% endblock %} data-simbolo="{{ moneda.simbolo }}"{% if user.is_authenticated %} data-pulso="{% url 'pulso' %}"{% endif %}{% if "registrar_pago_efectivo" in permisos %} data-cobrar="{% url 'cobros:buscar' %}"{% endif %}>
+<body{% block clase_cuerpo %}{% endblock %} data-simbolo="{{ moneda.simbolo }}" data-programa="{{ programa.nombre }}"{% if user.is_authenticated %} data-pulso="{% url 'pulso' %}"{% endif %}{% if "registrar_pago_efectivo" in permisos %} data-cobrar="{% url 'cobros:buscar' %}"{% endif %}>
 <a class="saltar" href="#contenido">Saltar al contenido</a>
 <div class="franja"></div>
 {% block barra %}
@@ -29,7 +29,7 @@
     <button class="flecha" type="button" data-ir-adelante aria-label="Adelante (Alt + flecha derecha)" title="Adelante"></button>
   </div>
   <a class="marcas" href="{% if user.is_authenticated %}{% url 'inicio' %}{% else %}{% url 'entrar' %}{% endif %}">
-    <span class="marca-ariasmos"><img class="medallon" src="{% static 'marca/grifo-medallon.jpg' %}" alt="" width="46" height="46"><span class="nombre-ariasmos">ARIASMOS</span></span>
+    <span class="marca-ariasmos"><img class="medallon" src="{% static 'marca/grifo-medallon.jpg' %}" alt="" width="46" height="46"><span class="nombre-ariasmos">{{ programa.nombre_mayusculas }}</span></span>
     {% if negocio %}<span class="separador-marcas"></span>
     <span class="marca-negocio">{% if user.is_authenticated and marca.logo %}<img class="logo-negocio" src="{% url 'marca_logo' %}?v={{ marca.version }}" alt="Logotipo de {{ negocio.nombre }}" width="56" height="56">{% endif %}<span class="nombre-negocio">{{ negocio.nombre }}</span></span>{% endif %}
   </a>
@@ -54,7 +54,7 @@
 </header>
 {% endblock %}
 <main class="contenido" id="contenido">
-  {% if programa.viejo %}<p class="mensaje warning aviso-programa" role="status">El programa Ariasmos de esta computadora (ver. {{ programa.version }}) es más viejo que el del servidor (ver. {{ version }}). Instala en esta computadora la versión nueva con el mismo instalador que se usó en la computadora principal.</p>{% endif %}
+  {% if programa.viejo %}<p class="mensaje warning aviso-programa" role="status">El programa {{ programa.nombre }} de esta computadora (ver. {{ programa.version }}) es más viejo que el del servidor (ver. {{ version }}). Instala en esta computadora la versión nueva con el mismo instalador que se usó en la computadora principal.</p>{% endif %}
   {% if banda_licencia %}<p class="mensaje {{ banda_licencia.clase }} banda-licencia" role="status">{{ banda_licencia.texto }}{% if banda_licencia.enlace %} <a href="{{ banda_licencia.enlace }}">Ir a la licencia</a>{% endif %}</p>{% endif %}
   {% if messages %}
   <ul class="mensajes">{% for m in messages %}{% if m.tags != "success" %}<li class="mensaje {{ m.tags }}">{{ m }}</li>{% endif %}{% endfor %}</ul>
@@ -62,7 +62,7 @@
   {% endif %}
   {% block contenido %}{% endblock %}
 </main>
-{% block pie %}<footer class="pie-pagina">Ariasmos {{ version }}</footer>{% endblock %}
+{% block pie %}<footer class="pie-pagina">{{ programa.nombre }} {{ version }}</footer>{% endblock %}
 {% if user.is_authenticated %}{% include "comun/_dialogos.html" %}{% endif %}
 </body>
 </html>

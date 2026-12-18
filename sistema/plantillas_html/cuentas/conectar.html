@@ -4,7 +4,7 @@
   <div class="encabezado-texto">
     <span class="antetitulo">Equipos</span>
     <h1>Conectar otra computadora</h1>
-    <p class="subtitulo">Cada computadora adicional instala el programa Ariasmos y se conecta a esta con un archivo de conexión.</p>
+    <p class="subtitulo">Cada computadora adicional instala el programa {{ programa.nombre }} y se conecta a esta con un archivo de conexión.</p>
   </div>
 </div>
 {% if certificado %}
@@ -30,8 +30,8 @@
 {% endif %}
 <ol class="pasos">
   <li>Descarga aquí el archivo de conexión y cópialo a una memoria USB.</li>
-  <li>En la otra computadora (con Windows y en la misma red), ejecuta el mismo instalador de Ariasmos, elige <strong>Computadora adicional</strong> y, cuando lo pida, elige el archivo de conexión.</li>
-  <li>Abre Ariasmos desde el escritorio. La computadora quedará pendiente de aprobación: apruébala en <a href="{% url 'dispositivos' %}">Equipos</a>.</li>
+  <li>En la otra computadora (con Windows y en la misma red), ejecuta el mismo instalador de {{ programa.nombre }}, elige <strong>Computadora adicional</strong> y, cuando lo pida, elige el archivo de conexión.</li>
+  <li>Abre {{ programa.nombre }} desde el escritorio. La computadora quedará pendiente de aprobación: apruébala en <a href="{% url 'dispositivos' %}">Equipos</a>.</li>
 </ol>
 <p>Si el certificado de este servidor cambia (por ejemplo, porque cambió el nombre del equipo), genera un archivo nuevo y vuelve a ejecutar el instalador en cada computadora adicional.</p>
 {% else %}

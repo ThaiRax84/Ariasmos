@@ -6,7 +6,7 @@
   <div class="encabezado-texto">
     <span class="antetitulo"><a href="{% url 'configuracion:indice' %}">Configuración</a> · Marca del negocio</span>
     <h1>Marca del negocio</h1>
-    <p class="subtitulo">El logo y los colores aparecen en la barra, los botones y el recibo. Sin colores se usan los de Ariasmos; sin logo, solo el nombre del negocio.</p>
+    <p class="subtitulo">El logo y los colores aparecen en la barra, los botones y el recibo. Sin colores se usan los de {{ programa.nombre }}; sin logo, solo el nombre del negocio.</p>
   </div>
 </div>
 <div class="columnas mitades">
@@ -30,7 +30,7 @@
     <form method="post" class="acciones">
       {% csrf_token %}
       <input type="hidden" name="accion" value="sin_colores">
-      <button class="boton secundario" type="submit" data-confirmar="Se dejarán de usar los colores del negocio y volverán los de Ariasmos.">Usar los colores de Ariasmos</button>
+      <button class="boton secundario" type="submit" data-confirmar="Se dejarán de usar los colores del negocio y volverán los de {{ programa.nombre }}.">Usar los colores de {{ programa.nombre }}</button>
     </form>
     {% endif %}
   </section>
@@ -60,7 +60,7 @@
       <h2>Lectura</h2>
       <ul class="lista-estado">
         <li><span class="renglon-texto"><span class="renglon-titulo">Texto blanco sobre el color principal</span><span class="renglon-detalle">Contraste {{ contrastes.blanco_sobre_principal }}:1; se pide 4.5:1 o más.</span></span>{% if contrastes.botones_con_tinta %}<span class="estado aviso">Botones con la tinta</span>{% else %}<span class="estado bien">Bien</span>{% endif %}</li>
-        <li><span class="renglon-texto"><span class="renglon-titulo">Color del texto</span><span class="renglon-detalle">{% if contrastes.tinta_es_principal %}El principal es lo bastante oscuro (7:1 o más) y se usa para el texto.{% else %}El principal no es lo bastante oscuro para el texto: se usa la tinta de Ariasmos.{% endif %}</span></span><span class="estado calma">Automático</span></li>
+        <li><span class="renglon-texto"><span class="renglon-titulo">Color del texto</span><span class="renglon-detalle">{% if contrastes.tinta_es_principal %}El principal es lo bastante oscuro (7:1 o más) y se usa para el texto.{% else %}El principal no es lo bastante oscuro para el texto: se usa la tinta de {{ programa.nombre }}.{% endif %}</span></span><span class="estado calma">Automático</span></li>
       </ul>
     </section>
     {% endif %}

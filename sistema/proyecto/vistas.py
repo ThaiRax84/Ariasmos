@@ -120,6 +120,8 @@ def marca_logo(request):
         raise Http404
     try:
         contenido = marca_negocio.leer_logo(actual)
+    except comprobantes.ArchivoEnOtraComputadora:
+        raise Http404
     except (OSError, comprobantes.ComprobanteInvalido, marca_negocio.MarcaInvalida):
         marca_negocio.avisar_logo_alterado(actual, request)
         raise Http404

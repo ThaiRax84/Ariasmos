@@ -10,6 +10,7 @@ from cuentas.decoradores import requiere_permiso
 from banco.models import MedioPago
 from caja.models import Caja, Denominacion
 from cobros.models import Cargo, Pago
+from nucleo import marca as marca_programa
 from titulares.models import Agrupacion, CampoContacto, MotivoBaja, RelacionContacto
 
 from . import marca as marca_negocio
@@ -367,7 +368,7 @@ def marca(request):
                     return redirect("configuracion:marca")
             elif accion == "sin_colores":
                 marca_negocio.guardar_colores("", "", request.user, request)
-                messages.success(request, "Se usan otra vez los colores de Ariasmos.")
+                messages.success(request, f"Se usan otra vez los colores de {marca_programa.NOMBRE}.")
                 return redirect("configuracion:marca")
             elif accion == "logo":
                 logo = FormularioLogo(request.POST, request.FILES)

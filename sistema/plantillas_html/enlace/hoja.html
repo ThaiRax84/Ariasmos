@@ -1,0 +1,39 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Hoja de recuperación</title>
+<link rel="icon" type="image/png" href="{% static 'marca/favicon.png' %}">
+<link rel="stylesheet" href="{% static 'css/sistema.css' %}">
+<link rel="stylesheet" href="{% static 'enlace/enlace.css' %}">
+<script src="{% static 'js/sistema.js' %}" defer></script>
+</head>
+<body class="pagina-hoja">
+<div class="no-imprimir hoja-aviso">
+  <p class="mensaje warning" role="alert">Esta hoja solo se muestra ahora. Guárdala impresa fuera de la computadora.</p>
+  <div class="acciones">
+    <button class="boton grande" type="button" id="imprimir">Imprimir</button>
+    <a class="boton secundario" href="{% url 'enlace:inicio' %}">Ya la guardé</a>
+  </div>
+</div>
+<article class="hoja-recuperacion">
+  <header class="hoja-cabeza">
+    <img class="medallon hoja-medallon" src="{% static 'marca/grifo-medallon.jpg' %}" alt="" width="72" height="72">
+    {% if marca.logo %}<img class="hoja-logo" src="{% url 'marca_logo' %}?v={{ marca.version }}" alt="Logotipo de {{ negocio.nombre }}" width="72" height="72">{% endif %}
+    <div><h1>Hoja de recuperación</h1>{% if negocio %}<p>{{ negocio.nombre }}</p>{% endif %}</div>
+  </header>
+  <section aria-labelledby="clave-titulo">
+    <h2 id="clave-titulo">Clave</h2>
+    <p class="hoja-clave">{{ hoja.clave_texto }}</p>
+  </section>
+  <dl class="hoja-datos">
+    <dt>Negocio</dt><dd>{{ hoja.negocio }}</dd>
+    <dt>Fecha</dt><dd>{{ hoja.fecha|date:"d/m/Y" }}</dd>
+    <dt>Huella de los datos</dt><dd class="hoja-huella">{{ hoja.huella_corta }}</dd>
+  </dl>
+  <p class="hoja-nota">Con esta hoja se pueden recuperar los datos si se pierden todas las computadoras. Sin la hoja y sin computadoras, no hay forma de recuperarlos. Guárdala fuera de la computadora.</p>
+</article>
+</body>
+</html>

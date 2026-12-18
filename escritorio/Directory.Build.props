@@ -11,9 +11,9 @@
     <FileVersion>$(VersionAriasmos).0</FileVersion>
     <InformationalVersion>$(VersionAriasmos)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <Product>Ariasmos</Product>
-    <Company>Ariasmos</Company>
-    <Authors>Ariasmos</Authors>
+    <Product>Aries</Product>
+    <Company>Ataraxia</Company>
+    <Authors>Ataraxia</Authors>
     <NeutralLanguage>es-MX</NeutralLanguage>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>

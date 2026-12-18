@@ -40,7 +40,7 @@
       <div class="qr-recibo">{{ qr }}</div>
       <div><span class="etiqueta">Código de verificación</span><span class="codigo">{{ recibo.codigo }}</span><span class="pie">Recibió: <strong>{{ pago.registrado_por|default:"importación automática del banco" }}</strong></span></div>
     </div>
-    <footer class="hoja-pie"><span>Comprueba este recibo con el QR o con su código.</span><span class="hecho-con">Hecho con <b>ARIASMOS</b></span></footer>
+    <footer class="hoja-pie"><span>Comprueba este recibo con el QR o con su código.</span><span class="hecho-con">Hecho con <b>{{ programa.nombre_mayusculas }}</b></span></footer>
   </article>
 </div>
 {% endblock %}

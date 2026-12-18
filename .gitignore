@@ -22,3 +22,6 @@ media/
 
 escritorio/**/bin/
 escritorio/**/obj/
+
+build/
+mac/.build/

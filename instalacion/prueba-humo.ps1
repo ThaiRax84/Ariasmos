@@ -241,16 +241,16 @@ function Comprobar-Programa {
     if (-not (Test-Path -LiteralPath $Exe)) { Fallar 'No se instaló Ariasmos.exe.' }
     $info = (Get-Item -LiteralPath $Exe).VersionInfo
     $version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\VERSION') -Raw).Trim()
-    if ($info.ProductName -ne 'Ariasmos' -or -not "$($info.ProductVersion)".StartsWith($version)) { Fallar "Ariasmos.exe no es Ariasmos $version ($($info.ProductName) $($info.ProductVersion))." }
+    if ($info.ProductName -ne 'Aries' -or -not "$($info.ProductVersion)".StartsWith($version)) { Fallar "Ariasmos.exe no es Aries $version ($($info.ProductName) $($info.ProductVersion))." }
     $clave = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Ariasmos' -ErrorAction SilentlyContinue
     if ($null -eq $clave -or $clave.Modo -ne $ModoEsperado) { Fallar "El registro no marca la computadora como $ModoEsperado." }
     $shell = New-Object -ComObject WScript.Shell
-    foreach ($acceso in @((Join-Path $Escritorio 'Ariasmos.lnk'), (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Ariasmos\Ariasmos.lnk'))) {
+    foreach ($acceso in @((Join-Path $Escritorio 'Aries.lnk'), (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Aries\Aries.lnk'))) {
         if (-not (Test-Path -LiteralPath $acceso)) { Fallar "Falta el acceso directo $acceso." }
         $destino = $shell.CreateShortcut($acceso).TargetPath
         if ($destino -ne $Exe) { Fallar "El acceso directo $acceso apunta a $destino." }
     }
-    $web = @(Get-ChildItem -Path $Escritorio, (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Ariasmos') -Filter '*.url' -ErrorAction SilentlyContinue)
+    $web = @(Get-ChildItem -Path $Escritorio, (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Aries') -Filter '*.url' -ErrorAction SilentlyContinue)
     if ($web.Count -gt 0) { Fallar "Hay accesos directos a direcciones web: $($web.FullName -join ', ')." }
     Paso "Ariasmos.exe $($info.ProductVersion) instalado como $ModoEsperado, con accesos directos solo a Ariasmos.exe"
 }
@@ -360,7 +360,12 @@ try {
     Comprobar-SinSecretos
 
     $antes = Get-Content -LiteralPath (Join-Path $Instancia 'configuracion.json') -Raw | ConvertFrom-Json
+    $accesoViejo = Join-Path $Escritorio 'Ariasmos.lnk'
+    $grupoViejo = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Ariasmos'
+    Copy-Item -LiteralPath (Join-Path $Escritorio 'Aries.lnk') -Destination $accesoViejo
+    New-Item -ItemType Directory -Path $grupoViejo -Force | Out-Null
     Instalar -Nombre 'actualizacion'
+    if ((Test-Path -LiteralPath $accesoViejo) -or (Test-Path -LiteralPath $grupoViejo)) { Fallar 'La actualización dejó el acceso directo o el grupo del menú Inicio con el nombre viejo.' }
     Esperar-Servicios
     $actualizada = Leer-Conexion -Ruta $Conexion
     if ($actualizada.huella -ne $principal.huella -or $actualizada.puerto -ne $Puerto) { Fallar 'La actualización cambió el certificado o el puerto sin que hiciera falta.' }
@@ -431,7 +436,7 @@ try {
     Desinstalar -Nombre 'adicional'
     if (Test-Path -LiteralPath $Conexion) { Fallar 'La desinstalación de la adicional dejó conexion.json.' }
     if (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Ariasmos') { Fallar 'La desinstalación dejó la clave del registro.' }
-    if (Test-Path -LiteralPath (Join-Path $Escritorio 'Ariasmos.lnk')) { Fallar 'La desinstalación dejó el acceso directo.' }
+    if (Test-Path -LiteralPath (Join-Path $Escritorio 'Aries.lnk')) { Fallar 'La desinstalación dejó el acceso directo.' }
     Paso 'Desinstalación de la adicional correcta'
 }
 catch {

@@ -1,6 +1,7 @@
 import re
 
 from configuracion.models import vocabulario
+from nucleo import marca
 
 PATRON = re.compile(r"\[([^\[\]]*)\]")
 LARGO_MAXIMO_TEXTO = 900
@@ -60,7 +61,7 @@ def validar(texto):
     for nombre in usadas(texto):
         if nombre not in EJEMPLOS:
             raise ValueError(
-                f"«[{nombre}]» no es un dato que Ariasmos conozca. Toca un botón de datos para ponerlo bien."
+                f"«[{nombre}]» no es un dato que {marca.NOMBRE} conozca. Toca un botón de datos para ponerlo bien."
             )
     sin_datos = PATRON.sub("", texto)
     if "[" in sin_datos or "]" in sin_datos:

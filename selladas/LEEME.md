@@ -179,3 +179,23 @@ Pruebas de ataque escritas contra la sección 8 del contrato 1.0.2 antes de cons
 - A9: factura de inscripción en efectivo, familia «Familia …» en Cobrar y saludo por hora (zona del negocio America/Tijuana).
 
     python -m pytest -q selladas/prueba_de_usuario -p no:randomly
+## Fase 1.2.0 · 1 (nombre visible «Aries»)
+
+Pruebas de ataque escritas contra la «Lista cerrada de ataques» del contrato 1.2.0 (nombre) antes de construir, en `nombre/` (15 pruebas). Ayudas en `nombre/ayudas.py`; reutilizan `pruebas.conftest`, `pruebas.libro_ayudas`, `pruebas.actualizaciones_ayudas` y `licencia_autenticador`.
+
+- `test_identificadores.py` (ataques 1 a 7): licencia y aviso de actualización firmados con `ariasmos`, sobre con la marca vieja armado byte a byte, archivo de conexión (Python, patrón de `conexion.ps1` y constantes de C#), respaldo `ariasmos-….respaldo`, cookie `ariasmos_recordado` y cabeceras `X-Ariasmos-*`, e identificadores de `ariasmos.iss`, servicios y `.ps1` comparados con valores copiados de `origin/main` (c1b823e). Pasan desde antes.
+- `test_nombre_visible.py` (ataques 8 a 10): entrada, inicio con el aviso «Lista para instalar», recibo, ficha de pago, asistente y licencia vencida (pantalla y texto del bloqueo). «Texto visible» es lo que queda sin etiquetas, atributos, `<script>`, `<style>` ni comentarios. El ataque 9 cambia `nucleo.marca.NOMBRE` con `monkeypatch` (el nombre debe leerse al rendir) y revisa también el PDF del recibo, `Marca.cs`, el `#define NombreVisible` y que ninguna plantilla, `.py` de `sistema/` ni `.js` escriba el nombre a mano. Hoy fallan: `nucleo.marca` no existe.
+
+Ninguna sale a Internet.
+
+    python -m pytest -q selladas/nombre -p no:randomly
+## Fase 1.2.0 Mac (lanzador del modo completo)
+
+Pruebas de ataque escritas contra `contrato-1.2.0-mac.md` (secciones 5.3, 7.3 y 10) antes del código, en `mac/`. Solo lo que corre en Linux sin macOS: el lanzador `mac/Recursos/lanzador_mac.py` y los archivos de dependencias. Hoy fallan porque esos archivos no existen.
+
+- `test_lanzador.py`: ataque 5 (sin cookie o equivocada, otro `Host`, cabeceras `X-Forwarded-*`/`Forwarded`, secreto inválido → salida 2, el secreto no sale en argumentos, entorno, disco, salida ni respuestas) y ataque 10 del lanzador (dos lanzadores sobre los mismos datos no cruzan su secreto; servidor y trabajador mueren al cerrarse su entrada, también si la app muere de golpe; carpetas 0700 y archivos 0600 con umask 022 en el padre).
+- `test_dependencias.py`: ataque 8 estático (`dependencias.json` y `requisitos-mac.txt` con versión y un solo SHA-256 por pieza, iguales a la tabla 7.3 y a `requisitos-windows.txt`).
+- Supuesto: el lanzador busca `app/` en la carpeta padre de la suya (`Contents/Resources/lanzador/` → `Contents/Resources/app/`); las pruebas arman esa forma en una carpeta temporal con enlaces al código. La instancia la crean `manage inicializar --sin-https` y `manage migrate` por el propio lanzador.
+- Fuera (necesitan macOS): ataques 1–4, 6, 7, 9, la construcción del ataque 8 y el candado `aries.lock` del 10.
+
+    python -m pytest -q selladas/mac -p no:randomly

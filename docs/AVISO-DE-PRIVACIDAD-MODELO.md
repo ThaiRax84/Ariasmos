@@ -1,6 +1,6 @@
 # Aviso de privacidad modelo
 
-Texto base para que cada negocio que usa Ariasmos lo adapte. Lo que va entre corchetes lo llena el negocio. Es un modelo: conviene que lo revise un abogado.
+Texto base para que cada negocio que usa Aries (logariasmoús), antes Ariasmos, lo adapte. Lo que va entre corchetes lo llena el negocio. Es un modelo: conviene que lo revise un abogado.
 
 ## Aviso integral
 

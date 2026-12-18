@@ -1,7 +1,7 @@
 <service>
   <id>AriasmosTrabajador</id>
-  <name>Ariasmos Trabajador</name>
-  <description>Tareas periódicas de Ariasmos: cargos, recargos, cortes, entregas, respaldos y verificación de la bitácora.</description>
+  <name>Aries Trabajador</name>
+  <description>Tareas periódicas de Aries: cargos, recargos, cortes, entregas, respaldos y verificación de la bitácora.</description>
   <executable>%BASE%\..\python\python.exe</executable>
   <arguments>-X utf8 -B "%BASE%\..\app\sistema\manage.py" trabajador</arguments>
   <workingdirectory>%BASE%\..\app\sistema</workingdirectory>

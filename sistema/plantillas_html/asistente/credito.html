@@ -16,7 +16,7 @@
     {% include "comun/_campo.html" with campo=formulario.limite %}
     {% include "comun/_campo.html" with campo=formulario.limite_importe %}
     {% include "comun/_campo.html" with campo=formulario.limite_dias %}
-    <p class="ayuda">Puedes llenar uno o los dos. Al llegar al límite, Ariasmos avisa y ya no deja cargar más a cuenta.</p>
+    <p class="ayuda">Puedes llenar uno o los dos. Al llegar al límite, {{ programa.nombre }} avisa y ya no deja cargar más a cuenta.</p>
   </section>
   <section class="panel formulario" data-depende-de="da_credito" data-mostrar-si="si">
     <h2>Lista de adeudos</h2>

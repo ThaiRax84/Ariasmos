@@ -61,7 +61,7 @@ jobs:
         run: |
           python -u -m pytest -v > pruebas.log 2>&1 &
           proceso=$!
-          for vuelta in $(seq 1 84); do
+          for vuelta in $(seq 1 138); do
             if ! kill -0 $proceso 2>/dev/null; then
               codigo=0
               wait $proceso || codigo=$?
@@ -71,7 +71,7 @@ jobs:
             fi
             sleep 10
           done
-          echo "Las pruebas no terminaron en 14 minutos. Final del registro:"
+          echo "Las pruebas no terminaron en 23 minutos. Final del registro:"
           tail -n 150 pruebas.log
           taskkill //F //T //PID "$(cat /proc/$proceso/winpid)" || true
           exit 1
@@ -100,7 +100,7 @@ jobs:
           $version = (Get-Content -LiteralPath VERSION -Raw).Trim()
           $info = (Get-Item -LiteralPath build/escritorio/Ariasmos.exe).VersionInfo
           Write-Host "Ariasmos.exe: $($info.ProductName) $($info.ProductVersion) $($info.FileVersion)"
-          if ($info.ProductName -ne 'Ariasmos') { throw "El nombre del producto de Ariasmos.exe es '$($info.ProductName)'" }
+          if ($info.ProductName -ne 'Aries') { throw "El nombre del producto de Ariasmos.exe es '$($info.ProductName)'" }
           if (-not $info.ProductVersion.StartsWith($version)) { throw "La versión de Ariasmos.exe ($($info.ProductVersion)) no es $version" }
           Get-ChildItem -LiteralPath build/escritorio -Recurse -File | ForEach-Object { Write-Host "  $($_.FullName.Substring((Resolve-Path build/escritorio).Path.Length)) $($_.Length)" }
       - uses: actions/upload-artifact@v4

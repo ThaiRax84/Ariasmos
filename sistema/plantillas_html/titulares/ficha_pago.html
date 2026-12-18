@@ -43,7 +43,7 @@
   </ol>
   {% if pago.cuenta.contacto_dudas %}<p class="ficha-extra">Dudas: {{ pago.cuenta.contacto_dudas }}</p>{% endif %}
   {% if pago.cuenta.nota_adicional %}<p class="ficha-extra">{{ pago.cuenta.nota_adicional|linebreaksbr }}</p>{% endif %}
-  <footer class="ficha-pie"><img src="{% static 'marca/grifo-medallon.jpg' %}" alt="" width="34" height="34"><span>Hecho con</span><span class="ficha-marca">Ariasmos</span></footer>
+  <footer class="ficha-pie"><img src="{% static 'marca/grifo-medallon.jpg' %}" alt="" width="34" height="34"><span>Hecho con</span><span class="ficha-marca">{{ programa.nombre }}</span></footer>
 </article>
 </body>
 </html>

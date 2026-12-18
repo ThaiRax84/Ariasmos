@@ -55,7 +55,7 @@ namespace Ariasmos
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += (origen, evento) => Inesperado(evento.Exception, verificar);
-            Registro.Escribir("Inicio de Ariasmos " + Version + (verificar ? " (verificar)" : string.Empty));
+            Registro.Escribir("Inicio de " + Marca.Nombre + " " + Version + (verificar ? " (verificar)" : string.Empty));
 
             Mutex unica = null;
             EventWaitHandle aviso = null;
@@ -83,8 +83,8 @@ namespace Ariasmos
                 {
                     MessageBox.Show(
                         "No se pudo leer el archivo de conexión de esta computadora:\n\n" + error.Message +
-                        "\n\nVuelve a ejecutar el instalador de Ariasmos y elige el archivo de conexión que se genera en la computadora principal (Equipos, «Conectar otra computadora»).",
-                        "Ariasmos", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        "\n\nVuelve a ejecutar el instalador de " + Marca.Nombre + " y elige el archivo de conexión que se genera en la computadora principal (Equipos, «Conectar otra computadora»).",
+                        Marca.Nombre, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
                 return Codigos.Conexion;
             }
@@ -138,7 +138,7 @@ namespace Ariasmos
             {
                 Environment.Exit(Codigos.Inesperado);
             }
-            MessageBox.Show("Ocurrió un error inesperado en la ventana de Ariasmos:\n\n" + error.Message, "Ariasmos", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show("Ocurrió un error inesperado en la ventana de " + Marca.Nombre + ":\n\n" + error.Message, Marca.Nombre, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 

@@ -1,0 +1,26 @@
+{% extends "asistente/_base.html" %}
+{% load static %}
+{% block cabeza %}<link rel="stylesheet" href="{% static 'enlace/enlace.css' %}"><script src="{% static 'enlace/campos.js' %}" defer></script>{% endblock %}
+{% block asistente %}
+<form method="post" class="formulario angosto" novalidate autocomplete="off">
+  {% csrf_token %}
+  {% if esperando %}
+  <p>En la otra computadora toca «Listo, ya lo tecleé». Cuando lo hayas hecho, continúa aquí.</p>
+  <div class="acciones">
+    <button class="boton grande" type="submit" name="paso" value="continuar">Continuar</button>
+    <button class="boton secundario" type="submit" name="paso" value="reiniciar">Empezar de nuevo</button>
+  </div>
+  {% else %}
+  <button type="submit" class="envio-por-omision" tabindex="-1" aria-hidden="true">Continuar</button>
+  {% if formulario.non_field_errors %}<div class="errores" role="alert">{% for e in formulario.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+  {% if formulario.token %}{% include "comun/_campo.html" with campo=formulario.token %}{% endif %}
+  <div class="campo{% if formulario.codigo.errors %} con-error{% endif %}">
+    <div class="con-ayuda">{{ formulario.codigo.label_tag }}{% include "comun/_ayuda.html" with titulo="código de la otra computadora" texto="Aparece en la computadora que ya usa el negocio, al tocar «Enlazar otra computadora». Vence pronto." %}</div>
+    {{ formulario.codigo }}
+    {% for e in formulario.codigo.errors %}<p class="error">{{ e }}</p>{% endfor %}
+  </div>
+  {% include "comun/_campo.html" with campo=formulario.nombre %}
+  <div class="acciones"><button class="boton grande" type="submit">Continuar</button></div>
+  {% endif %}
+</form>
+{% endblock %}

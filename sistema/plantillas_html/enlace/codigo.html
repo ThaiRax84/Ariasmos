@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load static %}
+{% block cabeza %}<link rel="stylesheet" href="{% static 'enlace/enlace.css' %}">{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div class="encabezado-texto">
+    <a class="antetitulo" href="{% url 'enlace:inicio' %}">Datos compartidos</a>
+    <h1>Enlazar otra computadora</h1>
+  </div>
+</div>
+<ol class="instrucciones">
+  <li>En la computadora nueva, instala el programa, activa la licencia y toca «Enlázala» en el primer paso.</li>
+  <li>Teclea este código y un nombre para esa computadora.</li>
+  <li>Aquí toca «Listo, ya lo tecleé». Después toca «Continuar» en la computadora nueva.</li>
+</ol>
+<section class="tarjeta enlace-codigo">
+  <div class="con-ayuda"><p class="codigo-equipo">{{ codigo }}</p>{% include "comun/_ayuda.html" with titulo="código" texto="Con este código las dos computadoras se reconocen. Sirve una sola vez y vence pronto." %}</div>
+  <p class="ayuda">Vence a las {{ vence|date:"H:i" }}.</p>
+  <form method="post" action="{% url 'enlace:aprobar' %}">{% csrf_token %}<button class="boton grande" type="submit">Listo, ya lo tecleé</button></form>
+</section>
+{% endblock %}

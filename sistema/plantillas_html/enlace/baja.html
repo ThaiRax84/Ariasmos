@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load static %}
+{% block cabeza %}<link rel="stylesheet" href="{% static 'enlace/enlace.css' %}">{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div class="encabezado-texto">
+    <a class="antetitulo" href="{% url 'enlace:inicio' %}">Datos compartidos</a>
+    <h1>Dar de baja «{{ equipo.nombre }}»</h1>
+    <p class="subtitulo">Ya no podrá leer ni guardar datos nuevos del negocio. Lo que ya tiene se queda en su disco.</p>
+  </div>
+</div>
+<form method="post" class="acciones">
+  {% csrf_token %}
+  <button class="boton peligro" type="submit">Dar de baja</button>
+  <a class="boton secundario" href="{% url 'enlace:inicio' %}">Cancelar</a>
+</form>
+{% endblock %}

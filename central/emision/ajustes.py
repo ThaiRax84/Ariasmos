@@ -8,6 +8,8 @@ AJUSTES = {
     "rechazos_por_hora": (30, 1, 10000),
     "equipos_base": (3, 1, 99),
     "equipos_maximo": (4, 1, 99),
+    "minutos_enlace": (10, 2, 30),
+    "avisos_maximo": (24, 0, 500),
 }
 
 

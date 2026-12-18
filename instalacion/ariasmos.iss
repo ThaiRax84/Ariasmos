@@ -4,17 +4,19 @@
 
 #define Raiz SourcePath + ".."
 #define Paquete Raiz + "\build\Ariasmos"
+#define NombreVisible "Aries"
 #define VersionApp Trim(FileRead(FileOpen(Raiz + "\VERSION")))
 
 [Setup]
 AppId={{0741FDFF-56E6-44BA-9BDF-2EC687A4381E}
 AppName=Ariasmos
 AppVersion={#VersionApp}
-AppVerName=Ariasmos {#VersionApp}
-AppPublisher=Ariasmos
+AppVerName={#NombreVisible} {#VersionApp}
+AppPublisher=Ataraxia
 DefaultDirName={commonpf}\Ariasmos
 DisableDirPage=yes
-DefaultGroupName=Ariasmos
+DefaultGroupName={#NombreVisible}
+UsePreviousGroup=no
 DisableProgramGroupPage=yes
 OutputDir={#Raiz}\build\salida
 OutputBaseFilename=Ariasmos-{#VersionApp}-instalador
@@ -25,7 +27,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 WizardStyle=modern
-UninstallDisplayName=Ariasmos
+UninstallDisplayName={#NombreVisible}
 SetupLogging=yes
 CloseApplications=yes
 CloseApplicationsFilter=Ariasmos.exe
@@ -37,6 +39,27 @@ UninstallDisplayIcon={app}\ariasmos.ico
 [Languages]
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
+[Messages]
+es.SetupWindowTitle=Instalar - {#NombreVisible}
+es.UninstallAppFullTitle=Desinstalar - {#NombreVisible}
+es.SetupLdrStartupMessage=Este programa instalará {#NombreVisible}. ¿Desea continuar?
+es.SetupAppRunningError=El programa de instalación ha detectado que {#NombreVisible} está ejecutándose.%n%nPor favor, ciérrelo ahora, luego haga clic en Aceptar para continuar o en Cancelar para salir.
+es.UninstallAppRunningError=El desinstalador ha detectado que {#NombreVisible} está ejecutándose.%n%nPor favor, ciérrelo ahora, luego haga clic en Aceptar para continuar o en Cancelar para salir.
+es.WelcomeLabel1=Bienvenido al asistente de instalación de {#NombreVisible}
+es.WelcomeLabel2=Este programa instalará {#NombreVisible} {#VersionApp} en su sistema.%n%nSe recomienda cerrar todas las demás aplicaciones antes de continuar.
+es.ReadyLabel1=Ahora el programa está listo para iniciar la instalación de {#NombreVisible} en su sistema.
+es.PreparingDesc=El programa de instalación está preparándose para instalar {#NombreVisible} en su sistema.
+es.InstallingLabel=Por favor, espere mientras se instala {#NombreVisible} en su sistema.
+es.FinishedHeadingLabel=Completando la instalación de {#NombreVisible}
+es.FinishedLabelNoIcons=El programa completó la instalación de {#NombreVisible} en su sistema.
+es.FinishedLabel=El programa completó la instalación de {#NombreVisible} en su sistema. Puede ejecutar la aplicación utilizando los accesos directos creados.
+es.ConfirmUninstall=¿Está seguro que desea desinstalar completamente {#NombreVisible} y todos sus componentes?
+es.UninstallStatusLabel=Por favor, espere mientras {#NombreVisible} es desinstalado de su sistema.
+es.UninstalledAll={#NombreVisible} se desinstaló satisfactoriamente de su sistema.
+es.UninstalledMost=La desinstalación de {#NombreVisible} ha sido completada.%n%nAlgunos elementos no pudieron eliminarse, pero podrá eliminarlos manualmente si lo desea.
+es.UninstalledAndNeedsRestart=Para completar la desinstalación de {#NombreVisible}, su sistema debe reiniciarse.%n%n¿Desea reiniciarlo ahora?
+es.StatusUninstalling=Desinstalando {#NombreVisible}...
+
 [Files]
 Source: "{#Paquete}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion; Check: EsPrincipal
 Source: "{#Raiz}\build\escritorio\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -45,6 +68,8 @@ Source: "{#Raiz}\instalacion\herramientas\conexion.ps1"; Flags: dontcopy
 Source: "{#Raiz}\build\descargas\MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
 
 [InstallDelete]
+Type: files; Name: "{commondesktop}\Ariasmos.lnk"
+Type: filesandordirs; Name: "{commonprograms}\Ariasmos"
 Type: files; Name: "{commondesktop}\Ariasmos.url"
 Type: files; Name: "{group}\Ariasmos.url"
 Type: files; Name: "{commonappdata}\Ariasmos\certificado\instalar-certificado.cmd"
@@ -54,15 +79,15 @@ Root: HKLM; Subkey: "SOFTWARE\Ariasmos"; ValueType: string; ValueName: "Modo"; V
 Root: HKLM; Subkey: "SOFTWARE\Ariasmos"; ValueType: dword; ValueName: "Puerto"; ValueData: "{code:PuertoElegido}"; Check: EsPrincipal
 
 [Icons]
-Name: "{group}\Ariasmos"; Filename: "{app}\Ariasmos.exe"; WorkingDir: "{app}"
-Name: "{commondesktop}\Ariasmos"; Filename: "{app}\Ariasmos.exe"; WorkingDir: "{app}"
+Name: "{group}\{#NombreVisible}"; Filename: "{app}\Ariasmos.exe"; WorkingDir: "{app}"
+Name: "{commondesktop}\{#NombreVisible}"; Filename: "{app}\Ariasmos.exe"; WorkingDir: "{app}"
 Name: "{group}\Generar token nuevo del asistente"; Filename: "{app}\herramientas\token-nuevo.cmd"; WorkingDir: "{app}\herramientas"; Check: EsPrincipal
 Name: "{group}\Dar permiso a una carpeta"; Filename: "{app}\herramientas\permiso-carpeta.cmd"; WorkingDir: "{app}\herramientas"; Check: EsPrincipal
 Name: "{group}\Instalar actualización"; Filename: "{app}\herramientas\instalar-actualizacion.cmd"; WorkingDir: "{app}\herramientas"; IconFilename: "{app}\ariasmos.ico"; Check: EsPrincipal
-Name: "{group}\Desinstalar Ariasmos"; Filename: "{uninstallexe}"
+Name: "{group}\Desinstalar {#NombreVisible}"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "{app}\Ariasmos.exe"; WorkingDir: "{app}"; Description: "Abrir Ariasmos"; Flags: postinstall nowait skipifsilent runasoriginaluser; Check: InstalacionCorrecta
+Filename: "{app}\Ariasmos.exe"; WorkingDir: "{app}"; Description: "Abrir {#NombreVisible}"; Flags: postinstall nowait skipifsilent runasoriginaluser; Check: InstalacionCorrecta
 
 [Code]
 const
@@ -237,7 +262,7 @@ begin
   Log('Instalando WebView2 con el instalador oficial de Microsoft.');
   ExtractTemporaryFile('MicrosoftEdgeWebview2Setup.exe');
   if (not Exec(ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, Codigo)) or (not WebView2Instalado()) then
-    SuppressibleMsgBox('No se pudo instalar el componente WebView2 de Microsoft, que la ventana de Ariasmos necesita. Conecta esta computadora a internet y vuelve a ejecutar el instalador.', mbError, MB_OK, IDOK);
+    SuppressibleMsgBox('No se pudo instalar el componente WebView2 de Microsoft, que la ventana de {#NombreVisible} necesita. Conecta esta computadora a internet y vuelve a ejecutar el instalador.', mbError, MB_OK, IDOK);
 end;
 
 function PowerShell(): String;
@@ -290,7 +315,7 @@ var
   Archivo: String;
 begin
   Archivo := EditArchivo.Text;
-  if GetOpenFileName('Archivo de respaldo', Archivo, '', 'Respaldos de Ariasmos (*.respaldo)|*.respaldo', 'respaldo') then
+  if GetOpenFileName('Archivo de respaldo', Archivo, '', 'Respaldos de {#NombreVisible} (*.respaldo)|*.respaldo', 'respaldo') then
     EditArchivo.Text := Archivo;
 end;
 
@@ -346,7 +371,7 @@ begin
 
   PaginaConexion := CreateInputFilePage(PaginaModo.ID, 'Archivo de conexión', 'Elige el archivo de conexión que se generó en la computadora principal.',
     'En la computadora principal: Equipos, «Conectar otra computadora», «Descargar el archivo de conexión». Tráelo en una memoria USB o en persona, nunca por correo ni por un chat.');
-  PaginaConexion.Add('Archivo de conexión (ariasmos-conexion.json):', 'Archivo de conexión de Ariasmos (*.json)|*.json|Todos los archivos (*.*)|*.*', '.json');
+  PaginaConexion.Add('Archivo de conexión (ariasmos-conexion.json):', 'Archivo de conexión de {#NombreVisible} (*.json)|*.json|Todos los archivos (*.*)|*.*', '.json');
   PaginaConexion.Values[0] := Trim(ExpandConstant('{param:CONEXION|}'));
 
   PaginaRestaurar := CreateCustomPage(PaginaPuerto.ID, 'Restaurar desde un respaldo', 'Solo si este equipo reemplaza a otro donde ya se usaba el sistema.');
@@ -571,7 +596,7 @@ begin
   if ErrorInstalacion <> '' then
     Etiqueta.Caption := 'La instalación no terminó bien. Revisa ' + CarpetaDatos() + '\registros\instalacion.log y vuelve a ejecutar el instalador.'
   else if EsAdicional() then
-    Etiqueta.Caption := 'Ariasmos quedó instalado en esta computadora. Al abrirlo por primera vez queda pendiente de aprobación: apruébala en la computadora principal (Equipos).'
+    Etiqueta.Caption := '{#NombreVisible} quedó instalado en esta computadora. Al abrirlo por primera vez queda pendiente de aprobación: apruébala en la computadora principal (Equipos).'
   else if Token <> '' then
   begin
     Etiqueta.Caption := 'Token del asistente. Se pide en el primer paso y no se vuelve a mostrar: cópialo ahora. Si lo pierdes, usa "Generar token nuevo del asistente" en el menú Inicio.';
@@ -593,7 +618,7 @@ begin
   else if Restaurada then
     Etiqueta.Caption := 'La información se restauró desde el respaldo. Entra con tus usuarios de siempre.'
   else
-    Etiqueta.Caption := 'Ariasmos se actualizó. Los datos se conservaron.';
+    Etiqueta.Caption := '{#NombreVisible} se actualizó. Los datos se conservaron.';
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
