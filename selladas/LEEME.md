@@ -227,3 +227,5 @@ Pruebas de ataque escritas antes del código contra `contrato-turno.md` con lo q
 Hoy fallan: `POST /v1/enlace/turno` responde 404, el programa no pide turno, o `SinTurno`. Las carreras usan semilla fija (fija importes, retrasos y órdenes, no el orden exacto de los hilos). Unos 3 minutos.
 
     python -m pytest -q selladas/turno_programa -p no:randomly
+
+**Corrección del arquitecto (18 dic 2026):** en `turno_programa/ayudas.py`, `en_hilo` no aceptaba argumentos con nombre y dos pruebas lo llaman así (`ficha=`, `entrada=`, `turno=`); fallaban con `TypeError` antes de probar nada. Se añadió `**nombrados`. No se cambió ninguna afirmación de las pruebas.

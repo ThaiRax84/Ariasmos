@@ -158,13 +158,13 @@ def pagos(volcado):
     return volcado["cobros_pago"]
 
 
-def en_hilo(funcion, *argumentos):
+def en_hilo(funcion, *argumentos, **nombrados):
     """Corre una orden en un hilo y guarda su resultado o su error."""
     caja = {}
 
     def correr():
         try:
-            caja["valor"] = funcion(*argumentos)
+            caja["valor"] = funcion(*argumentos, **nombrados)
         except Exception as error:
             caja["error"] = error
 
