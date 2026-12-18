@@ -199,6 +199,7 @@ Pruebas de ataque escritas contra `contrato-1.2.0-mac.md` (secciones 5.3, 7.3 y 
 - Fuera (necesitan macOS): ataques 1–4, 6, 7, 9, la construcción del ataque 8 y el candado `aries.lock` del 10.
 
     python -m pytest -q selladas/mac -p no:randomly
+
 ## Fase 1.2.0 · turno justo, zona Central
 
 Pruebas de ataque escritas antes del código contra `contrato-turno.md` con lo que manda el matemático (`DISENO-turno.md` §0 C1–C6 y §4), en `turno_central/` (5 pruebas). Central real (Django) servida por waitress en hilos; plazos cortos por `Ajuste` (`turno_plazo`, `turno_espera`, `turnos_maximo`, `turnos_por_equipo`). Las carreras se repiten dentro de cada prueba (6 traspasos y 5 vencimientos) con cuatro hilos que anexan sin turno sin parar.
