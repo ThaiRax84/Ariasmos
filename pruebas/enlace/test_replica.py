@@ -27,15 +27,16 @@ def plantilla(tmp_path_factory):
 
 
 class Negocio:
-    def __init__(self, plantilla, destino):
+    def __init__(self, plantilla, destino, **entorno):
         shutil.copytree(plantilla["carpeta"], destino)
         self.carpeta = destino
         self.central = str(destino / "central.sqlite3")
         self.plantilla = plantilla
-        self.equipos = {"a": Computadora(str(destino / "a"), self.central, plantilla["semilla_a"], plantilla["negocio"].hex())}
+        self.entorno = entorno
+        self.equipos = {"a": Computadora(str(destino / "a"), self.central, plantilla["semilla_a"], plantilla["negocio"].hex(), **entorno)}
 
-    def enlazar(self, nombre, aprobador="a"):
-        nuevo = Computadora(str(self.carpeta / nombre), self.central, negocio=self.plantilla["negocio"].hex())
+    def enlazar(self, nombre, aprobador="a", **entorno):
+        nuevo = Computadora(str(self.carpeta / nombre), self.central, negocio=self.plantilla["negocio"].hex(), **{**self.entorno, **entorno})
         codigo = self.equipos[aprobador]("nuevo_codigo")
         nuevo("pedir_union", codigo=codigo, nombre=nombre)
         self.equipos[aprobador]("aprobar")

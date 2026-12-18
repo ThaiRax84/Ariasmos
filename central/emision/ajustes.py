@@ -10,6 +10,10 @@ AJUSTES = {
     "equipos_maximo": (4, 1, 99),
     "minutos_enlace": (10, 2, 30),
     "avisos_maximo": (24, 0, 500),
+    "turno_plazo": (5, 2, 30),
+    "turno_espera": (12, 2, 13),
+    "turnos_maximo": (6, 0, 6),
+    "turnos_por_equipo": (2, 1, 8),
 }
 
 

@@ -199,3 +199,33 @@ Pruebas de ataque escritas contra `contrato-1.2.0-mac.md` (secciones 5.3, 7.3 y 
 - Fuera (necesitan macOS): ataques 1–4, 6, 7, 9, la construcción del ataque 8 y el candado `aries.lock` del 10.
 
     python -m pytest -q selladas/mac -p no:randomly
+
+## Fase 1.2.0 · turno justo, zona Central
+
+Pruebas de ataque escritas antes del código contra `contrato-turno.md` con lo que manda el matemático (`DISENO-turno.md` §0 C1–C6 y §4), en `turno_central/` (5 pruebas). Central real (Django) servida por waitress en hilos; plazos cortos por `Ajuste` (`turno_plazo`, `turno_espera`, `turnos_maximo`, `turnos_por_equipo`). Las carreras se repiten dentro de cada prueba (6 traspasos y 5 vencimientos) con cuatro hilos que anexan sin turno sin parar.
+
+- `test_1_…` (ataque 1): no admitida, de otro negocio o revocada: 403 al pedir y al soltar, sin quedar en la fila; un equipo de otro enlace no suelta el turno ajeno.
+- `test_2_…` (ataques 2, 9 y 11): sin token, token inventado, vencido o de otro enlace → `en_turno` con la cabeza; reenvío guardado → `ya_estaba`; base vieja → `base_vieja`; nadie entra sin turno justo después de que el dueño anexa.
+- `test_3_…` (ataques 3, 13 y 14): a partir de la tercera ficha del mismo equipo y con el cupo global lleno → 200 `{"estado":"ocupado"}` al instante; hilos libres; sin rechazos anotados y avisos sin 429; quien llegó primero recibe el turno primero.
+- `test_4_…` (ataque 4): el dueño nunca anexa: el turno pasa al vencer el plazo, nadie se cuela en ese instante y el token vencido recibe `en_turno`.
+- `test_7_…` (ataque 7): quitar al dueño pasa el turno al instante; quitar a quien espera le contesta 403 y no retrasa a nadie.
+
+Hoy fallan: `/v1/enlace/turno` responde 404.
+
+    python -m pytest -q --ds=proyecto_central.ajustes_pruebas selladas/turno_central -p no:randomly
+
+## Turno justo, zona programa (1.2.0)
+
+Pruebas de ataque escritas antes del código contra `contrato-turno.md` con lo que manda el matemático (`DISENO-turno.md` §0 C1–C9, §4 y §5), en `turno_programa/` (5 pruebas). Computadoras del programa en procesos (`nodo_turno.py`, que reutiliza `pruebas/enlace/nodo.py`) contra la Central real con waitress (`pruebas/enlace/central_real.py`). Las fallas de red se cuelgan de `licencias.servicios._pedir_firmado` y `licencias.cliente.enviar`; las órdenes de protocolo crudo usan la misma firma del programa.
+
+- `test_seis_escritores_…` (ataque 8): seis computadoras, una 0.4 s más lenta por escritura, carga sostenida; nadie termina en error, cada operación se ejecuta 2 veces como mucho, cobros sin repetir ni perder, bases iguales fila por fila y una sola cadena en Central. Para seis computadoras sube `equipos_maximo` y el tope del negocio antes de activar (de fábrica son 4).
+- `test_dos_escritores_…` (ataques 5, 9 y 11): misma base con y sin turno, en carrera con semilla; `ya_estaba` antes que `en_turno`; con `base_vieja` el turno sigue.
+- `test_corte_tras_aceptar_…` (ataque 6): Central acepta la entrada con turno y la respuesta se pierde; se reenvían los mismos bytes y queda una entrada.
+- `test_respuesta_incierta_…` (ataque 10, caso C4): la petición original se demora, el reenvío ve `en_turno`; el programa nunca dice «no se guardó» y el cobro entra una vez.
+- `test_ventana_y_trabajador_…` (ataque 12, C2): dos procesos de la misma computadora en la fila a la vez, ninguno echa al otro; después, carga con otra computadora.
+
+Hoy fallan: `POST /v1/enlace/turno` responde 404, el programa no pide turno, o `SinTurno`. Las carreras usan semilla fija (fija importes, retrasos y órdenes, no el orden exacto de los hilos). Unos 3 minutos.
+
+    python -m pytest -q selladas/turno_programa -p no:randomly
+
+**Corrección del arquitecto (18 dic 2026):** en `turno_programa/ayudas.py`, `en_hilo` no aceptaba argumentos con nombre y dos pruebas lo llaman así (`ficha=`, `entrada=`, `turno=`); fallaban con `TypeError` antes de probar nada. Se añadió `**nombrados`. No se cambió ninguna afirmación de las pruebas.

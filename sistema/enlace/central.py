@@ -2,6 +2,7 @@ import base64
 import binascii
 import struct
 from datetime import datetime, timezone
+from typing import NamedTuple
 
 from nucleo import cifrado_enlace as cifrado
 
@@ -14,6 +15,16 @@ RECHAZOS = (403, 404, 409)
 
 class SinRespuesta(Exception):
     pass
+
+
+class Ocupado(Exception):
+    pass
+
+
+class Turno(NamedTuple):
+    token: str
+    cabeza: int
+    plazo: int
 
 
 class RechazoCentral(Exception):
@@ -49,9 +60,18 @@ class Central:
     def crear(self, genesis, foto):
         self._pedir("crear", {}, struct.pack(">I", len(genesis)) + genesis + foto)
 
-    def anexar(self, entrada):
-        respuesta = self._pedir("anexar", {}, entrada)
+    def anexar(self, entrada, turno=None):
+        respuesta = self._pedir("anexar", {} if turno is None else {"turno": turno}, entrada)
         return {"estado": respuesta["estado"], "seq": respuesta["seq"]}
+
+    def turno(self, ficha):
+        respuesta = self._pedir("turno", {"ficha": ficha})
+        if respuesta["estado"] == "ocupado":
+            raise Ocupado()
+        return Turno(respuesta["turno"], respuesta["cabeza"], respuesta["plazo"])
+
+    def soltar(self, token):
+        self._pedir("turno_soltar", {"turno": token})
 
     def entradas(self, desde):
         todas = []

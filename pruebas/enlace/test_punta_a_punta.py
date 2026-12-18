@@ -18,9 +18,9 @@ PNG = bytes.fromhex("89504e470d0a1a0a") + os.urandom(64)
 
 
 class CentralReal:
-    def __init__(self, carpeta):
+    def __init__(self, carpeta, computadoras):
         os.makedirs(carpeta)
-        self.entorno = dict(os.environ, ARIES_REPO=REPO, CENTRAL_CARPETA=str(carpeta), COMPUTADORAS=str(COMPUTADORAS), CODIGOS=str(COMPUTADORAS + 1), PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1", DJANGO_SETTINGS_MODULE="pruebas.enlace.ajustes_central", PYTHONPATH=REPO)
+        self.entorno = dict(os.environ, ARIES_REPO=REPO, CENTRAL_CARPETA=str(carpeta), COMPUTADORAS=str(computadoras), CODIGOS=str(computadoras + 1), PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1", DJANGO_SETTINGS_MODULE="pruebas.enlace.ajustes_central", PYTHONPATH=REPO)
         self.proceso = subprocess.Popen([sys.executable, os.path.join(AQUI, "central_real.py")], stdout=subprocess.PIPE, text=True, env=self.entorno)
         datos = json.loads(self.proceso.stdout.readline())
         self.negocio, self.nombre, self.llave_publica, self.codigos = datos["negocio"], datos["nombre"], datos["llave_publica"], datos["codigos"]
@@ -40,13 +40,13 @@ class CentralReal:
 
 
 class Red:
-    def __init__(self, carpeta):
+    def __init__(self, carpeta, computadoras=COMPUTADORAS):
         self.carpeta = carpeta
-        self.central = CentralReal(carpeta / "central")
+        self.central = CentralReal(carpeta / "central", computadoras)
         self.equipos = {}
 
-    def computadora(self, nombre):
-        entorno = {"CENTRAL_REAL": self.central.direccion, "LLAVE_PUBLICA": self.central.llave_publica}
+    def computadora(self, nombre, **extra):
+        entorno = {"CENTRAL_REAL": self.central.direccion, "LLAVE_PUBLICA": self.central.llave_publica, **extra}
         self.equipos[nombre] = Computadora(str(self.carpeta / nombre), "", negocio=self.central.negocio, **entorno)
         return self.equipos[nombre]
 
