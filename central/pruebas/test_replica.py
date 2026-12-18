@@ -111,9 +111,14 @@ def decodificar(texto):
 
 @pytest.fixture(autouse=True)
 def sin_avisos_pendientes():
+    # Los canales viven en memoria y se guardan por número de enlace. La base de
+    # pruebas reutiliza números tras deshacer una prueba; sin limpiar, el aviso
+    # rezagado de otra prueba le llega a un enlace nuevo con el mismo número.
+    avisos._canales.clear()
     yield
     for clave in list(avisos._conexiones):
         avisos.expulsar(*clave)
+    avisos._canales.clear()
 
 
 @pytest.fixture
